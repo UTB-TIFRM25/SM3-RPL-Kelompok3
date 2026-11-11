@@ -18,6 +18,7 @@ Mempertemukan pencari kos dan pemilik kos melalui informasi kos yang lengkap dan
 | [06-api-outline.md](06-api-outline.md)                                   | Kontrak API awal untuk diskusi tim                                       |
 | [07-quality-and-testing.md](07-quality-and-testing.md)                   | Quality plan, strategi pengujian, dan Definition of Done                 |
 | [08-decisions-and-open-questions.md](08-decisions-and-open-questions.md) | Asumsi, keputusan yang perlu disepakati, risiko, dan pertanyaan terbuka  |
+| [09-uml-diagrams.md](09-uml-diagrams.md)                                 | Use case, class, sequence, dan activity diagram untuk alur MVP           |
 
 ## Cara menggunakan
 
