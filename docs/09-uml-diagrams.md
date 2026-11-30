@@ -146,7 +146,104 @@ classDiagram
 - Garis tebal `*--` menunjukkan komposisi konseptual: kamar dan foto berada dalam konteks listing. Relasi ini tetap perlu diwujudkan dengan foreign key dan aturan penghapusan yang disepakati.
 - Diagram ini menggambarkan domain, bukan kelas framework. Detail repository, controller, DTO, dan service dapat ditambahkan setelah stack teknologi dipilih.
 
-## 3. Sequence Diagram — Pengajuan dan Verifikasi Listing
+## 3. Sequence Diagram — Registrasi dan Login
+
+```mermaid
+sequenceDiagram
+    actor Pengguna
+    participant UI as Web Frontend
+    participant API as Backend API
+    participant DB as Database
+
+    Pengguna->>UI: Membuka halaman masuk atau daftar
+    Pengguna->>UI: Mengisi nama, email, kata sandi, dan peran
+    UI->>API: POST /api/v1/auth/register
+    API->>API: Validasi format dan field wajib
+    API->>DB: Periksa email yang sudah terdaftar
+    DB-->>API: Hasil pemeriksaan
+
+    alt Email sudah terdaftar
+        API-->>UI: 409 Conflict + pesan validasi
+        UI-->>Pengguna: Tampilkan email sudah digunakan
+    else Data valid dan email unik
+        API->>API: Hash kata sandi
+        API->>DB: Simpan akun dan peran
+        DB-->>API: Akun tersimpan
+        API-->>UI: 201 Created
+        UI-->>Pengguna: Tampilkan konfirmasi dan form login
+    end
+
+    Pengguna->>UI: Mengisi email dan kata sandi
+    UI->>API: POST /api/v1/auth/login
+    API->>DB: Ambil akun berdasarkan email
+    DB-->>API: Data akun atau tidak ditemukan
+    API->>API: Verifikasi kata sandi dan status akun
+
+    alt Kredensial valid
+        API-->>UI: 200 OK + sesi atau token
+        UI-->>Pengguna: Arahkan sesuai peran
+    else Kredensial tidak valid
+        API-->>UI: 401 Unauthorized
+        UI-->>Pengguna: Tampilkan pesan login gagal
+    end
+```
+
+### Penjelasan
+
+- Registrasi memeriksa field wajib, format email, dan keunikan identitas sebelum akun dibuat.
+- Kata sandi di-hash sebelum disimpan. Nilai kata sandi asli tidak disimpan di database atau log.
+- Pesan login gagal dibuat umum agar tidak mengungkap apakah email tertentu terdaftar.
+- Setelah login, backend mengembalikan sesi atau token sesuai keputusan autentikasi. Frontend mengarahkan pengguna ke alur pencari, pemilik, atau admin.
+
+## 4. Sequence Diagram — Pencarian dan Detail Kos
+
+```mermaid
+sequenceDiagram
+    actor Pencari as Pencari Kos
+    participant UI as Web Frontend
+    participant API as Backend API
+    participant DB as Database
+
+    Pencari->>UI: Membuka halaman daftar kos
+    UI->>API: GET /api/v1/properties
+    API->>DB: Ambil property berstatus approved
+    DB-->>API: Daftar listing terverifikasi
+    API-->>UI: 200 OK + pagination
+    UI-->>Pencari: Tampilkan kartu kos
+
+    Pencari->>UI: Mengisi kata kunci, area, harga, atau fasilitas
+    UI->>API: GET /api/v1/properties?q=&area=&min_price=&max_price=
+    API->>API: Validasi parameter yang diizinkan
+    API->>DB: Jalankan query terparameterisasi
+    DB-->>API: Hasil yang cocok
+    API-->>UI: 200 OK + hasil filter
+    UI-->>Pencari: Tampilkan hasil atau empty state
+
+    Pencari->>UI: Memilih satu kartu kos
+    UI->>API: GET /api/v1/properties/{propertyId}
+    API->>DB: Ambil detail property dan relasi publik
+    DB-->>API: Detail listing
+    API->>API: Pastikan status masih approved
+
+    alt Listing masih publik
+        API-->>UI: 200 OK + detail, foto, kamar, fasilitas
+        UI-->>Pencari: Tampilkan halaman detail
+        Pencari->>UI: Memilih Hubungi pemilik
+        UI-->>Pencari: Tampilkan kanal kontak yang disetujui
+    else Listing tidak tersedia
+        API-->>UI: 404 Not Found
+        UI-->>Pencari: Tampilkan listing tidak tersedia
+    end
+```
+
+### Penjelasan
+
+- Endpoint publik hanya mengembalikan listing berstatus `approved`.
+- Semua filter divalidasi dan diproses sebagai parameter aman; frontend tidak mengirim nama kolom SQL mentah.
+- Pemeriksaan status dilakukan lagi saat detail dibuka untuk menangani listing yang berubah status setelah daftar dimuat.
+- Informasi kontak ditampilkan sesuai kebijakan privasi dan keputusan produk tentang kontak eksternal atau chat internal.
+
+## 5. Sequence Diagram — Pengajuan dan Verifikasi Listing
 
 ```mermaid
 sequenceDiagram
@@ -205,104 +302,65 @@ sequenceDiagram
 5. Saat disetujui, backend mengubah status listing dan membuat catatan `moderation_event` dalam transaksi yang sama. Hanya status `approved` yang boleh muncul pada endpoint publik.
 6. Untuk keputusan `reject` atau `request-revision`, langkah terakhir menggunakan status yang sesuai dan mewajibkan alasan. Jika salah satu validasi gagal, request dihentikan dan perubahan tidak disimpan.
 
-## 4. Sequence Diagram — Registrasi dan Login
+## 6. Sequence Diagram — Admin Melakukan Verifikasi
 
 ```mermaid
 sequenceDiagram
-    actor Pengguna
-    participant UI as Web Frontend
+    actor Admin
+    participant UI as Admin Dashboard
     participant API as Backend API
     participant DB as Database
 
-    Pengguna->>UI: Membuka halaman masuk atau daftar
-    Pengguna->>UI: Mengisi nama, email, kata sandi, dan peran
-    UI->>API: POST /api/v1/auth/register
-    API->>API: Validasi format dan field wajib
-    API->>DB: Periksa email yang sudah terdaftar
-    DB-->>API: Hasil pemeriksaan
-
-    alt Email sudah terdaftar
-        API-->>UI: 409 Conflict + pesan validasi
-        UI-->>Pengguna: Tampilkan email sudah digunakan
-    else Data valid dan email unik
-        API->>API: Hash kata sandi
-        API->>DB: Simpan akun dan peran
-        DB-->>API: Akun tersimpan
-        API-->>UI: 201 Created
-        UI-->>Pengguna: Tampilkan konfirmasi dan form login
-    end
-
-    Pengguna->>UI: Mengisi email dan kata sandi
+    Admin->>UI: Login ke dashboard
     UI->>API: POST /api/v1/auth/login
-    API->>DB: Ambil akun berdasarkan email
-    DB-->>API: Data akun atau tidak ditemukan
-    API->>API: Verifikasi kata sandi dan status akun
+    API->>API: Validasi role admin
 
-    alt Kredensial valid
-        API-->>UI: 200 OK + sesi atau token
-        UI-->>Pengguna: Arahkan sesuai peran
-    else Kredensial tidak valid
-        API-->>UI: 401 Unauthorized
-        UI-->>Pengguna: Tampilkan pesan login gagal
+    Admin->>UI: Membuka antrean verifikasi
+    UI->>API: GET /api/v1/admin/properties?status=pending_review
+    API->>DB: Ambil listing pending_review
+    DB-->>API: Daftar listing
+    API-->>UI: Daftar listing
+
+    Admin->>UI: Memilih listing
+    UI->>API: GET /api/v1/admin/properties/{id}
+    API->>DB: Ambil detail listing
+    DB-->>API: Detail properti
+    API-->>UI: Detail listing
+
+    Admin->>UI: Memilih keputusan
+    alt Listing disetujui
+        UI->>API: POST /properties/{id}/approve
+        API->>DB: Update status approved
+        API->>DB: Simpan moderation_event
+        DB-->>API: Berhasil
+        API-->>UI: Listing disetujui
+    else Listing ditolak
+        UI->>API: POST /properties/{id}/reject
+        API->>DB: Update status rejected
+        API->>DB: Simpan alasan penolakan
+        API->>DB: Simpan moderation_event
+        DB-->>API: Berhasil
+        API-->>UI: Listing ditolak
+    else Meminta revisi
+        UI->>API: POST /properties/{id}/request-revision
+        API->>DB: Update status needs_revision
+        API->>DB: Simpan alasan revisi
+        API->>DB: Simpan moderation_event
+        DB-->>API: Berhasil
+        API-->>UI: Revisi diperlukan
     end
 ```
 
 ### Penjelasan
 
-- Registrasi memeriksa field wajib, format email, dan keunikan identitas sebelum akun dibuat.
-- Kata sandi di-hash sebelum disimpan. Nilai kata sandi asli tidak disimpan di database atau log.
-- Pesan login gagal dibuat umum agar tidak mengungkap apakah email tertentu terdaftar.
-- Setelah login, backend mengembalikan sesi atau token sesuai keputusan autentikasi. Frontend mengarahkan pengguna ke alur pencari, pemilik, atau admin.
+- Diagram ini berfokus pada pekerjaan admin setelah akun internal admin digunakan untuk login. Registrasi admin tidak dilakukan melalui form publik.
+- Admin membuka antrean listing yang berstatus `pending_review`, lalu memilih satu listing untuk melihat detail sebelum mengambil keputusan.
+- Admin dapat menyetujui listing, menolaknya, atau meminta pemilik melakukan revisi. Setiap keputusan mengubah status listing ke `approved`, `rejected`, atau `needs_revision`.
+- Penolakan dan permintaan revisi harus disertai alasan agar pemilik mengetahui tindakan yang perlu dilakukan.
+- Backend menyimpan keputusan ke `moderation_event` sebagai audit trail, termasuk admin yang bertindak, waktu, aksi, dan alasan. Listing yang disetujui baru dapat tampil pada halaman publik.
+- Sequence ini memperinci langkah moderasi admin, sedangkan sequence pengajuan dan verifikasi sebelumnya menunjukkan alur ujung-ke-ujung dari sisi pemilik hingga admin.
 
-## 5. Sequence Diagram — Pencarian dan Detail Kos
-
-```mermaid
-sequenceDiagram
-    actor Pencari as Pencari Kos
-    participant UI as Web Frontend
-    participant API as Backend API
-    participant DB as Database
-
-    Pencari->>UI: Membuka halaman daftar kos
-    UI->>API: GET /api/v1/properties
-    API->>DB: Ambil property berstatus approved
-    DB-->>API: Daftar listing terverifikasi
-    API-->>UI: 200 OK + pagination
-    UI-->>Pencari: Tampilkan kartu kos
-
-    Pencari->>UI: Mengisi kata kunci, area, harga, atau fasilitas
-    UI->>API: GET /api/v1/properties?q=&area=&min_price=&max_price=
-    API->>API: Validasi parameter yang diizinkan
-    API->>DB: Jalankan query terparameterisasi
-    DB-->>API: Hasil yang cocok
-    API-->>UI: 200 OK + hasil filter
-    UI-->>Pencari: Tampilkan hasil atau empty state
-
-    Pencari->>UI: Memilih satu kartu kos
-    UI->>API: GET /api/v1/properties/{propertyId}
-    API->>DB: Ambil detail property dan relasi publik
-    DB-->>API: Detail listing
-    API->>API: Pastikan status masih approved
-
-    alt Listing masih publik
-        API-->>UI: 200 OK + detail, foto, kamar, fasilitas
-        UI-->>Pencari: Tampilkan halaman detail
-        Pencari->>UI: Memilih Hubungi pemilik
-        UI-->>Pencari: Tampilkan kanal kontak yang disetujui
-    else Listing tidak tersedia
-        API-->>UI: 404 Not Found
-        UI-->>Pencari: Tampilkan listing tidak tersedia
-    end
-```
-
-### Penjelasan
-
-- Endpoint publik hanya mengembalikan listing berstatus `approved`.
-- Semua filter divalidasi dan diproses sebagai parameter aman; frontend tidak mengirim nama kolom SQL mentah.
-- Pemeriksaan status dilakukan lagi saat detail dibuka untuk menangani listing yang berubah status setelah daftar dimuat.
-- Informasi kontak ditampilkan sesuai kebijakan privasi dan keputusan produk tentang kontak eksternal atau chat internal.
-
-## 6. Activity Diagram — Pencarian Kos hingga Membuka Detail
+## 7. Activity Diagram — Pencarian Kos hingga Membuka Detail
 
 ```mermaid
 flowchart TD
@@ -355,7 +413,7 @@ flowchart TD
 - Detail kos memuat informasi utama: nama, deskripsi, harga, fasilitas, foto, lokasi, ketersediaan, dan waktu pembaruan jika tersedia.
 - Kanal kontak dibuat sebagai langkah terpisah karena keputusan produk belum final: dapat berupa nomor/link eksternal atau chat internal.
 
-## 7. Activity Diagram — Pemilik Mengelola Listing
+## 8. Activity Diagram — Pemilik Mengelola Listing
 
 ```mermaid
 flowchart TD
@@ -406,7 +464,7 @@ flowchart TD
 - Pengajuan verifikasi mengubah status listing menjadi `pending_review`. Listing belum tampil publik sampai disetujui admin.
 - Perubahan listing yang sudah disetujui dapat memicu verifikasi ulang sesuai aturan bisnis yang masih perlu diputuskan.
 
-## 8. Activity Diagram — Admin Memoderasi Listing
+## 9. Activity Diagram — Admin Memoderasi Listing
 
 ```mermaid
 flowchart TD
@@ -449,7 +507,7 @@ flowchart TD
 - Listing yang masih dapat diperbaiki diberi status `needs_revision`, sedangkan pelanggaran atau data yang tidak layak dapat diberi status `rejected`.
 - Setiap keputusan harus memiliki audit trail berupa aktor, waktu, status lama, status baru, dan alasan.
 
-## 9. Batasan dan sinkronisasi dengan dokumen lain
+## 10. Batasan dan sinkronisasi dengan dokumen lain
 
 - Diagram ini adalah rancangan konseptual dan tidak menggantikan acceptance criteria pada `02-product-backlog.md`.
 - Status listing dan entitas pada class diagram harus tetap sinkron dengan `05-data-model.md`.
