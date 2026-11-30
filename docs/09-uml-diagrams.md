@@ -1,8 +1,6 @@
 # UML dan Diagram Alur — Aplikasi Kostara
 
-**Status:** rancangan awal untuk validasi
-
-Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan empat diagram untuk MVP. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
+Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan empat tipe diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
 
 ## 1. Use Case Diagram
 
@@ -13,18 +11,19 @@ flowchart LR
     Admin["Admin"]
 
     subgraph Kostara["Sistem Kostara"]
-        UC1((Registrasi / Login))
-        UC2((Melihat daftar kos))
-        UC3((Mencari dan memfilter kos))
-        UC4((Melihat detail kos))
-        UC5((Menghubungi pemilik))
-        UC6((Mengelola listing))
-        UC7((Mengunggah foto))
-        UC8((Mengelola kamar dan ketersediaan))
-        UC9((Mengirim listing untuk verifikasi))
-        UC10((Melihat antrean verifikasi))
-        UC11((Menyetujui listing))
-        UC12((Menolak atau meminta revisi))
+        UC1((Registrasi))
+        UC2((Login))
+        UC3((Melihat daftar kos))
+        UC4((Mencari dan memfilter kos))
+        UC5((Melihat detail kos))
+        UC6((Menghubungi pemilik))
+        UC7((Mengelola listing))
+        UC8((Mengunggah foto))
+        UC9((Mengelola kamar dan ketersediaan))
+        UC10((Mengirim listing untuk verifikasi))
+        UC11((Melihat antrean verifikasi))
+        UC12((Menyetujui listing))
+        UC13((Menolak atau meminta revisi))
     end
 
     Seeker --> UC1
@@ -32,30 +31,32 @@ flowchart LR
     Seeker --> UC3
     Seeker --> UC4
     Seeker --> UC5
+    Seeker --> UC6
 
     Owner --> UC1
-    Owner --> UC6
+    Owner --> UC2
     Owner --> UC7
     Owner --> UC8
     Owner --> UC9
+    Owner --> UC10
 
-    Admin --> UC1
-    Admin --> UC10
+    Admin --> UC2
     Admin --> UC11
     Admin --> UC12
+    Admin --> UC13
 
-    UC3 -. menggunakan hasil .-> UC2
-    UC4 -. dibuka dari .-> UC2
-    UC9 -. mengubah status menjadi pending_review .-> UC10
-    UC11 -. membuat listing tampil publik .-> UC2
-    UC12 -. mengembalikan listing untuk perbaikan .-> UC6
+    UC4 -. menggunakan hasil .-> UC3
+    UC5 -. dibuka dari .-> UC3
+    UC10 -. mengubah status menjadi pending_review .-> UC11
+    UC12 -. membuat listing tampil publik .-> UC3
+    UC13 -. mengembalikan listing untuk perbaikan .-> UC7
 ```
 
 ### Penjelasan
 
-- **Pencari kos** dapat membuat akun atau login, melihat listing yang sudah disetujui, menggunakan pencarian dan filter, membuka detail kos, serta menghubungi pemilik melalui kanal yang diputuskan untuk MVP.
-- **Pemilik kos** menggunakan akun terautentikasi untuk membuat dan memperbarui listing, mengunggah foto, mengelola kamar, memperbarui ketersediaan, dan mengirim listing untuk diverifikasi.
-- **Admin** melihat antrean listing berstatus `pending_review`, kemudian menyetujui, menolak, atau meminta revisi. Penolakan dan revisi harus memiliki alasan.
+- **Pencari kos** dapat melakukan registrasi atau login, melihat listing yang sudah disetujui, menggunakan pencarian dan filter, membuka detail kos, serta menghubungi pemilik melalui kanal yang diputuskan untuk MVP.
+- **Pemilik kos** dapat melakukan registrasi atau login, membuat dan memperbarui listing, mengunggah foto, mengelola kamar, memperbarui ketersediaan, dan mengirim listing untuk diverifikasi.
+- **Admin** hanya dapat login menggunakan akun internal yang dibuat atau dikelola oleh administrator sistem. Admin tidak memiliki akses ke use case registrasi publik. Setelah login, admin melihat antrean listing berstatus `pending_review`, kemudian menyetujui, menolak, atau meminta revisi.
 - Relasi putus-putus menunjukkan ketergantungan alur, bukan hak akses baru. Contohnya, pencarian bekerja terhadap daftar kos dan detail biasanya dibuka dari hasil daftar.
 - Use case ini sengaja membatasi fitur pada MVP. Peta, chat internal, ulasan, dan rating dapat ditambahkan sebagai use case lanjutan setelah keputusan produk ditetapkan.
 
@@ -204,7 +205,104 @@ sequenceDiagram
 5. Saat disetujui, backend mengubah status listing dan membuat catatan `moderation_event` dalam transaksi yang sama. Hanya status `approved` yang boleh muncul pada endpoint publik.
 6. Untuk keputusan `reject` atau `request-revision`, langkah terakhir menggunakan status yang sesuai dan mewajibkan alasan. Jika salah satu validasi gagal, request dihentikan dan perubahan tidak disimpan.
 
-## 4. Activity Diagram — Pencarian Kos hingga Membuka Detail
+## 4. Sequence Diagram — Registrasi dan Login
+
+```mermaid
+sequenceDiagram
+    actor Pengguna
+    participant UI as Web Frontend
+    participant API as Backend API
+    participant DB as Database
+
+    Pengguna->>UI: Membuka halaman masuk atau daftar
+    Pengguna->>UI: Mengisi nama, email, kata sandi, dan peran
+    UI->>API: POST /api/v1/auth/register
+    API->>API: Validasi format dan field wajib
+    API->>DB: Periksa email yang sudah terdaftar
+    DB-->>API: Hasil pemeriksaan
+
+    alt Email sudah terdaftar
+        API-->>UI: 409 Conflict + pesan validasi
+        UI-->>Pengguna: Tampilkan email sudah digunakan
+    else Data valid dan email unik
+        API->>API: Hash kata sandi
+        API->>DB: Simpan akun dan peran
+        DB-->>API: Akun tersimpan
+        API-->>UI: 201 Created
+        UI-->>Pengguna: Tampilkan konfirmasi dan form login
+    end
+
+    Pengguna->>UI: Mengisi email dan kata sandi
+    UI->>API: POST /api/v1/auth/login
+    API->>DB: Ambil akun berdasarkan email
+    DB-->>API: Data akun atau tidak ditemukan
+    API->>API: Verifikasi kata sandi dan status akun
+
+    alt Kredensial valid
+        API-->>UI: 200 OK + sesi atau token
+        UI-->>Pengguna: Arahkan sesuai peran
+    else Kredensial tidak valid
+        API-->>UI: 401 Unauthorized
+        UI-->>Pengguna: Tampilkan pesan login gagal
+    end
+```
+
+### Penjelasan
+
+- Registrasi memeriksa field wajib, format email, dan keunikan identitas sebelum akun dibuat.
+- Kata sandi di-hash sebelum disimpan. Nilai kata sandi asli tidak disimpan di database atau log.
+- Pesan login gagal dibuat umum agar tidak mengungkap apakah email tertentu terdaftar.
+- Setelah login, backend mengembalikan sesi atau token sesuai keputusan autentikasi. Frontend mengarahkan pengguna ke alur pencari, pemilik, atau admin.
+
+## 5. Sequence Diagram — Pencarian dan Detail Kos
+
+```mermaid
+sequenceDiagram
+    actor Pencari as Pencari Kos
+    participant UI as Web Frontend
+    participant API as Backend API
+    participant DB as Database
+
+    Pencari->>UI: Membuka halaman daftar kos
+    UI->>API: GET /api/v1/properties
+    API->>DB: Ambil property berstatus approved
+    DB-->>API: Daftar listing terverifikasi
+    API-->>UI: 200 OK + pagination
+    UI-->>Pencari: Tampilkan kartu kos
+
+    Pencari->>UI: Mengisi kata kunci, area, harga, atau fasilitas
+    UI->>API: GET /api/v1/properties?q=&area=&min_price=&max_price=
+    API->>API: Validasi parameter yang diizinkan
+    API->>DB: Jalankan query terparameterisasi
+    DB-->>API: Hasil yang cocok
+    API-->>UI: 200 OK + hasil filter
+    UI-->>Pencari: Tampilkan hasil atau empty state
+
+    Pencari->>UI: Memilih satu kartu kos
+    UI->>API: GET /api/v1/properties/{propertyId}
+    API->>DB: Ambil detail property dan relasi publik
+    DB-->>API: Detail listing
+    API->>API: Pastikan status masih approved
+
+    alt Listing masih publik
+        API-->>UI: 200 OK + detail, foto, kamar, fasilitas
+        UI-->>Pencari: Tampilkan halaman detail
+        Pencari->>UI: Memilih Hubungi pemilik
+        UI-->>Pencari: Tampilkan kanal kontak yang disetujui
+    else Listing tidak tersedia
+        API-->>UI: 404 Not Found
+        UI-->>Pencari: Tampilkan listing tidak tersedia
+    end
+```
+
+### Penjelasan
+
+- Endpoint publik hanya mengembalikan listing berstatus `approved`.
+- Semua filter divalidasi dan diproses sebagai parameter aman; frontend tidak mengirim nama kolom SQL mentah.
+- Pemeriksaan status dilakukan lagi saat detail dibuka untuk menangani listing yang berubah status setelah daftar dimuat.
+- Informasi kontak ditampilkan sesuai kebijakan privasi dan keputusan produk tentang kontak eksternal atau chat internal.
+
+## 6. Activity Diagram — Pencarian Kos hingga Membuka Detail
 
 ```mermaid
 flowchart TD
@@ -257,7 +355,101 @@ flowchart TD
 - Detail kos memuat informasi utama: nama, deskripsi, harga, fasilitas, foto, lokasi, ketersediaan, dan waktu pembaruan jika tersedia.
 - Kanal kontak dibuat sebagai langkah terpisah karena keputusan produk belum final: dapat berupa nomor/link eksternal atau chat internal.
 
-## 5. Batasan dan sinkronisasi dengan dokumen lain
+## 7. Activity Diagram — Pemilik Mengelola Listing
+
+```mermaid
+flowchart TD
+    Start((Mulai)) --> Login[Pemilik login]
+    Login --> Auth{Autentikasi berhasil?}
+    Auth -- Tidak --> LoginError[Tampilkan pesan login gagal]
+    LoginError --> End((Selesai))
+    Auth -- Ya --> Dashboard[Buka dashboard pemilik]
+    Dashboard --> Choice{Pilih aktivitas}
+
+    Choice -- Buat listing --> Form[Isi informasi listing]
+    Choice -- Ubah listing --> Select[Pilih listing milik sendiri]
+    Choice -- Perbarui kamar --> Room[Ubah jumlah dan status kamar]
+
+    Select --> Ownership{Listing milik pengguna?}
+    Ownership -- Tidak --> Denied[Tolak akses dan catat percobaan]
+    Denied --> Dashboard
+    Ownership -- Ya --> Form
+
+    Form --> Validate{Field wajib valid?}
+    Validate -- Tidak --> FormError[Tampilkan error pada field terkait]
+    FormError --> Form
+    Validate -- Ya --> Save[Simpan sebagai draft]
+    Save --> Photo{Tambah atau ubah foto?}
+    Photo -- Ya --> Upload[Validasi dan unggah foto]
+    Upload --> UploadValid{File valid?}
+    UploadValid -- Tidak --> UploadError[Tampilkan error upload]
+    UploadError --> Photo
+    UploadValid -- Ya --> SavePhoto[Simpan metadata foto]
+    SavePhoto --> Submit
+    Photo -- Tidak --> Submit{Kirim untuk verifikasi?}
+
+    Room --> RoomValid{Jumlah kamar valid?}
+    RoomValid -- Tidak --> RoomError[Tampilkan validasi jumlah/status]
+    RoomError --> Room
+    RoomValid -- Ya --> SaveRoom[Simpan ketersediaan]
+    SaveRoom --> Dashboard
+
+    Submit --> Review[Ubah status menjadi pending_review]
+    Review --> Dashboard
+```
+
+### Penjelasan
+
+- Pemilik harus login dan hanya boleh mengelola listing yang dimilikinya.
+- Listing dapat disimpan sebagai draft sebelum diajukan untuk verifikasi.
+- Field wajib, harga, jumlah kamar, dan file foto divalidasi sebelum disimpan.
+- Pengajuan verifikasi mengubah status listing menjadi `pending_review`. Listing belum tampil publik sampai disetujui admin.
+- Perubahan listing yang sudah disetujui dapat memicu verifikasi ulang sesuai aturan bisnis yang masih perlu diputuskan.
+
+## 8. Activity Diagram — Admin Memoderasi Listing
+
+```mermaid
+flowchart TD
+    Start((Mulai)) --> Login[Admin login]
+    Login --> Auth{Role admin valid?}
+    Auth -- Tidak --> Denied[Tolak akses panel admin]
+    Denied --> End((Selesai))
+    Auth -- Ya --> Queue[Buka antrean verifikasi]
+    Queue --> Filter[Filter listing berdasarkan status]
+    Filter --> Select[Pilih listing pending_review]
+    Select --> Check[Periksa data wajib, foto, fasilitas, dan kamar]
+    Check --> Complete{Data lengkap dan sesuai?}
+
+    Complete -- Ya --> Approve[Setujui listing]
+    Approve --> Publish[Ubah status menjadi approved]
+    Publish --> AuditApprove[Simpan audit: aktor, waktu, status, dan alasan]
+    AuditApprove --> Queue
+
+    Complete -- Tidak --> Decision{Perlu diperbaiki atau ditolak?}
+    Decision -- Perbaikan --> Revision[Masukkan alasan revisi]
+    Revision --> SetRevision[Ubah status menjadi needs_revision]
+    SetRevision --> AuditRevision[Simpan audit keputusan]
+    AuditRevision --> Queue
+
+    Decision -- Ditolak --> Reject[Masukkan alasan penolakan]
+    Reject --> SetReject[Ubah status menjadi rejected]
+    SetReject --> AuditReject[Simpan audit keputusan]
+    AuditReject --> Queue
+
+    Queue --> Done{Selesai memoderasi?}
+    Done -- Ya --> End
+    Done -- Tidak --> Filter
+```
+
+### Penjelasan
+
+- Hanya akun dengan role admin yang dapat mengakses antrean dan mengambil keputusan.
+- Admin memeriksa informasi listing, foto, fasilitas, harga, dan data kamar berdasarkan checklist yang disepakati.
+- Listing lengkap dapat disetujui dan menjadi publik.
+- Listing yang masih dapat diperbaiki diberi status `needs_revision`, sedangkan pelanggaran atau data yang tidak layak dapat diberi status `rejected`.
+- Setiap keputusan harus memiliki audit trail berupa aktor, waktu, status lama, status baru, dan alasan.
+
+## 9. Batasan dan sinkronisasi dengan dokumen lain
 
 - Diagram ini adalah rancangan konseptual dan tidak menggantikan acceptance criteria pada `02-product-backlog.md`.
 - Status listing dan entitas pada class diagram harus tetap sinkron dengan `05-data-model.md`.

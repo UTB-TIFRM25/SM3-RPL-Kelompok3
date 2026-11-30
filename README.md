@@ -19,6 +19,7 @@ Mempertemukan pencari kos dan pemilik kos melalui informasi kos yang lengkap dan
 | [07-quality-and-testing.md](07-quality-and-testing.md)                   | Quality plan, strategi pengujian, dan Definition of Done                 |
 | [08-decisions-and-open-questions.md](08-decisions-and-open-questions.md) | Asumsi, keputusan yang perlu disepakati, risiko, dan pertanyaan terbuka  |
 | [09-uml-diagrams.md](09-uml-diagrams.md)                                 | Use case, class, sequence, dan activity diagram untuk alur MVP           |
+| [10-interface-mockup.md](10-interface-mockup.md)                         | Wireframe teks, navigasi, dan komponen interface untuk alur MVP          |
 
 ## Cara menggunakan
 
