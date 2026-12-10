@@ -31,22 +31,23 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 14. Apakah produk memiliki biaya listing atau model bisnis lain?
 
 ## 3. Pertanyaan teknis
-1. Stack frontend/backend apa yang dikuasai tim?
-2. Hosting target dan anggaran awal?
-3. Apakah autentikasi dibuat di aplikasi atau memakai identity provider?
-4. Database apa yang akan digunakan dan siapa yang mengelolanya?
-5. Object storage/provider foto apa yang dipilih?
-6. Provider peta dan kebijakan API key/biayanya?
-7. Target performa dan jumlah pengguna bersamaan?
-8. Target availability, RPO, dan RTO?
-9. Apakah perlu email/WhatsApp notification?
-10. Apakah aplikasi harus memenuhi ketentuan privasi atau regulasi tertentu yang berlaku?
+1. Hosting, domain, dan anggaran awal apa yang tersedia?
+2. Apakah autentikasi dibuat di aplikasi atau memakai identity provider? Untuk web browser, bagaimana strategi cookie/session, CSRF, dan CORS?
+3. Siapa yang mengelola PostgreSQL, backup, dan akses lingkungan?
+4. Object storage/provider foto apa yang dipilih dan berapa batas upload?
+5. Provider peta dan kebijakan API key/biayanya?
+6. Target performa dan jumlah pengguna bersamaan?
+7. Target availability, RPO, dan RTO?
+8. Apakah perlu email/WhatsApp notification?
+9. Apakah aplikasi harus memenuhi ketentuan privasi atau regulasi tertentu yang berlaku?
 
 ## 4. Decision log
 Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-003 | 2026-12-10 | Klien menyetujui stack; untuk Fase 1 dipilih Node.js 22 LTS + npm, Python 3.13 + uv, dan PostgreSQL 17. Hosting produksi, auth, dan object storage tetap terbuka. | Menghilangkan blocker scaffold lokal sambil memilih runtime yang matang dan tooling lockfile/reproducible. | Klien menyetujui stack dan percepatan; analyst menetapkan baseline runtime/package manager. | SPEC-000 menjadi Ready; scaffold dapat dimulai di lokal tanpa mengunci deployment produksi atau fitur yang belum diputuskan. |
+| DEC-002 | 2026-12-10 | Stack MVP React + TypeScript + Vite; Python + FastAPI; PostgreSQL; SQLAlchemy 2 + Alembic dikonfirmasi melalui persetujuan klien dan DEC-003. | Memenuhi kebutuhan web responsif, pencarian publik, dashboard multi-role, dan API terstruktur tanpa menambah kompleksitas microservices/SSR sebelum diperlukan. | Klien menyetujui stack pada 2026-12-10; baseline runtime diputuskan pada DEC-003. | Frontend menjadi aplikasi React dengan routing klien; FastAPI menyediakan REST API `/api/v1`; hosting, auth, storage, dan provider pihak ketiga tetap terbuka. |
 | DEC-001 | 2026-10-21 | Dokumen awal menggunakan PRD, Product Backlog, dan empat sprint sebagai baseline | Menyelaraskan dokumentasi dengan materi proyek | Belum ditetapkan | Perlu validasi sebelum implementasi |
 
 ## 5. Risk register
@@ -63,7 +64,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 1. Review PRD bersama calon pengguna dan pemilik kos.
 2. Tetapkan Product Owner dan pihak yang berwenang mengambil keputusan.
 3. Jawab pertanyaan produk yang memengaruhi data model dan MVP.
-4. Pilih stack dan target hosting setelah menilai kemampuan tim.
+4. Konfirmasi rekomendasi stack dengan tim, lalu tentukan hosting dan strategi deployment.
 5. Buat wireframe untuk pencarian/detail, dashboard pemilik, dan moderasi admin.
 6. Lakukan backlog refinement dan estimasi tim.
 7. Jalankan Sprint 1 dengan Sprint Goal yang realistis.

@@ -1,0 +1,56 @@
+# SPEC-050 — Hardening dan Kesiapan Pilot
+
+**Status:** Proposed; kriteria operasional final mengikuti hosting yang dipilih
+**Fase:** 6 — Hardening dan pilot
+**Tanggal diperbarui:** 2026-12-10
+**Sumber:** KOS-019, KOS-021–022, Quality Plan, Architecture Overview
+
+## Tujuan
+
+Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot terbatas.
+
+## Scope
+
+### Termasuk
+- Smoke/regression dan security checks; layout responsif dan aksesibilitas dasar; logging/health/monitoring; backup/restore; konfigurasi staging; panduan deploy/rollback; UAT dan known issues.
+
+### Tidak termasuk
+- SLA produksi penuh, autoscaling tingkat enterprise, disaster recovery multi-region, dan compliance certification tanpa kebutuhan yang disetujui.
+
+## Aturan dan data
+
+- Staging/prod memakai secret dan data terpisah; data nyata hanya digunakan dengan persetujuan dan perlindungan sesuai kebijakan.
+- Log tidak memuat password, token, session ID, atau payload pribadi yang tidak diperlukan.
+- Backup dianggap valid hanya setelah restore ke environment uji dibuktikan.
+
+## Acceptance criteria
+
+- [ ] Smoke test alur pencari, pemilik, dan admin lulus pada staging.
+- [ ] Tes akses role/ownership, validasi input/upload, dan publikasi status lulus.
+- [ ] Tidak ada blocker/critical terbuka; major yang diterima memiliki workaround, owner, dan persetujuan klien.
+- [ ] Health, error logging, dan alert minimum bekerja tanpa mengekspos rahasia.
+- [ ] Backup dapat dipulihkan; langkah, waktu, dan hasil restore dicatat.
+- [ ] Rollback/deploy runbook dicoba oleh anggota tim selain penulis bila memungkinkan.
+- [ ] UAT, persetujuan go/no-go, batasan data contoh, dan known issues tercatat.
+- [ ] Halaman utama/form diuji dengan keyboard dan viewport yang disepakati; reduced-motion dan alt/label dasar diperiksa.
+
+## Rencana validasi
+
+- Jalankan quality checklist dan seluruh smoke tests; security regression; browser checks; restore drill; UAT dengan role yang mewakili pengguna.
+- Catat versi/build, environment, perintah, hasil, tanggal, dan penanggung jawab di log SPEC-050.
+
+## Dependensi dan pertanyaan terbuka
+
+- SPEC-000, SPEC-010, SPEC-020, SPEC-030, SPEC-040.
+- Hosting, target performa, RPO/RTO, contact operator, kebijakan retensi, dan kriteria pilot disetujui sebelum go/no-go.
+
+## Risiko dan batasan
+
+- Lulus checklist tidak berarti aplikasi bebas risiko; residual risk dan known issues harus disampaikan kepada klien.
+- Jangan memakai data personal nyata untuk demo bila data sintetis mencukupi.
+
+## Riwayat perubahan spec
+
+| Versi | Tanggal | Perubahan | Disetujui oleh |
+|---|---|---|---|
+| 0.1 | 2026-12-10 | Draft kriteria pilot awal | Menunggu review |

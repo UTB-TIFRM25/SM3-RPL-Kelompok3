@@ -99,3 +99,7 @@ Gunakan data untuk perbaikan, bukan sebagai target yang memicu perilaku tidak se
 - lead time dari item siap hingga selesai.
 
 Jangan membandingkan velocity antar tim secara langsung. Gunakan velocity sebagai alat perencanaan internal setelah beberapa sprint.
+
+## 7. Roadmap, spec, dan log implementasi
+
+Roadmap delivery yang lebih rinci, dependency, serta gate per fase ada di [11-implementation-roadmap.md](11-implementation-roadmap.md). Item sprint harus ditautkan ke `SPEC-NNN` pada [Spec Registry](specs/README.md). Sebelum implementasi, spec harus siap dan disetujui; setiap perubahan kode dan bukti tes dicatat pada [log per spec](implementation-logs/README.md). Jika perubahan mengubah acceptance criteria, kontrak API, atau model data, perbarui dokumen terkait sebelum pekerjaan dinyatakan selesai.

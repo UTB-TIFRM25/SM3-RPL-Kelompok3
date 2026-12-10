@@ -30,11 +30,13 @@ Memastikan fitur sesuai acceptance criteria, data terlindungi, dan increment dap
 14. Backup database dapat dipulihkan ke lingkungan uji.
 
 ## 4. Definition of Ready (DoR)
-Item siap diambil jika tujuan, acceptance criteria, dependensi, rancangan yang dibutuhkan, dan estimasi cukup jelas; item dapat diselesaikan atau telah dipecah sesuai kapasitas sprint.
+Item siap diambil jika tujuan, acceptance criteria, dependensi, rancangan yang dibutuhkan, dan estimasi cukup jelas; item dapat diselesaikan atau telah dipecah sesuai kapasitas sprint. Untuk implementasi, item juga harus menunjuk `SPEC-NNN` pada [registry](specs/README.md), berstatus `Ready`, telah disetujui klien, dan memiliki rencana validasi yang sesuai risiko. Spec `Blocked`, `Proposed`, atau `Deferred` tidak boleh dianggap siap coding.
 
 ## 5. Definition of Done (DoD)
 Sebuah item dianggap selesai bila:
 - Acceptance criteria terpenuhi.
+- Spec dengan ID yang sama diperbarui bila perilaku, scope, data, API, atau keputusan berubah; status spec mencerminkan keadaan sebenarnya.
+- Log implementasi per spec ditambahkan dengan perubahan aktual, criteria terkait, perintah/hasil validasi, gap, dan langkah berikutnya. Jangan mencatat tes yang tidak dijalankan sebagai lulus.
 - Code review dilakukan sesuai kebijakan tim.
 - Unit/integration test relevan lulus.
 - Tidak ada bug blocker/critical yang belum diselesaikan.
@@ -44,6 +46,7 @@ Sebuah item dianggap selesai bila:
 - Tidak ada secret atau data sensitif yang masuk repository/log.
 - Perubahan terintegrasi dan dapat diuji di lingkungan yang ditentukan.
 - Demo atau bukti pengujian tersedia untuk Sprint Review.
+- Status `Verified` hanya diberikan setelah reviewer/QA memeriksa bukti; criteria yang belum terpenuhi tetap terbuka atau mendapat pengecualian tertulis dari klien.
 
 ## 6. Severity bug
 - **Blocker:** fitur utama tidak dapat digunakan atau data/keamanan sangat terancam.

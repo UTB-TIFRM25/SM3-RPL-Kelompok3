@@ -1,0 +1,34 @@
+# SPEC-060 — Fitur Lanjutan
+
+**Status:** Deferred — jangan mulai sebelum keputusan produk/provider dan prioritas disetujui
+**Fase:** 7 — Fitur lanjutan
+**Tanggal diperbarui:** 2026-12-10
+**Sumber:** KOS-014–018, API Outline, Product Backlog
+
+## Tujuan
+
+Mengelompokkan peta/jarak, komunikasi, dan ulasan sebagai pilihan setelah MVP, masing-masing dengan spec turunan atau revisi scope yang disetujui.
+
+## Scope kandidat
+
+- Peta dan jarak ke kampus (KOS-014–015): butuh provider, sumber koordinat, definisi jarak rute vs garis lurus, privasi, biaya, dan fallback.
+- Kontak/chat (KOS-016): klien memilih tautan/nomor eksternal atau chat internal. Chat internal memerlukan spec terpisah untuk anggota percakapan, abuse/report, retensi, dan notifikasi.
+- Ulasan/rating (KOS-017–018): butuh kebijakan kelayakan penghuni, anti-duplikasi, moderasi, pelaporan, dan retensi.
+
+## Acceptance gate sebelum dipecah
+
+- [ ] Klien memilih fitur dan prioritas; tidak dianggap bagian MVP aktif secara default.
+- [ ] Nilai pengguna, risiko privasi/abuse, biaya provider, dan dampak operasional disepakati.
+- [ ] Setiap kapabilitas dipisah menjadi spec sendiri bila alur, role, data, atau integrasinya dapat diuji secara mandiri.
+- [ ] API/data model, acceptance criteria, rencana tes, dan implementation log disiapkan sebelum coding.
+
+## Dependensi dan pertanyaan terbuka
+
+- Fase MVP dan SPEC-050 tidak harus selesai untuk discovery; tetapi fitur tidak boleh mengganggu scope pilot yang disepakati.
+- KOS-014–018 tetap pada status prioritas P1; roadmap tidak menjanjikan tanggal delivery.
+
+## Riwayat perubahan spec
+
+| Versi | Tanggal | Perubahan | Disetujui oleh |
+|---|---|---|---|
+| 0.1 | 2026-12-10 | Scope kandidat ditandai deferred | Menunggu keputusan klien |
