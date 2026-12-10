@@ -19,8 +19,7 @@ Mempertemukan pencari kos dan pemilik kos melalui informasi kos yang lengkap dan
 | [07-quality-and-testing.md](docs/07-quality-and-testing.md)                           | Quality plan, strategi pengujian, dan Definition of Done                 |
 | [08-decisions-and-open-questions.md](docs/08-decisions-and-open-questions.md)         | Asumsi, keputusan yang perlu disepakati, risiko, dan pertanyaan terbuka  |
 | [09-uml-diagrams.md](docs/09-uml-diagrams.md)                                         | Use case, class, sequence, dan activity diagram untuk alur MVP           |
-| [10-interface-mockup.md](docs/10-interface-mockup.md)                                 | Wireframe teks, navigasi, dan komponen interface untuk alur MVP          |
-| [11-implementation-roadmap.md](docs/11-implementation-roadmap.md)                     | Fase implementasi, dependency, gate, dan traceability spec sampai pilot  |
+| [10-implementation-roadmap.md](docs/10-implementation-roadmap.md)                     | Fase implementasi, dependency, gate, dan traceability spec sampai pilot  |
 | [specs/README.md](docs/specs/README.md)                                               | Registry spec, status, acceptance criteria, dan aturan persetujuan       |
 | [implementation-logs/README.md](docs/implementation-logs/README.md)                   | Log implementasi append-only per spec dan template pencatatan            |
 

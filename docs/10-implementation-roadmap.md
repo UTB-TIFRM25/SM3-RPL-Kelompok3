@@ -59,6 +59,7 @@ Durasi, kapasitas, story point, dan komitmen sprint ditetapkan tim saat Sprint P
 3. Klien menyetujui hasil yang diinginkan dan prioritas. Jika perilaku/acceptance criteria berubah, spec diperbarui dan perubahan dicatat di riwayat spec.
 4. Developer mengerjakan hanya scope yang disetujui dan menambahkan satu entri log per rangkaian perubahan yang bermakna.
 5. Reviewer memeriksa acceptance criteria dan bukti tes. Status menjadi `Verified` hanya setelah bukti memadai; jika belum, catat gap dan tindakan berikutnya.
+6. Implementasi setiap `SPEC-NNN` berjalan pada branch tersendiri `spec/SPEC-NNN-nama-singkat`; satu branch/PR tidak mencampur beberapa spec. Branch dibuat dari `main` setelah dependency-nya merge, dan setiap commit mencantumkan ID spec.
 
 Jangan menulis log seolah implementasi telah terjadi. Sebelum ada kode, catat status `Not started` dan keputusan/prasyarat yang masih terbuka saja.
 
@@ -76,6 +77,8 @@ Jangan menulis log seolah implementasi telah terjadi. Sebelum ada kode, catat st
 | Keputusan lintas proyek dan pertanyaan terbuka | [Decision log](08-decisions-and-open-questions.md) |
 
 Alur ID: `FR/KOS → SPEC-NNN → task/commit/PR → test evidence → implementation log`. Jika implementasi mengungkap kebutuhan berbeda, hentikan perubahan scope, bahas, lalu perbarui spec sebelum melanjutkan.
+
+Protokol branch dan commit per spec dirinci di [Spec Registry](specs/README.md). SPEC-000 yang sudah di-commit ke `main` adalah bootstrap historis; mulai spec berikutnya, implementasi dilakukan pada branch spec sendiri dan digabung melalui PR.
 
 ## 7. Kriteria MVP siap pilot
 
