@@ -1,6 +1,6 @@
 # SPEC-000 — Fondasi Aplikasi
 
-**Status:** Ready
+**Status:** Verified
 **Fase:** 1 — Fondasi aplikasi
 **Tanggal diperbarui:** 2026-12-10
 **Sumber:** KOS-019, DEC-002, Architecture Overview, Quality Plan
@@ -39,7 +39,7 @@ Developer menjalankan client, API, dan PostgreSQL lokal; migrasi menyiapkan data
 
 ## Acceptance criteria
 
-- [ ] Anggota tim dapat mengikuti README untuk menjalankan frontend, API, dan database lokal dari checkout bersih.
+- [x] Anggota tim dapat mengikuti README untuk menjalankan frontend, API, dan database lokal dari checkout bersih.
 - [x] Lint, test dasar, dan build frontend berjalan melalui perintah terdokumentasi.
 - [x] API dapat dijalankan dan health check mengembalikan status sukses; kegagalan dependency yang wajib tidak dilaporkan sebagai sehat.
 - [x] Migrasi berhasil pada database kosong dan dapat diulang dengan aman sesuai tooling yang dipilih.
@@ -67,3 +67,4 @@ Developer menjalankan client, API, dan PostgreSQL lokal; migrasi menyiapkan data
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft dari roadmap dan rekomendasi DEC-002 | Menunggu review |
 | 1.0 | 2026-12-10 | Stack disetujui; runtime/package manager dipilih; status menjadi Ready | Klien |
+| 1.1 | 2026-12-10 | Setup diverifikasi dari clone bersih; acceptance criteria terpenuhi | System analyst / reviewer |

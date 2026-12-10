@@ -6,7 +6,7 @@ Spec adalah kontrak kerja untuk satu scope implementasi. Spec menjabarkan kebutu
 
 | ID | Nama | Fase | Backlog | Status | Spec | Log |
 |---|---|---:|---|---|---|---|
-| SPEC-000 | Fondasi aplikasi | 1 | KOS-019 (sebagian) | In progress | [Spec](SPEC-000-foundation.md) | [Log](../implementation-logs/SPEC-000.md) |
+| SPEC-000 | Fondasi aplikasi | 1 | KOS-019 (sebagian) | Verified | [Spec](SPEC-000-foundation.md) | [Log](../implementation-logs/SPEC-000.md) |
 | SPEC-010 | Penemuan kos publik | 2 | KOS-004–007, KOS-022 (sebagian) | Proposed | [Spec](SPEC-010-public-discovery.md) | [Log](../implementation-logs/SPEC-010.md) |
 | SPEC-020 | Akun dan kontrol akses | 3 | KOS-001–003, KOS-019 | Blocked: keputusan auth | [Spec](SPEC-020-identity-access.md) | [Log](../implementation-logs/SPEC-020.md) |
 | SPEC-030 | Pengelolaan listing pemilik | 4 | KOS-008–011, KOS-020 (sebagian) | Blocked: keputusan data/storage | [Spec](SPEC-030-owner-listings.md) | [Log](../implementation-logs/SPEC-030.md) |
@@ -24,6 +24,15 @@ Status: `Proposed` = perlu refinement; `Blocked` = menunggu keputusan/dependensi
 4. Developer merujuk `SPEC-NNN` pada branch/PR/commit dan menambahkan hasil ke [log per spec](../implementation-logs/README.md).
 5. Reviewer/QA mencatat perintah tes dan hasil aktual. Status `Verified` hanya untuk criteria yang memiliki bukti; tes yang tidak dijalankan wajib dicatat.
 6. Jika implementasi mengubah API atau data, spec, [API Outline](../06-api-outline.md), [Data Model](../05-data-model.md), dan decision log diperbarui sesuai dampak.
+
+## Branch dan commit per spec
+
+- Setiap spec implementasi memiliki branch tersendiri dengan format `spec/SPEC-NNN-nama-singkat`, misalnya `spec/SPEC-010-public-discovery`.
+- Satu branch hanya mengerjakan satu `SPEC-NNN`. Jangan menggabungkan pekerjaan dua spec ke satu branch atau satu PR.
+- Buat branch dari `main` terbaru setelah semua dependency spec yang dibutuhkan sudah merge. PR ditujukan ke `main` dan memuat hanya perubahan spec tersebut, tesnya, dan dokumentasi/log yang terdampak.
+- Setiap commit pada branch mencantumkan ID spec, misalnya `feat(SPEC-010): add public listing search`.
+- Setelah PR merge, update status spec dan registry. Branch dapat dihapus setelah merge sesuai kebijakan repository.
+- SPEC-000 merupakan pengecualian historis karena scaffold bootstrap sudah di-commit ke `main` sebelum aturan ini ditetapkan; aturan ini berlaku mulai spec berikutnya.
 
 ## Template
 
