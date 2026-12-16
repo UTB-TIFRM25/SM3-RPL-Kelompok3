@@ -33,12 +33,17 @@ Jika menggunakan penyedia identitas eksternal, endpoint register/login lokal mun
 Parameter pencarian usulan:
 - `q`: kata kunci.
 - `min_price`, `max_price`: rentang harga.
+- `price_period`: `day`, `week`, atau `month`; wajib bila memakai rentang harga agar periode tidak tercampur.
 - `area`: lokasi/area.
-- `facility_ids`: fasilitas yang harus tersedia.
-- `page`, `limit`: pagination.
-- `sort`: opsi sort yang diizinkan.
+- `facility_ids`: fasilitas yang harus tersedia; parameter berulang menggunakan semantik AND.
+- `page`, `limit`: pagination; page mulai dari 1, limit default 12 dan maksimum 24.
+- `sort`: `newest` (default), `price_asc`, atau `price_desc`; ID menjadi tie-breaker deterministik.
 
 Jangan menerima nama kolom SQL mentah dari parameter `sort`.
+
+Endpoint publik hanya membaca listing berstatus `approved`. Detail listing dengan status lain dan ID yang tidak dikenal sama-sama memberi `404`. Katalog fasilitas hanya berisi fasilitas yang dipakai listing approved. Listing dengan `is_demo=true` harus ditampilkan sebagai data contoh dan hanya boleh dibuat eksplisit pada environment development.
+
+Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/api` setelah migration: `KOSTARA_ENV=development uv run python -m app.seed_demo`. Perintah hanya menerima environment development dan host database lokal; seed tidak berjalan otomatis.
 
 ## 4. Pemilik
 | Method | Endpoint | Akses | Tujuan |

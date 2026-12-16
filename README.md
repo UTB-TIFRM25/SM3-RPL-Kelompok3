@@ -1,3 +1,29 @@
+
+Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau pada `environment:` di Compose, tanpa rebuild image:
+
+- API: `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
+- Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
+
+Contoh Compose untuk deployment:
+
+```yaml
+services:
+	api:
+		image: <username>/kostara-api:latest
+		environment:
+			DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+			PORT: "8000"
+	web:
+		image: <username>/kostara-web:latest
+		environment:
+			API_UPSTREAM: api:8000
+		ports:
+			- "80:80"
+		depends_on:
+			- api
+```
+
+Simpan `DATABASE_URL` deployment di secret manager atau environment host; jangan commit nilai produksi ke file Compose.
 # Dokumentasi Pengembangan — Kostara
 
 Dokumentasi awal untuk pengembangan **Aplikasi Kostara** menggunakan pendekatan Scrum. Dokumen ini menjadi acuan bersama Product Owner, Scrum Master, developer, QA, UI/UX, dan stakeholder.
@@ -66,6 +92,28 @@ docker compose up -d db
 
 Kredensial pada Compose hanya untuk development lokal. Jangan gunakan di staging atau production.
 
+### Jalankan seluruh aplikasi dengan Docker Compose
+
+Dari root repository, bangun image dan jalankan migration secara eksplisit sebelum service aplikasi:
+
+```bash
+docker compose build api web
+docker compose --profile tools run --rm migrate
+docker compose up -d db api web
+```
+
+Buka `http://127.0.0.1:8080`. Web container meneruskan `/api/*` ke service API. Untuk menghentikan stack: `docker compose down`; volume database lokal tetap tersimpan. Tambahkan `-v` hanya bila memang ingin menghapus data lokal.
+
+Port host dapat dioverride dengan `DB_HOST_PORT`, `API_HOST_PORT`, dan `WEB_HOST_PORT`. Port internal API dapat dioverride bersama-sama melalui `API_PORT`; target `API_UPSTREAM` pada web otomatis mengikuti nilai tersebut. `DATABASE_URL` juga dapat diberikan lewat environment, tetapi nilai production jangan disimpan di repository.
+
+Jika port default API sudah digunakan, jalankan Compose dengan port host alternatif:
+
+```bash
+API_HOST_PORT=18000 WEB_HOST_PORT=18080 docker compose up -d db api web
+```
+
+Dalam contoh ini aplikasi tersedia di `http://127.0.0.1:18080` dan API langsung di `http://127.0.0.1:18000`.
+
 ### Backend API
 
 ```bash
@@ -76,6 +124,28 @@ uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Readiness API: `http://127.0.0.1:8000/health`. Endpoint melaporkan `503` bila PostgreSQL belum tersedia.
+
+Untuk mengisi listing demonstrasi secara eksplisit di database lokal setelah migration:
+
+```bash
+cd apps/api
+KOSTARA_ENV=development uv run python -m app.seed_demo
+```
+
+Listing seed ditandai `Contoh data`; perintah menolak environment selain development dan host database non-lokal.
+
+Untuk database development jarak jauh yang kosong, remote seed harus diaktifkan secara eksplisit. Jangan gunakan pada production. Masukkan password saat prompt `psql` atau melalui secret manager; jangan taruh password di `DATABASE_URL`, shell history, atau file repository.
+
+```bash
+cd apps/api
+read -rsp "Password database: " PGPASSWORD; export PGPASSWORD; printf '\n'
+export DATABASE_URL="postgresql+psycopg://kostara@<host>:<port>/<database>"
+KOSTARA_ENV=development KOSTARA_ALLOW_REMOTE_DEMO_SEED=1 uv run alembic upgrade head
+KOSTARA_ENV=development KOSTARA_ALLOW_REMOTE_DEMO_SEED=1 uv run python -m app.seed_demo
+unset PGPASSWORD DATABASE_URL
+```
+
+Pastikan schema benar-benar kosong atau berada pada migration baseline yang diharapkan sebelum menjalankan perintah. Seed bersifat idempotent untuk listing demo Kostara.
 
 ### Frontend
 
@@ -106,3 +176,14 @@ cd apps/api
 uv run alembic upgrade head
 uv run alembic current
 ```
+
+### Build dan publish Docker images
+
+Repository menghasilkan dua image: `<username>/kostara-api` dan `<username>/kostara-web`. Workflow `.github/workflows/docker-publish.yml` membangun keduanya pada pull request tanpa publish; setelah push ke `main` atau tag `v*`, image dipush dengan tag `latest` (main), tag rilis, dan commit SHA.
+
+Sebelum merge/push yang akan menerbitkan image, atur di GitHub repository **Settings → Secrets and variables → Actions**:
+
+- Variable `DOCKERHUB_USERNAME`: username akun DockerHub.
+- Secret `DOCKERHUB_TOKEN`: DockerHub access token dengan izin write.
+
+Jangan simpan PAT sebagai Actions variable atau di repository. Migration harus dijalankan secara terkontrol sebelum menerima traffic; container API tidak menjalankan migration otomatis. Container web melayani SPA dan meneruskan `/api/*` ke target `API_UPSTREAM` yang diberikan saat runtime.
