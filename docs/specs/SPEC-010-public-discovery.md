@@ -1,8 +1,8 @@
 # SPEC-010 — Penemuan Kos Publik
 
-**Status:** Proposed; perlu konfirmasi aturan data listing
+**Status:** In progress
 **Fase:** 2 — Penemuan kos publik
-**Tanggal diperbarui:** 2026-12-10
+**Tanggal diperbarui:** 2026-12-16
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian
 
 ## Tujuan
@@ -18,6 +18,14 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 ### Termasuk
 - Daftar publik, detail, kata kunci, filter harga/lokasi/fasilitas, sort yang didukung, pagination, empty/error/loading state, responsive UI, dan label waktu pembaruan jika datanya tersedia.
 - Hanya listing status `approved` dan memenuhi aturan publikasi yang boleh dibaca melalui endpoint publik.
+- Harga dikirim dalam IDR dengan periode eksplisit per listing (`day`, `week`, atau `month`); filter rentang hanya membandingkan listing pada periode yang dipilih.
+- Area dicari sebagai teks generik tanpa mengunci kota peluncuran; kata kunci cocok pada nama, area, dan nama fasilitas.
+- Sort yang didukung: `newest` (default), `price_asc`, dan `price_desc`; tie-breaker selalu ID agar urutan stabil.
+- Pagination memakai `page` (mulai 1) dan `limit` (default 12, minimum 1, maksimum 24).
+- Fasilitas dapat digabung dengan semantik AND: listing harus memiliki seluruh fasilitas terpilih.
+- Data demo hanya dibuat dengan perintah eksplisit pada environment development, disimpan dengan penanda `is_demo`, dan selalu ditampilkan sebagai contoh; tidak ada demo seed otomatis di production.
+- API dan web memiliki Dockerfile terpisah; CI membangun keduanya pada pull request dan mem-publish image ke DockerHub hanya dari `main` atau tag `v*`. Username dibaca dari Actions variable dan PAT dari Actions secret.
+- Docker Compose menyediakan service `db`, `api`, dan `web`; migration dijalankan eksplisit sebagai service profile `tools` sebelum API digunakan.
 
 ### Tidak termasuk
 - Peta/rute, rekomendasi personal, chat, favorit tersimpan lintas perangkat, ulasan, dan pencarian berbayar.
@@ -32,16 +40,25 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 ## Kontrak API / integrasi
 
 - Tautan ke `GET /properties`, `GET /properties/{propertyId}`, dan `GET /facilities` pada API Outline.
-- Kontrak perlu menetapkan q, min/max price, area, facility IDs, sort, pagination, format error, dan perilaku detail non-publik.
+- `GET /properties?q=&area=&min_price=&max_price=&price_period=&facility_ids=&sort=&page=&limit=`; `facility_ids` boleh diulang dan hasil harus memenuhi semua ID.
+- Respons daftar memiliki `data`, `pagination` (`page`, `limit`, `total`, `pages`); item memuat ID, nama, deskripsi ringkas, area/alamat, harga/currency/periode, ketersediaan, fasilitas, foto utama, updated time, dan `is_demo`.
+- `GET /properties/{propertyId}` mengembalikan detail approved; non-approved dan ID tidak dikenal sama-sama menghasilkan `404`.
+- `GET /facilities` hanya mengembalikan fasilitas yang dipakai listing approved.
+- Parameter numerik invalid, halaman/limit di luar batas, periode/sort tak dikenal, atau facility ID invalid menghasilkan `422`.
 
 ## Acceptance criteria
 
-- [ ] Pengunjung anonim dapat melihat hanya listing approved dan membuka detail approved.
-- [ ] Pencarian kata kunci dan filter harga, area, serta gabungan fasilitas menghasilkan record yang memenuhi seluruh kriteria aktif.
-- [ ] Parameter invalid/terlalu besar ditolak atau dinormalisasi sesuai kontrak; tidak menghasilkan query tak terbatas.
-- [ ] Pagination/sorting deterministik dan mempertahankan filter aktif antarhalaman.
-- [ ] Hasil kosong, loading, dan kegagalan API memberi status yang dapat dipahami serta opsi pemulihan yang sesuai.
-- [ ] Layout dan kontrol dapat digunakan pada ponsel dan keyboard; informasi penting tidak hanya dibedakan oleh warna.
+- [ ] Pengunjung anonim dapat melihat hanya listing approved dan membuka detail approved; pending/rejected/archived dan ID tidak dikenal tidak membocorkan keberadaan listing.
+- [ ] Pencarian kata kunci pada nama, area, dan fasilitas; filter area, periode/rentang harga, serta gabungan fasilitas memenuhi seluruh kriteria aktif.
+- [ ] Periode harga tampil eksplisit dan rentang harga tidak mencampur periode berbeda.
+- [ ] Parameter invalid ditolak `422`; batas pagination mencegah query tak terbatas.
+- [ ] Sort dan pagination deterministik, menghitung total berdasarkan filter aktif, serta mempertahankan query di UI.
+- [ ] Loading, empty, error, dan retry state dapat dipahami; jika API gagal, UI tidak menyamarkan kegagalan sebagai daftar kosong.
+- [ ] Listing demo memiliki penanda eksplisit di API/UI dan tidak otomatis dibuat atau disajikan sebagai listing nyata di production.
+- [ ] Layout dan kontrol dapat digunakan pada ponsel dan keyboard; gambar memiliki alt text, informasi penting tidak hanya dibedakan oleh warna, serta animasi menghormati reduced-motion.
+- [x] Docker image API dan web berhasil dibangun; API menggunakan runtime `DATABASE_URL`/`PORT` dan web menggunakan runtime `API_UPSTREAM` tanpa rebuild.
+- [x] Compose dapat menjalankan migration, database, API, dan web; port host dapat dioverride saat default port digunakan.
+- [ ] Workflow membangun tanpa publish pada pull request dan mem-publish image bertag dari `main`/tag rilis setelah Actions variable/secret DockerHub disetel.
 
 ## Rencana validasi
 
@@ -52,8 +69,8 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-000 dan model data listing.
-- Perlu keputusan periode harga, definisi area/lokasi, fasilitas katalog, status publikasi, dan sorting yang ditawarkan.
-- Jumlah page size dan batas query ditentukan saat design/API refinement.
+- Keputusan bisnis kota peluncuran, daftar periode yang nantinya diizinkan, metode pencarian area formal, provider gambar, dan prioritas urutan masih terbuka; kontrak ini tidak mengunci jawabannya.
+- Pilihan default periode filter adalah `month` untuk pengalaman awal; pengguna dapat memilih periode lain yang tersedia pada hasil.
 
 ## Risiko dan batasan
 
@@ -65,3 +82,5 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan API outline | Menunggu review |
+| 1.0 | 2026-12-16 | Kriteria implementasi publik disepakati: query generik, periode per listing, filter AND, sort/pagination bounded, demo data eksplisit dev-only | Klien melalui permintaan implementasi SPEC-010 |
+| 1.1 | 2026-12-16 | Menambahkan Docker runtime config untuk API dan web serta ketentuan image publish | Klien |

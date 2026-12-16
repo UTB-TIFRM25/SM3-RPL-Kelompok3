@@ -52,10 +52,19 @@ Relasi many-to-many.
 
 ### property_photos
 Metadata foto; file sebenarnya disimpan di object storage.
-- `id`, `property_id`.
-- `object_key` atau storage reference.
-- `caption` (opsional), `sort_order`.
-- `uploaded_by`, `created_at`.
+- `id`, `property_id`, `image_url`/storage reference, `alt_text`, `sort_order`.
+### Data publik awal SPEC-010
+
+### Data publik awal SPEC-010
+- `properties`: `id`, `name`, `description`, `area`, `address_text`, `price_amount`, `currency`, `price_period`, `status`, `is_demo`, `last_availability_update_at`, `created_at`, `updated_at`.
+- `rooms`: `property_id`, `name`, `quantity_total`, `quantity_available`; availability tidak boleh negatif dan tidak boleh melebihi total.
+- `facilities` dan `property_facilities` adalah katalog many-to-many; hanya fasilitas pada listing approved diekspos melalui API publik.
+- Harga menyimpan periode di setiap listing; rentang pencarian harus memilih periode yang sama.
+- `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
+- `properties`: `id`, `name`, `description`, `area`, `address_text`, `price_amount`, `currency`, `price_period`, `status`, `is_demo`, `last_availability_update_at`, `created_at`, `updated_at`.
+- `rooms`: `property_id`, `name`, `quantity_total`, `quantity_available`; availability tidak boleh negatif dan tidak boleh melebihi total.
+- Harga menyimpan periode di setiap listing; rentang pencarian harus memilih periode yang sama.
+- `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
 
 ### listing_reviews (fitur lanjutan)
 - `id`, `property_id`, `reviewer_id`.

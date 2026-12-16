@@ -4,8 +4,13 @@ import httpx
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
+from app.db.base import Base
+from app.db.models import Facility, Property, PropertyPhoto, Room
 from app.main import create_app
+from app.seed_demo import seed_demo
 
 
 @pytest.mark.anyio
@@ -39,3 +44,179 @@ async def test_health_does_not_report_ready_when_database_is_unavailable() -> No
         "detail": {"status": "not_ready", "dependencies": {"database": "unavailable"}}
     }
     assert "connection refused" not in response.text
+
+
+@pytest.fixture
+def public_catalog():
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        wifi = Facility(name="Wi-Fi")
+        parking = Facility(name="Parkir")
+        ensuite = Facility(name="Kamar mandi dalam")
+        approved = Property(
+            name="Rumah Rindang",
+            description="Kamar terang dekat area kampus.",
+            area="Dago, Coblong",
+            address_text="Jalan contoh, Bandung",
+            price_amount=1500000,
+            price_period="month",
+            currency="IDR",
+            status="approved",
+            is_demo=True,
+            facilities=[wifi, parking],
+            rooms=[Room(name="Standard", quantity_total=4, quantity_available=2)],
+            photos=[
+                PropertyPhoto(
+                    image_url="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace",
+                    alt_text="Kamar kos dengan cahaya alami",
+                )
+            ],
+        )
+        approved_weekly = Property(
+            name="Paviliun Selatan",
+            description="Kamar kos dekat transportasi umum.",
+            area="Buahbatu",
+            price_amount=450000,
+            price_period="week",
+            currency="IDR",
+            status="approved",
+            facilities=[wifi, ensuite],
+            rooms=[Room(name="Single", quantity_total=2, quantity_available=1)],
+        )
+        pending = Property(
+            name="Jangan Tampilkan",
+            description="Listing menunggu moderasi.",
+            area="Dago",
+            price_amount=700000,
+            price_period="month",
+            currency="IDR",
+            status="pending_review",
+            facilities=[wifi, parking],
+        )
+        session.add_all([approved, approved_weekly, pending])
+        session.commit()
+        ids = {
+            "approved": approved.id,
+            "weekly": approved_weekly.id,
+            "pending": pending.id,
+            "wifi": wifi.id,
+            "parking": parking.id,
+            "ensuite": ensuite.id,
+        }
+
+    yield engine, ids
+    engine.dispose()
+
+
+@pytest.mark.anyio
+async def test_public_list_filters_approved_properties_by_period_area_and_all_facilities(
+    public_catalog,
+) -> None:
+    engine, ids = public_catalog
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        response = await client.get(
+            "/properties",
+            params=[
+                ("area", "dago"),
+                ("min_price", "1000000"),
+                ("max_price", "2000000"),
+                ("price_period", "month"),
+                ("facility_ids", str(ids["wifi"])),
+                ("facility_ids", str(ids["parking"])),
+            ],
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["pagination"] == {"page": 1, "limit": 12, "total": 1, "pages": 1}
+    assert [item["id"] for item in body["data"]] == [ids["approved"]]
+    assert body["data"][0]["available_rooms"] == 2
+    assert body["data"][0]["is_demo"] is True
+
+
+@pytest.mark.anyio
+async def test_public_search_sorts_and_paginates_deterministically(public_catalog) -> None:
+    engine, ids = public_catalog
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        first_page = await client.get("/properties", params={"sort": "price_asc", "limit": 1})
+        second_page = await client.get(
+            "/properties", params={"sort": "price_asc", "limit": 1, "page": 2}
+        )
+
+    assert first_page.status_code == second_page.status_code == 200
+    assert first_page.json()["data"][0]["id"] == ids["weekly"]
+    assert second_page.json()["data"][0]["id"] == ids["approved"]
+    assert first_page.json()["pagination"]["total"] == 2
+
+
+@pytest.mark.anyio
+async def test_public_api_rejects_invalid_ranges_limits_and_facility_ids(public_catalog) -> None:
+    engine, ids = public_catalog
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        missing_period = await client.get("/properties", params={"min_price": 100})
+        inverted_range = await client.get(
+            "/properties", params={"min_price": 900, "max_price": 100, "price_period": "month"}
+        )
+        oversized_page = await client.get("/properties", params={"limit": 25})
+        unknown_facility = await client.get("/properties", params={"facility_ids": 9999})
+        listing = await client.get("/properties")
+
+    assert missing_period.status_code == 422
+    assert inverted_range.status_code == 422
+    assert oversized_page.status_code == 422
+    assert unknown_facility.status_code == 422
+    assert ids["pending"] not in {item["id"] for item in listing.json()["data"]}
+
+
+@pytest.mark.anyio
+async def test_public_detail_hides_non_approved_and_facilities_only_include_public_catalog(
+    public_catalog,
+) -> None:
+    engine, ids = public_catalog
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        detail = await client.get(f"/properties/{ids['approved']}")
+        pending = await client.get(f"/properties/{ids['pending']}")
+        missing = await client.get("/properties/9999")
+        facilities = await client.get("/facilities")
+
+    assert detail.status_code == 200
+    assert len(detail.json()["photos"]) == 1
+    assert detail.json()["rooms"][0]["quantity_available"] == 2
+    assert pending.status_code == missing.status_code == 404
+    assert {facility["name"] for facility in facilities.json()["data"]} == {
+        "Wi-Fi",
+        "Parkir",
+        "Kamar mandi dalam",
+    }
+
+
+def test_demo_seed_requires_explicit_development_environment(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://kostara@192.168.1.19:5443/kostara")
+    monkeypatch.delenv("KOSTARA_ENV", raising=False)
+    monkeypatch.delenv("KOSTARA_ALLOW_REMOTE_DEMO_SEED", raising=False)
+
+    with pytest.raises(SystemExit, match="KOSTARA_ENV=development"):
+        seed_demo()
+
+
+def test_remote_demo_seed_requires_explicit_opt_in(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://kostara@192.168.1.19:5443/kostara")
+    monkeypatch.setenv("KOSTARA_ENV", "development")
+    monkeypatch.delenv("KOSTARA_ALLOW_REMOTE_DEMO_SEED", raising=False)
+
+    with pytest.raises(SystemExit, match="local database"):
+        seed_demo()

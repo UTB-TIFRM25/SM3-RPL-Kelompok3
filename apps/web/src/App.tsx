@@ -1,65 +1,374 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import "./Discovery.css";
 
-type ApiStatus = "checking" | "online" | "offline";
+type PricePeriod = "day" | "week" | "month";
+type SortOrder = "newest" | "price_asc" | "price_desc";
+
+interface Facility {
+  id: number;
+  name: string;
+}
+
+interface PropertySummary {
+  id: number;
+  name: string;
+  description: string;
+  area: string;
+  address_text: string | null;
+  price_amount: number;
+  currency: string;
+  price_period: PricePeriod;
+  available_rooms: number;
+  facilities: Facility[];
+  photo_url: string | null;
+  photo_alt: string | null;
+  updated_at: string;
+  is_demo: boolean;
+}
+
+interface PropertyDetail extends PropertySummary {
+  photos: { url: string; alt: string }[];
+  rooms: { name: string; quantity_total: number; quantity_available: number }[];
+}
+
+interface PropertyPage {
+  data: PropertySummary[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+}
+
+const PERIOD_LABELS: Record<PricePeriod, string> = {
+  day: "hari",
+  week: "minggu",
+  month: "bulan",
+};
+
+function formatPrice(amount: number, currency: string) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function formatUpdatedAt(value: string) {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(new Date(value));
+}
+
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" | "close" | "spark"; size?: number }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true as const,
+  };
+
+  if (name === "search") return <svg {...common}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
+  if (name === "pin") return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+  if (name === "heart") return <svg {...common}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>;
+  if (name === "arrow") return <svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+  if (name === "close") return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+  return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>;
+}
 
 export default function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryString = searchParams.toString();
+  const [facilities, setFacilities] = useState<Facility[]>([]);
+  const [results, setResults] = useState<PropertyPage | null>(null);
+  const [apiState, setApiState] = useState<"loading" | "ready" | "error">("loading");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [formQuery, setFormQuery] = useState("");
+  const [formArea, setFormArea] = useState("");
+  const [formMinPrice, setFormMinPrice] = useState("");
+  const [formMaxPrice, setFormMaxPrice] = useState("");
+  const [formPeriod, setFormPeriod] = useState<PricePeriod>("month");
+  const [selectedProperty, setSelectedProperty] = useState<PropertyDetail | null>(null);
+  const [detailState, setDetailState] = useState<"idle" | "loading" | "error">("idle");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
+  const selectedSort = (searchParams.get("sort") as SortOrder | null) ?? "newest";
+  const currentPage = Number(searchParams.get("page") || "1");
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch("/api/health", { signal: controller.signal })
+    fetch("/api/facilities", { signal: controller.signal })
       .then((response) => {
-        if (!response.ok) throw new Error("API not ready");
-        return response.json();
+        if (!response.ok) throw new Error("Facilities request failed");
+        return response.json() as Promise<{ data: Facility[] }>;
       })
-      .then(() => setApiStatus("online"))
+      .then((body) => setFacilities(body.data))
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        setApiStatus("offline");
+        if (!(error instanceof DOMException && error.name === "AbortError")) setFacilities([]);
       });
-
     return () => controller.abort();
   }, []);
 
-  const statusLabel = {
-    checking: "Memeriksa API",
-    online: "API siap",
-    offline: "API belum tersedia",
-  }[apiStatus];
+  useEffect(() => {
+    const params = new URLSearchParams(queryString);
+    setFormQuery(params.get("q") ?? "");
+    setFormArea(params.get("area") ?? "");
+    setFormMinPrice(params.get("min_price") ?? "");
+    setFormMaxPrice(params.get("max_price") ?? "");
+    const period = params.get("price_period");
+    if (period === "day" || period === "week" || period === "month") setFormPeriod(period);
+  }, [queryString, reloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setApiState("loading");
+    fetch(`/api/properties${queryString ? `?${queryString}` : ""}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Properties request failed");
+        return response.json() as Promise<PropertyPage>;
+      })
+      .then((body) => {
+        setResults(body);
+        setApiState("ready");
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setApiState("error");
+      });
+    return () => controller.abort();
+  }, [queryString]);
+
+  function updateParams(update: (params: URLSearchParams) => void, resetPage = true) {
+    const next = new URLSearchParams(searchParams);
+    update(next);
+    if (resetPage) next.delete("page");
+    setSearchParams(next);
+  }
+
+  function applySearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    updateParams((params) => {
+      const values: Record<string, string> = {
+        q: formQuery.trim(),
+        area: formArea.trim(),
+        min_price: formMinPrice,
+        max_price: formMaxPrice,
+      };
+      for (const [key, value] of Object.entries(values)) {
+        if (value) params.set(key, value);
+        else params.delete(key);
+      }
+      if (formMinPrice || formMaxPrice) params.set("price_period", formPeriod);
+      else if (!params.has("price_period")) params.delete("price_period");
+    });
+  }
+
+  function toggleFacility(facilityId: number) {
+    updateParams((params) => {
+      const ids = new Set(params.getAll("facility_ids").map(Number));
+      if (ids.has(facilityId)) ids.delete(facilityId);
+      else ids.add(facilityId);
+      params.delete("facility_ids");
+      [...ids].sort((a, b) => a - b).forEach((id) => params.append("facility_ids", String(id)));
+    });
+  }
+
+  function resetSearch() {
+    setFormQuery("");
+    setFormArea("");
+    setFormMinPrice("");
+    setFormMaxPrice("");
+    setFormPeriod("month");
+    setSearchParams(new URLSearchParams());
+  }
+
+  async function openDetails(property: PropertySummary) {
+    setSelectedProperty(null);
+    setDetailState("loading");
+    dialogRef.current?.showModal();
+    try {
+      const response = await fetch(`/api/properties/${property.id}`);
+      if (!response.ok) throw new Error("Detail request failed");
+      setSelectedProperty((await response.json()) as PropertyDetail);
+      setDetailState("idle");
+    } catch {
+      setDetailState("error");
+    }
+  }
+
+  function retrySearch() {
+    setReloadKey((key) => key + 1);
+  }
 
   return (
-    <main className="page-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="Kostara beranda">
-          <span className="brand-mark" aria-hidden="true">K</span>
-          <span>Kostara</span>
-        </a>
-        <span className={`service-status service-status--${apiStatus}`} role="status">
-          <span className="status-dot" aria-hidden="true" />
-          {statusLabel}
-        </span>
+    <div className="discovery-app">
+      <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
+      <header className="site-header">
+        <div className="header-inner">
+          <a className="brand" href="/" aria-label="Kostara, beranda">
+            <span className="brand-mark" aria-hidden="true">K</span>
+            <span>Kostara<span className="brand-period">.</span></span>
+          </a>
+          <nav className="main-nav" aria-label="Navigasi utama">
+            <a className="nav-active" href="#listing-results">Jelajahi kos</a>
+            <a href="#cara-kerja">Cara kerja</a>
+          </nav>
+          <a className="owner-link" href="#untuk-pemilik">Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></a>
+        </div>
       </header>
 
-      <section className="welcome" aria-labelledby="welcome-title">
-        <p className="eyebrow">Aplikasi pencarian dan pengelolaan kos</p>
-        <h1 id="welcome-title">Temukan tempat yang terasa pas.</h1>
-        <p className="welcome-copy">
-          Fondasi Kostara siap. Fitur pencarian, listing pemilik, dan moderasi akan dibangun bertahap.
-        </p>
-        <div className="next-step">
-          <span className="next-step-number">01</span>
-          <div>
-            <strong>Fondasi aplikasi</strong>
-            <p>Web client terhubung ke API dan PostgreSQL lokal.</p>
+      <main>
+        <section className="hero-section" aria-labelledby="hero-title">
+          <div className="hero-backdrop" role="img" aria-label="Interior hunian terang dengan tanaman dan furnitur hangat" />
+          <div className="hero-shade" />
+          <div className="hero-content">
+            <p className="hero-kicker"><Icon name="spark" size={15} /> Tempat baru, cerita baru</p>
+            <h1 id="hero-title">Cari ruang<br /><em>untuk tumbuh.</em></h1>
+            <p className="hero-description">Temukan kos yang cocok dengan ritmemu. Bandingkan area, harga, dan fasilitas dalam satu pencarian.</p>
+            <div className="hero-note"><span className="note-mark">K</span><span>Informasi lebih jelas.<br /><strong>Pilihan terasa lebih dekat.</strong></span></div>
           </div>
-        </div>
-      </section>
+          <div className="hero-index" aria-hidden="true"><span>01</span><i /> RUANG TEMUKANMU</div>
+        </section>
 
-      <footer className="page-footer">
-        <span>Prototype implementasi awal</span>
-        <span>Data listing belum tersedia</span>
-      </footer>
-    </main>
+        <section className="search-section" aria-label="Cari dan filter kos">
+          <form className="search-panel" onSubmit={applySearch}>
+            <div className="search-panel-heading">
+              <span className="search-step">01 / 03</span>
+              <strong>Mulai dari yang kamu cari</strong>
+            </div>
+            <div className="search-fields">
+              <label className="search-field search-field-keyword">
+                <span><Icon name="search" size={16} /> Kata kunci</span>
+                <input value={formQuery} onChange={(event) => setFormQuery(event.target.value)} placeholder="Nama kos atau fasilitas" maxLength={100} />
+              </label>
+              <label className="search-field search-field-area">
+                <span><Icon name="pin" size={16} /> Area</span>
+                <input value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Kecamatan atau kawasan" maxLength={120} />
+              </label>
+              <div className="search-field search-field-price">
+                <label htmlFor="min-price"><span>Harga mulai</span></label>
+                <div className="price-inputs">
+                  <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Min" />
+                  <span aria-hidden="true">—</span>
+                  <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Maks" />
+                  <select aria-label="Periode harga" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value as PricePeriod)}>
+                    <option value="day">/ hari</option><option value="week">/ minggu</option><option value="month">/ bulan</option>
+                  </select>
+                </div>
+              </div>
+              <button className="search-submit" type="submit"><Icon name="search" size={18} /><span>Cari kos</span></button>
+            </div>
+            <details className="facility-filter">
+              <summary><span>Fasilitas pilihan</span><span className="facility-count">{selectedFacilityIds.length ? `${selectedFacilityIds.length} dipilih` : "Tambah filter"}</span></summary>
+              <div className="facility-options">
+                {facilities.length ? facilities.map((facility) => (
+                  <label key={facility.id} className="facility-option">
+                    <input type="checkbox" checked={selectedFacilityIds.includes(facility.id)} onChange={() => toggleFacility(facility.id)} />
+                    <span className="custom-check" aria-hidden="true" />{facility.name}
+                  </label>
+                )) : <span className="facility-empty">Fasilitas akan tersedia saat listing dipublikasikan.</span>}
+              </div>
+            </details>
+          </form>
+        </section>
+
+        <section className="results-section" id="listing-results" aria-labelledby="results-title">
+          <div className="results-topline">
+            <div>
+              <p className="section-overline">PILIHAN YANG TERSEDIA</p>
+              <h2 id="results-title">Temukan yang terasa pas<span>.</span></h2>
+            </div>
+            <div className="results-controls">
+              {results && <span className="result-count"><strong>{results.pagination.total}</strong> tempat</span>}
+              <label className="sort-select"><span>Urutkan</span>
+                <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => params.set("sort", event.target.value))}>
+                  <option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          {apiState === "error" && (
+            <div className="state-panel state-error" role="alert">
+              <span className="state-index">!</span><div><h3>Pencarian belum tersambung</h3><p>Daftar kos tidak dapat dimuat sekarang. Coba lagi sebentar lagi.</p></div>
+              <button type="button" className="text-action" onClick={retrySearch}>Coba lagi <Icon name="arrow" size={16} /></button>
+            </div>
+          )}
+
+          {apiState === "loading" && <div className="property-grid" aria-label="Memuat hasil pencarian">{[1, 2, 3].map((item) => <div className="property-skeleton" key={item}><span /><div><i /><i /><i /></div></div>)}</div>}
+
+          {apiState === "ready" && results?.data.length === 0 && (
+            <div className="state-panel state-empty">
+              <span className="empty-illustration" aria-hidden="true"><Icon name="search" size={30} /></span>
+              <div><p className="section-overline">BELUM ADA HASIL</p><h3>Belum ketemu ruang yang cocok.</h3><p>Coba longgarkan area, harga, atau fasilitas pilihanmu.</p></div>
+              <button type="button" className="text-action" onClick={resetSearch}>Reset pencarian <Icon name="arrow" size={16} /></button>
+            </div>
+          )}
+
+          {apiState === "ready" && results && results.data.length > 0 && (
+            <>
+              <div className="property-grid">
+                {results.data.map((property, index) => (
+                  <article className="property-card" key={property.id} style={{ "--card-order": index } as React.CSSProperties}>
+                    <button className="property-open" type="button" onClick={() => void openDetails(property)} aria-label={`Lihat detail ${property.name}`}>
+                      <span className="property-image-wrap">
+                        {property.photo_url ? <img src={property.photo_url} alt={property.photo_alt ?? `Foto ${property.name}`} loading="lazy" /> : <span className="photo-fallback"><Icon name="spark" size={28} /></span>}
+                        {property.is_demo && <span className="demo-badge">Contoh data</span>}
+                        <span className="photo-arrow"><Icon name="arrow" size={17} /></span>
+                      </span>
+                      <span className="property-copy">
+                        <span className="property-meta"><span className="property-area"><Icon name="pin" size={14} />{property.area}</span><span>Diperbarui {formatUpdatedAt(property.updated_at)}</span></span>
+                        <h3 className="property-name">{property.name}</h3>
+                        <span className="property-description">{property.description}</span>
+                        <span className="property-facilities">{property.facilities.slice(0, 3).map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</span>
+                        <span className="property-bottom"><span className="property-price">{formatPrice(property.price_amount, property.currency)}<small> / {PERIOD_LABELS[property.price_period]}</small></span><span className="room-availability">{property.available_rooms ? `${property.available_rooms} kamar` : "Hubungi pemilik"}</span></span>
+                      </span>
+                    </button>
+                  </article>
+                ))}
+              </div>
+              {results.pagination.pages > 1 && <nav className="pagination" aria-label="Halaman hasil">
+                <button type="button" disabled={currentPage <= 1} onClick={() => updateParams((params) => params.set("page", String(currentPage - 1)), false)}>Sebelumnya</button>
+                <span>Halaman <strong>{results.pagination.page}</strong> dari {results.pagination.pages}</span>
+                <button type="button" disabled={currentPage >= results.pagination.pages} onClick={() => updateParams((params) => params.set("page", String(currentPage + 1)), false)}>Berikutnya <Icon name="arrow" size={15} /></button>
+              </nav>}
+            </>
+          )}
+        </section>
+
+        <section className="trust-band" id="cara-kerja" aria-label="Cara Kostara membantu">
+          <div className="trust-number">K / 01</div><div><p className="section-overline">PILIH DENGAN LEBIH TENANG</p><h2>Info jelas, langkah terasa ringan.</h2></div>
+          <p>Listing yang tampil di Kostara melewati proses pemeriksaan. Status ketersediaan tetap perlu dikonfirmasi langsung kepada pemilik.</p>
+        </section>
+
+        <section className="owner-band" id="untuk-pemilik">
+          <div><p className="section-overline">UNTUK PEMILIK KOS</p><h2>Ruang baik layak<br />ditemukan.</h2></div>
+          <p>Kelola informasi kos dan jangkau calon penghuni melalui listing yang lebih terstruktur.</p>
+          <button type="button" className="owner-cta" onClick={() => window.alert("Pendaftaran pemilik belum tersedia pada fase ini.")}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
+        </section>
+      </main>
+
+      <footer className="site-footer"><a className="brand" href="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></a><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+
+      <dialog className="property-dialog" ref={dialogRef} onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close(); }} aria-labelledby="detail-title">
+        {detailState === "loading" && <div className="dialog-state" role="status">Memuat detail kos…</div>}
+        {detailState === "error" && <div className="dialog-state" role="alert"><h2>Detail belum tersedia</h2><p>Coba buka kembali listing ini.</p><button className="text-action" type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>}
+        {selectedProperty && <>
+          <div className="dialog-photo">
+            {selectedProperty.photos[0] && <img src={selectedProperty.photos[0].url} alt={selectedProperty.photos[0].alt} />}
+            {selectedProperty.is_demo && <span className="demo-badge">Contoh data</span>}
+            <button type="button" className="dialog-close" aria-label="Tutup detail" onClick={() => dialogRef.current?.close()}><Icon name="close" /></button>
+          </div>
+          <div className="dialog-content">
+            <p className="section-overline"><Icon name="pin" size={14} /> {selectedProperty.area}</p>
+            <h2 id="detail-title">{selectedProperty.name}</h2>
+            <p className="dialog-description">{selectedProperty.description}</p>
+            <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>/ {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
+            <div className="dialog-facilities">{selectedProperty.facilities.map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</div>
+            <div className="room-list"><h3>Ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}</span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
+            <p className="availability-note">Ketersediaan dapat berubah. Konfirmasikan langsung dengan pemilik.</p>
+          </div>
+        </>}
+      </dialog>
+    </div>
   );
 }
