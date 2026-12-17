@@ -140,3 +140,13 @@ def cookie_is_secure() -> bool:
     import os
 
     return os.getenv("KOSTARA_ENV", "production") != "development"
+
+
+def trusted_client_ip(request: Request) -> str:
+    import os
+
+    if os.getenv("KOSTARA_TRUST_PROXY", "false").lower() in {"1", "true", "yes"}:
+        forwarded_for = request.headers.get("x-forwarded-for", "")
+        if forwarded_for:
+            return forwarded_for.split(",", 1)[0].strip() or "unknown"
+    return request.client.host if request.client else "unknown"

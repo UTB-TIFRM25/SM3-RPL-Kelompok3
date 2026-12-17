@@ -68,5 +68,6 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 | 0.1 | 2026-12-10 | Draft; ditahan sampai keputusan auth tersedia | Menunggu review |
 | 1.0 | 2026-12-17 | Memutuskan email/password lokal, server-side cookie session, verifikasi email ditunda, approval admin untuk pemilik, dan bootstrap admin satu kali; acceptance criteria dibuat testable | Klien |
 | 1.1 | 2026-12-17 | Backend register/login/session/CSRF/profile/approval/owner-read dan migration 0003 diimplementasikan; hasil awal tes dicatat | Implementer |
+| 1.2 | 2026-12-17 | UI register/login/logout, pemulihan sesi owner, tampilan status pending owner, dan cleanup sesi kedaluwarsa ditambahkan; hasil tes akhir masih menunggu review | Implementer |
 
 - Keputusan autentikasi dan kebijakan owner/admin telah diputuskan pada DEC-004. Implementasi API berjalan; UI login/register dan uji akses tulis owner menunggu integrasi SPEC-030. Verifikasi email ditunda untuk MVP.

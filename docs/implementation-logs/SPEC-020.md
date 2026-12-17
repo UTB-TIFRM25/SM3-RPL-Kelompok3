@@ -17,3 +17,15 @@
 - **Perubahan lokal:** Compose menetapkan `KOSTARA_ENV=development` secara default supaya cookie HTTP localhost bekerja. Deployment production wajib menetapkan `KOSTARA_ENV=production`.
 - **Risiko/gap:** UI register/login dan route guard frontend belum dibuat. Tulis resource owner belum tersedia karena CRUD listing milik SPEC-030; criteria akses lintas owner untuk operasi tulis tetap terbuka. Rate limiter masih in-memory per proses dan bukan kontrol memadai untuk deployment multi-worker/replica.
 - **Status spec:** `In progress`; belum siap `Verified` sampai UI, operasi owner yang relevan, dan review security selesai.
+
+### 2026-12-17 — Integrasi UI akun dan pemulihan sesi
+
+- **Area/file:** `apps/web/src/App.tsx`, `apps/web/src/Discovery.css`, `apps/web/src/App.test.tsx`, `apps/api/app/main.py`, `apps/api/tests/test_auth.py`.
+- **Implementasi:** UI dialog register/login/logout, route guard akun di UI, pemulihan status akun lewat `GET /api/users/me`, pemulihan daftar listing aktif milik owner melalui `GET /api/owner/properties`, status approval pending pemilik, dan logout berbasis CSRF.
+- **Perbaikan review:** sesi kedaluwarsa sekarang ditemukan dari cookie, dihapus saat digunakan kembali, dan sesi owner aktif serta daftar listing miliknya dipulihkan setelah refresh.
+- **Perbaikan deployment:** nginx meneruskan host publik beserta port, proxy Vite berhenti mengganti Host, dan rate limit registrasi dapat memakai `X-Forwarded-For` hanya saat `KOSTARA_TRUST_PROXY=true`.
+- **Acceptance criteria terkait:** registrasi/login/logout UI, endpoint privat tidak terbuka tanpa sesi, role/ownership ditolak server-side, dan pemilik A tidak dapat membaca listing pemilik B.
+- **Validasi berhasil dijalankan:** `cd apps/api && uv run ruff check app tests && uv run pytest -q` lulus; 21 tes API lulus. `cd apps/web && npm test` lulus 11 tes. `cd apps/web && npm run build` lulus.
+- **Review:** code-review awal menemukan dan menutup pemulihan owner dan cleanup sesi kedaluwarsa.
+- **Gap/risiko:** operasi tulis owner dan security review formal tetap menunggu SPEC-030 dan review independen. Rate limiter tetap in-memory per proses.
+- **Status spec:** `In progress`; belum `Verified`.

@@ -247,6 +247,8 @@ async def test_expired_session_is_rejected(auth_client, auth_engine) -> None:
 
     response = await auth_client.get("/users/me")
     assert response.status_code == 401
+    with Session(auth_engine) as session:
+        assert session.scalar(select(AuthSession)) is None
 
 
 @pytest.mark.anyio
@@ -257,6 +259,37 @@ async def test_mutations_require_same_origin(auth_client) -> None:
         json={"name": "Account", "email": "origin@example.com", "password": "valid-password-123"},
     )
     assert response.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_register_rate_limit_is_separated_by_trusted_proxy_ip(
+    auth_client, monkeypatch
+) -> None:
+    monkeypatch.setenv("KOSTARA_TRUST_PROXY", "true")
+    responses = [
+        await auth_client.post(
+            "/auth/register",
+            headers={"X-Forwarded-For": "203.0.113.10"},
+            json={
+                "name": "Limited",
+                "email": f"limited-{index}@example.com",
+                "password": "valid-password-123",
+            },
+        )
+        for index in range(11)
+    ]
+    other_ip = await auth_client.post(
+        "/auth/register",
+        headers={"X-Forwarded-For": "203.0.113.11"},
+        json={
+            "name": "Other",
+            "email": "other-ip@example.com",
+            "password": "valid-password-123",
+        },
+    )
+
+    assert [response.status_code for response in responses] == [201] * 10 + [429]
+    assert other_ip.status_code == 201
 
 
 def test_admin_bootstrap_is_one_time(tmp_path) -> None:

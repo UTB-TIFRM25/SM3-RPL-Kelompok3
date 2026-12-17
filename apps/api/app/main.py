@@ -22,6 +22,7 @@ from app.auth import (
     hash_password,
     new_session,
     token_hash,
+    trusted_client_ip,
     verify_password,
 )
 from app.db.models import (
@@ -211,7 +212,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     ) -> dict[str, object]:
         enforce_same_origin(request)
         response.headers["Cache-Control"] = "no-store"
-        client_ip = request.client.host if request.client else "unknown"
+        client_ip = trusted_client_ip(request)
         enforce_rate_limit("register", client_ip, limit=10)
         with Session(database_engine) as session:
             if session.scalar(select(User.id).where(User.email == payload.email)) is not None:
@@ -266,13 +267,19 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             raise HTTPException(status_code=401, detail="Authentication required")
         with Session(database_engine) as session:
             auth_session = session.scalar(
-                select(AuthSession).where(
-                    AuthSession.token_hash == token_hash(raw_token),
-                    AuthSession.expires_at > datetime.now(UTC),
-                )
+                select(AuthSession).where(AuthSession.token_hash == token_hash(raw_token))
             )
-            user = session.get(User, auth_session.user_id) if auth_session else None
-            if auth_session is None or user is None or user.status in {"disabled", "locked"}:
+            if auth_session is None:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            expires_at = auth_session.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if expires_at <= datetime.now(UTC):
+                session.delete(auth_session)
+                session.commit()
+                raise HTTPException(status_code=401, detail="Authentication required")
+            user = session.get(User, auth_session.user_id)
+            if user is None or user.status in {"disabled", "locked"}:
                 raise HTTPException(status_code=401, detail="Authentication required")
             request.state.auth_session_id = auth_session.id
             request.state.csrf_token = auth_session.csrf_token

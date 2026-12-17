@@ -37,6 +37,21 @@ interface PropertyPage {
   pagination: { page: number; limit: number; total: number; pages: number };
 }
 
+interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: "seeker" | "owner" | "admin";
+  status: "active" | "pending_owner" | "disabled" | "locked";
+}
+
+interface OwnerProperty {
+  id: number;
+  name: string;
+  area: string;
+  status: string;
+}
+
 const PERIOD_LABELS: Record<PricePeriod, string> = {
   day: "hari",
   week: "minggu",
@@ -90,7 +105,19 @@ export default function App() {
   const [formPeriod, setFormPeriod] = useState<PricePeriod>("month");
   const [selectedProperty, setSelectedProperty] = useState<PropertyDetail | null>(null);
   const [detailState, setDetailState] = useState<"idle" | "loading" | "error">("idle");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authRole, setAuthRole] = useState<"seeker" | "owner">("seeker");
+  const [authName, setAuthName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authSuccess, setAuthSuccess] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [csrfToken, setCsrfToken] = useState("");
+  const [ownerProperties, setOwnerProperties] = useState<OwnerProperty[]>([]);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const authDialogRef = useRef<HTMLDialogElement>(null);
   const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
   const selectedSort = (searchParams.get("sort") as SortOrder | null) ?? "newest";
   const currentPage = Number(searchParams.get("page") || "1");
@@ -118,6 +145,28 @@ export default function App() {
     const period = params.get("price_period");
     if (period === "day" || period === "week" || period === "month") setFormPeriod(period);
   }, [queryString, reloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/users/me", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as AuthUser;
+      })
+      .then(async (user) => {
+        if (user?.id) {
+          setAuthUser(user);
+          if (user.role === "owner" && user.status === "active") {
+            const ownerResponse = await fetch("/api/owner/properties", { signal: controller.signal });
+            if (ownerResponse.ok) setOwnerProperties(await ownerResponse.json() as OwnerProperty[]);
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setAuthUser(null);
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -199,6 +248,81 @@ export default function App() {
     setReloadKey((key) => key + 1);
   }
 
+  function openAuth(mode: "login" | "register" = "login", role: "seeker" | "owner" = "seeker") {
+    setAuthMode(mode);
+    setAuthRole(role);
+    setAuthError("");
+    setAuthSuccess("");
+    authDialogRef.current?.showModal();
+  }
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthLoading(true);
+    setAuthError("");
+    setAuthSuccess("");
+    try {
+      const body = authMode === "register"
+        ? { name: authName.trim(), email: authEmail.trim(), password: authPassword, role: authRole }
+        : { email: authEmail.trim(), password: authPassword };
+      const response = await fetch(`/api/auth/${authMode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json().catch(() => null) as
+        | { user?: AuthUser; csrf_token?: string; detail?: string }
+        | null;
+      if (!response.ok) {
+        setAuthError(typeof payload?.detail === "string" ? payload.detail : "Akun belum dapat diproses.");
+        return;
+      }
+      if (authMode === "register") {
+        setAuthMode("login");
+        setAuthPassword("");
+        setAuthError("");
+        setAuthName("");
+        setAuthSuccess("Akun berhasil dibuat. Masuk untuk melanjutkan.");
+        return;
+      }
+      const user = payload?.user ?? null;
+      setAuthUser(user);
+      setCsrfToken(payload?.csrf_token ?? "");
+      setAuthPassword("");
+      if (user?.role === "owner" && user.status === "active") {
+        const ownerResponse = await fetch("/api/owner/properties");
+        if (ownerResponse.ok) setOwnerProperties(await ownerResponse.json() as OwnerProperty[]);
+      }
+    } catch {
+      setAuthError("Koneksi belum tersambung. Coba lagi.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function logout() {
+    setAuthLoading(true);
+    setAuthError("");
+    try {
+      const csrf = csrfToken
+        ? csrfToken
+        : (await (await fetch("/api/auth/csrf")).json() as { csrf_token: string }).csrf_token;
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf },
+      });
+      if (!response.ok) throw new Error("Logout failed");
+      setAuthUser(null);
+      setCsrfToken("");
+      setOwnerProperties([]);
+      authDialogRef.current?.close();
+    } catch {
+      setAuthError("Sesi belum dapat ditutup. Coba lagi.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
   return (
     <div className="discovery-app">
       <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
@@ -212,7 +336,12 @@ export default function App() {
             <a className="nav-active" href="#listing-results">Jelajahi kos</a>
             <a href="#cara-kerja">Cara kerja</a>
           </nav>
-          <a className="owner-link" href="#untuk-pemilik">Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></a>
+          <div className="header-actions">
+            {authUser
+              ? <button type="button" className="auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
+              : <button type="button" className="auth-link" onClick={() => openAuth("login")}>Masuk</button>}
+            <button type="button" className="owner-link" onClick={() => openAuth(authUser ? "login" : "register", "owner")}>Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></button>
+          </div>
         </div>
       </header>
 
@@ -343,11 +472,72 @@ export default function App() {
         <section className="owner-band" id="untuk-pemilik">
           <div><p className="section-overline">UNTUK PEMILIK KOS</p><h2>Ruang baik layak<br />ditemukan.</h2></div>
           <p>Kelola informasi kos dan jangkau calon penghuni melalui listing yang lebih terstruktur.</p>
-          <button type="button" className="owner-cta" onClick={() => window.alert("Pendaftaran pemilik belum tersedia pada fase ini.")}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
+          <button type="button" className="owner-cta" onClick={() => openAuth(authUser ? "login" : "register", "owner")}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
         </section>
       </main>
 
       <footer className="site-footer"><a className="brand" href="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></a><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+
+      <dialog
+        className="auth-dialog"
+        ref={authDialogRef}
+        onCancel={() => authDialogRef.current?.close()}
+        aria-labelledby="auth-title"
+      >
+        <button type="button" className="dialog-close auth-close" aria-label="Tutup akun" onClick={() => authDialogRef.current?.close()}><Icon name="close" /></button>
+        {authUser ? (
+          <div className="auth-content">
+            <p className="section-overline">AKUN KOSTARA</p>
+            <h2 id="auth-title">Halo, {authUser.name}.</h2>
+            <p className="auth-account">{authUser.email} · {authUser.role === "owner" ? "Pemilik" : authUser.role === "admin" ? "Admin" : "Pencari"}</p>
+            {authUser.role === "owner" && authUser.status === "pending_owner" && (
+              <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
+            )}
+            {authUser.role === "owner" && authUser.status === "active" && (
+              <div className="owner-properties">
+                <h3>Listing milikmu</h3>
+                {ownerProperties.length
+                  ? ownerProperties.map((property) => <p key={property.id}><span>{property.name}</span><strong>{property.status}</strong></p>)
+                  : <p className="auth-empty">Belum ada listing yang terhubung.</p>}
+              </div>
+            )}
+            {authError && <p className="auth-error" role="alert">{authError}</p>}
+            <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
+          </div>
+        ) : (
+          <div className="auth-content">
+            <p className="section-overline">{authMode === "login" ? "LANJUTKAN PERJALANAN" : "BUAT AKUN"}</p>
+            <h2 id="auth-title">{authMode === "login" ? "Masuk ke Kostara." : "Mulai di Kostara."}</h2>
+            <div className="auth-tabs" role="tablist" aria-label="Mode akun">
+              <button type="button" role="tab" aria-selected={authMode === "login"} onClick={() => { setAuthMode("login"); setAuthError(""); setAuthSuccess(""); }}>Masuk</button>
+              <button type="button" role="tab" aria-selected={authMode === "register"} onClick={() => { setAuthMode("register"); setAuthError(""); setAuthSuccess(""); }}>Daftar</button>
+            </div>
+            <form className="auth-form" onSubmit={submitAuth}>
+              {authMode === "register" && (
+                <label>Nama
+                  <input value={authName} onChange={(event) => setAuthName(event.target.value)} minLength={1} maxLength={120} required autoComplete="name" />
+                </label>
+              )}
+              <label>Email
+                <input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} maxLength={254} required autoComplete="email" />
+              </label>
+              <label>Password
+                <input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} minLength={authMode === "register" ? 12 : 1} maxLength={128} required autoComplete={authMode === "login" ? "current-password" : "new-password"} />
+              </label>
+              {authMode === "register" && (
+                <fieldset className="auth-roles">
+                  <legend>Daftar sebagai</legend>
+                  <label><input type="radio" name="auth-role" value="seeker" checked={authRole === "seeker"} onChange={() => setAuthRole("seeker")} /> Pencari</label>
+                  <label><input type="radio" name="auth-role" value="owner" checked={authRole === "owner"} onChange={() => setAuthRole("owner")} /> Pemilik</label>
+                </fieldset>
+              )}
+              {authSuccess && <p className="auth-notice" role="status">{authSuccess}</p>}
+              {authError && <p className="auth-error" role="alert">{authError}</p>}
+              <button type="submit" className="auth-submit" disabled={authLoading}>{authLoading ? "Memproses…" : authMode === "login" ? "Masuk" : "Buat akun"}</button>
+            </form>
+          </div>
+        )}
+      </dialog>
 
       <dialog
         className="property-dialog"
