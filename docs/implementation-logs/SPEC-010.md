@@ -35,3 +35,22 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Perubahan aktual dan area/file terdampak:** guard `seed_demo` mengenali hostname service Compose `db` hanya ketika `KOSTARA_ENV=development`; dokumentasi README menjelaskan aturan ini.
 - **Validasi:** Ruff lulus; pytest API 9/9 lulus. `docker compose --profile tools run --rm migrate` memastikan schema; `docker compose run --rm -e KOSTARA_ENV=development api python -m app.seed_demo` menambahkan empat listing. Seed kedua melaporkan 0 listing baru. `GET /api/properties` melalui Compose mengembalikan total 4, seluruhnya `is_demo=true`; browser `http://127.0.0.1:8080/` menampilkan empat kartu berlabel “Contoh data”.
 - **Risiko, gap, atau known issue:** seed yang dibuat hanya data demonstrasi lokal, bukan listing bisnis aktual. Compose stack berjalan dengan host port 18000/18080 karena port API 8000 sedang dipakai proses lain saat itu.
+
+### 2026-12-17 — GitHub Actions dan publish DockerHub
+
+- **Task / commit / PR:** branch `spec/SPEC-010-public-discovery`; commit workflow telah tersinkron dengan `origin`.
+- **Implementer / reviewer:** GitHub Copilot / klien mengonfirmasi hasil workflow.
+- **Spec version dan acceptance criteria:** SPEC-010 versi 1.1; kriteria build/publish container ditandai selesai.
+- **Perubahan aktual dan area/file terdampak:** Tidak ada perubahan kode pada entri ini; pencatatan hasil workflow CI dan DockerHub.
+- **Keputusan atau perubahan scope:** Klien mengonfirmasi kedua workflow GitHub Actions berhasil dengan username DockerHub `rakhafr`.
+- **Validasi:** CI dan workflow container images dilaporkan sukses oleh klien.
+- **Risiko, gap, atau known issue:** SPEC-010 keseluruhan tetap `In progress`; kriteria fungsi pencarian, validasi filter, states, dan aksesibilitas masih perlu ditinjau sebelum status `Verified`.
+- **Langkah berikutnya:** lanjutkan review acceptance criteria publik dan UAT; setelah sisanya terverifikasi, perbarui status spec.
+
+### 2026-12-17 — Validasi deployment browser dan retry
+
+- **Perubahan aktual dan area/file terdampak:** validasi deployment pada `http://192.168.1.19:8080` menunjukkan empat listing demo berlabel, seluruh foto utama termuat, filter area + kata kunci menghasilkan satu listing yang sesuai, detail menampilkan kamar/fasilitas dan badge demo, empty state/reset bekerja, sort harga terendah tersusun benar, serta viewport 390px/320px tidak overflow.
+- **Validasi:** endpoint live menolak rentang tanpa periode, rentang terbalik, limit melebihi 24, dan facility ID tidak dikenal dengan `422`; detail ID tidak tersedia menghasilkan `404`. Keyboard Tab mencapai skip link pertama. Pada simulasi error `503`, deployment menampilkan error alert tetapi tombol retry tidak mengirim request baru.
+- **Perubahan perbaikan:** source `apps/web/src/App.tsx` memasukkan `reloadKey` ke dependency fetch effect; regression test baru memastikan request pertama gagal dan tombol retry mengirim ulang lalu menampilkan listing. Frontend typecheck dan 5/5 tes lulus.
+- **Risiko, gap, atau known issue:** tool call untuk rebuild/recreate container web dibatalkan, sehingga deployment remote masih memakai image lama dan belum menerima retry fix. Uji keyboard baru memeriksa urutan fokus awal, belum audit aksesibilitas lengkap. SPEC-010 tetap `In progress`.
+- **Langkah berikutnya:** rebuild/push image web dan recreate deployment setelah persetujuan; ulangi error/retry di live container, lalu selesaikan audit keyboard/reduced-motion sebelum menandai criteria terkait `Verified`.

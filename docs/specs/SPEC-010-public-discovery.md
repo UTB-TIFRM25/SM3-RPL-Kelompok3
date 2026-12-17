@@ -58,7 +58,7 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 - [ ] Layout dan kontrol dapat digunakan pada ponsel dan keyboard; gambar memiliki alt text, informasi penting tidak hanya dibedakan oleh warna, serta animasi menghormati reduced-motion.
 - [x] Docker image API dan web berhasil dibangun; API menggunakan runtime `DATABASE_URL`/`PORT` dan web menggunakan runtime `API_UPSTREAM` tanpa rebuild.
 - [x] Compose dapat menjalankan migration, database, API, dan web; port host dapat dioverride saat default port digunakan.
-- [ ] Workflow membangun tanpa publish pada pull request dan mem-publish image bertag dari `main`/tag rilis setelah Actions variable/secret DockerHub disetel.
+- [x] Workflow membangun tanpa publish pada pull request dan mem-publish image bertag dari `main`/tag rilis setelah Actions variable/secret DockerHub disetel.
 
 ## Rencana validasi
 
