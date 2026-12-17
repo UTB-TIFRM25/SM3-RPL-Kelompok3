@@ -29,3 +29,17 @@
 - **Review:** code-review awal menemukan dan menutup pemulihan owner dan cleanup sesi kedaluwarsa.
 - **Gap/risiko:** operasi tulis owner dan security review formal tetap menunggu SPEC-030 dan review independen. Rate limiter tetap in-memory per proses.
 - **Status spec:** `In progress`; belum `Verified`.
+
+### 2026-12-17 — Security review dan validasi alur logout UI
+
+- **Implementasi/tes:** tes UI menutup alur login lalu logout, memastikan token CSRF sesi dikirim dan UI kembali ke status signed-out.
+- **Security review formal:** tidak menemukan kerentanan yang dapat dieksploitasi pada scope SPEC-020. Server-side read ownership terverifikasi untuk list/detail; akses anonim, pending, seeker, dan owner lintas akun ditolak.
+- **Gap verifikasi:** isolasi ownership untuk operasi tulis belum dapat diverifikasi karena CRUD/foto listing ada di SPEC-030 yang masih Blocked. Review mencatat rate limiter in-memory per proses tidak cocok untuk multi-replica dan konfigurasi trusted proxy perlu dibatasi pada deployment yang dipercaya.
+- **Validasi terbaru:** `cd apps/api && uv run ruff check app tests && uv run pytest -q` lulus (21 tes); `cd apps/web && npm test` lulus (12 tes); `cd apps/web && npm run build` lulus.
+- **Status spec:** `In progress`; belum `Verified` sampai uji ownership tulis tersedia setelah SPEC-030 dan gap deployment rate limiter ditinjau.
+
+### 2026-12-17 — E2E browser register/login/logout
+
+- **Implementasi:** menambahkan runner Playwright dengan database SQLite sementara yang dimigrasikan ke `head`, API dan Vite pada port terpisah, serta alur browser register → login → logout. Tes memverifikasi sesi berakhir (request `/users/me` kembali 401) setelah logout.
+- **Validasi:** `cd apps/web && npm run test:e2e` lulus (1 browser E2E); `npm test` lulus (12 tes); `npm run build` lulus; API Ruff lulus dan `pytest` lulus (21 tes).
+- **Scope/status:** tidak mengubah kontrak atau perilaku produk. Status SPEC-020 tetap `In progress`; write-side ownership masih menunggu SPEC-030.

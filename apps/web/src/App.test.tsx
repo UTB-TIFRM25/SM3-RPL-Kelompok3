@@ -291,4 +291,45 @@ describe("Kostara foundation page", () => {
 
     expect(await screen.findByText("Kos Aktif")).toBeInTheDocument();
   });
+
+  it("logs out with the session CSRF token and returns to signed-out state", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: false, json: async () => ({}) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/auth/login") {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: 8, name: "Pencari Aktif", email: "seeker@example.com", role: "seeker", status: "active" },
+            csrf_token: "csrf-logout",
+          }),
+        };
+      }
+      if (url === "/api/auth/logout") {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe("csrf-logout");
+        return { ok: true, json: async () => null };
+      }
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp();
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    await user.click(screen.getByRole("button", { name: "Masuk" }));
+    await user.type(screen.getByLabelText("Email"), "seeker@example.com");
+    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
+    expect(await screen.findByRole("heading", { name: "Halo, Pencari Aktif." })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Keluar" }));
+
+    expect(await screen.findByRole("button", { name: "Masuk" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/logout",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
 });
