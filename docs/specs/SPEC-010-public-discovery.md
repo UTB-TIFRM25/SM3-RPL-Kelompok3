@@ -1,8 +1,8 @@
 # SPEC-010 — Penemuan Kos Publik
 
-**Status:** In progress
+**Status:** Verified
 **Fase:** 2 — Penemuan kos publik
-**Tanggal diperbarui:** 2026-12-16
+**Tanggal diperbarui:** 2026-12-17
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian
 
 ## Tujuan
@@ -48,14 +48,14 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 
 ## Acceptance criteria
 
-- [ ] Pengunjung anonim dapat melihat hanya listing approved dan membuka detail approved; pending/rejected/archived dan ID tidak dikenal tidak membocorkan keberadaan listing.
-- [ ] Pencarian kata kunci pada nama, area, dan fasilitas; filter area, periode/rentang harga, serta gabungan fasilitas memenuhi seluruh kriteria aktif.
-- [ ] Periode harga tampil eksplisit dan rentang harga tidak mencampur periode berbeda.
-- [ ] Parameter invalid ditolak `422`; batas pagination mencegah query tak terbatas.
-- [ ] Sort dan pagination deterministik, menghitung total berdasarkan filter aktif, serta mempertahankan query di UI.
-- [ ] Loading, empty, error, dan retry state dapat dipahami; jika API gagal, UI tidak menyamarkan kegagalan sebagai daftar kosong.
-- [ ] Listing demo memiliki penanda eksplisit di API/UI dan tidak otomatis dibuat atau disajikan sebagai listing nyata di production.
-- [ ] Layout dan kontrol dapat digunakan pada ponsel dan keyboard; gambar memiliki alt text, informasi penting tidak hanya dibedakan oleh warna, serta animasi menghormati reduced-motion.
+- [x] Pengunjung anonim dapat melihat hanya listing approved dan membuka detail approved; pending/rejected/archived dan ID tidak dikenal tidak membocorkan keberadaan listing.
+- [x] Pencarian kata kunci pada nama, area, dan fasilitas; filter area, periode/rentang harga, serta gabungan fasilitas memenuhi seluruh kriteria aktif.
+- [x] Periode harga tampil eksplisit dan rentang harga tidak mencampur periode berbeda.
+- [x] Parameter invalid ditolak `422`; batas pagination mencegah query tak terbatas.
+- [x] Sort dan pagination deterministik, menghitung total berdasarkan filter aktif, serta mempertahankan query di UI.
+- [x] Loading, empty, error, dan retry state dapat dipahami; jika API gagal, UI tidak menyamarkan kegagalan sebagai daftar kosong.
+- [x] Listing demo memiliki penanda eksplisit di API/UI dan tidak otomatis dibuat atau disajikan sebagai listing nyata di production.
+- [x] Layout dan kontrol dapat digunakan pada ponsel dan keyboard; gambar memiliki alt text, informasi penting tidak hanya dibedakan oleh warna, serta animasi menghormati reduced-motion.
 - [x] Docker image API dan web berhasil dibangun; API menggunakan runtime `DATABASE_URL`/`PORT` dan web menggunakan runtime `API_UPSTREAM` tanpa rebuild.
 - [x] Compose dapat menjalankan migration, database, API, dan web; port host dapat dioverride saat default port digunakan.
 - [x] Workflow membangun tanpa publish pada pull request dan mem-publish image bertag dari `main`/tag rilis setelah Actions variable/secret DockerHub disetel.
@@ -84,3 +84,4 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan API outline | Menunggu review |
 | 1.0 | 2026-12-16 | Kriteria implementasi publik disepakati: query generik, periode per listing, filter AND, sort/pagination bounded, demo data eksplisit dev-only | Klien melalui permintaan implementasi SPEC-010 |
 | 1.1 | 2026-12-16 | Menambahkan Docker runtime config untuk API dan web serta ketentuan image publish | Klien |
+| 1.2 | 2026-12-17 | Semua acceptance criteria API, UI, container, dan aksesibilitas dasar diverifikasi | System analyst; workflow CI dikonfirmasi klien |

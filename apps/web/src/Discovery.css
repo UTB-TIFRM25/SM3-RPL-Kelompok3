@@ -4,7 +4,7 @@
   --paper: #f5f6ef;
   --paper-deep: #e9eee4;
   --ink: #1b2b25;
-  --muted: #718078;
+  --muted: #5d6b62;
   --line: #d7dfd7;
   --green: #245c49;
   --forest: #173c31;
@@ -357,7 +357,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #76847b;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 700;
 }
@@ -378,7 +378,7 @@ summary:focus-visible {
 }
 
 .search-field input::placeholder {
-  color: #9aa49c;
+  color: #64736a;
 }
 
 .search-field input:focus-visible,
@@ -706,7 +706,7 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 9px;
-  color: #7d8981;
+  color: #5d6b62;
   font-size: 9px;
 }
 
@@ -776,7 +776,7 @@ summary:focus-visible {
 
 .property-price small,
 .dialog-price small {
-  color: #738078;
+  color: #64736a;
   font-family: "DM Sans", sans-serif;
   font-size: 9px;
   font-weight: 500;
@@ -941,7 +941,7 @@ summary:focus-visible {
 }
 
 .trust-number {
-  color: #9aa99b;
+  color: #536257;
   font-family: "Manrope", sans-serif;
   font-size: 14px;
   font-weight: 700;
@@ -956,7 +956,7 @@ summary:focus-visible {
 .owner-band > p {
   max-width: 360px;
   margin: 0;
-  color: #68766d;
+  color: #4e5e54;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -1141,7 +1141,7 @@ summary:focus-visible {
 
 .availability-note {
   margin: 13px 0 0;
-  color: #8a948c;
+  color: #64736a;
   font-size: 10px;
 }
 

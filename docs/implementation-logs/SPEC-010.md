@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-010
 
 **Spec:** [Penemuan Kos Publik](../specs/SPEC-010-public-discovery.md)
-**Status:** In progress
+**Status:** Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -54,3 +54,19 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Perubahan perbaikan:** source `apps/web/src/App.tsx` memasukkan `reloadKey` ke dependency fetch effect; regression test baru memastikan request pertama gagal dan tombol retry mengirim ulang lalu menampilkan listing. Frontend typecheck dan 5/5 tes lulus.
 - **Risiko, gap, atau known issue:** tool call untuk rebuild/recreate container web dibatalkan, sehingga deployment remote masih memakai image lama dan belum menerima retry fix. Uji keyboard baru memeriksa urutan fokus awal, belum audit aksesibilitas lengkap. SPEC-010 tetap `In progress`.
 - **Langkah berikutnya:** rebuild/push image web dan recreate deployment setelah persetujuan; ulangi error/retry di live container, lalu selesaikan audit keyboard/reduced-motion sebelum menandai criteria terkait `Verified`.
+
+### 2026-12-17 — Image terbaru aktif dan retry live terverifikasi
+
+- **Perubahan aktual dan area/file terdampak:** klien mengonfirmasi container `rakhafr/kostara-web:latest` baru dijalankan; browser menerima bundle frontend baru (`index-D2IQxYu1.js`).
+- **Validasi:** pada deployment live, request listing pertama disimulasikan `503`; UI menampilkan alert error. Setelah simulasi dilepas dan tombol `Coba lagi` ditekan, request ulang berhasil dan empat kartu listing muncul kembali.
+- **Risiko, gap, atau known issue:** image yang diperbarui telah mengatasi retry di deployment; audit aksesibilitas penuh/keyboard lanjutan masih belum dilakukan.
+
+### 2026-12-17 — Verifikasi akhir acceptance criteria
+
+- **Spec version dan status:** SPEC-010 versi 1.2; status `Verified`.
+- **Validasi API:** Ruff lulus; pytest 10/10 lulus termasuk approved-only, detail non-approved 404, kata kunci nama/area/fasilitas, filter AND, isolasi periode harga, invalid query 422, dan pagination/sort deterministik; migration head `0002_public_discovery`.
+- **Validasi UI:** lint/typecheck lulus; Vitest 9/9 lulus termasuk loading, filter area/kata kunci, periode harga + beberapa facility IDs, detail, empty/reset, retry recovery, dan query tetap saat pindah halaman; production build lulus; npm audit 0 vulnerabilities.
+- **Validasi browser/current build:** empat listing dan semua foto dengan alt text tampil serta berlabel demo; filter dan sort bekerja; detail bisa dibuka dengan Enter dan ditutup dengan Escape; skip link fokus pertama, outline fokus terlihat, reduced-motion menurunkan animation/transition duration, viewport 390px/320px tidak overflow. Pasangan teks sekunder yang diaudit memiliki kontras minimal 4.53:1.
+- **Validasi container/CI:** API dan web Docker images berhasil dibangun; runtime `DATABASE_URL`, `PORT`, dan `API_UPSTREAM` dioverride tanpa rebuild; Compose migration dan API proxy health sukses; klien mengonfirmasi dua workflow GitHub Actions publish/build berhasil dengan DockerHub username `rakhafr`.
+- **Risiko, gap, atau known issue:** host deployment `192.168.1.19` terakhir dilihat memakai bundle sebelum penambahan Escape fallback dan penyesuaian kontras terakhir; image local terkini sudah dibangun dan diuji. Pull/recreate final image tetap diperlukan agar host menampilkan refinement terakhir.
+- **Langkah berikutnya:** SPEC-010 selesai diverifikasi; setelah image final dipublikasikan, host dapat diperbarui tanpa perubahan acceptance criteria.
