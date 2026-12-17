@@ -132,7 +132,7 @@ cd apps/api
 KOSTARA_ENV=development uv run python -m app.seed_demo
 ```
 
-Listing seed ditandai `Contoh data`; perintah menolak environment selain development dan host database non-lokal.
+Listing seed ditandai `Contoh data`; perintah menolak environment selain development dan host database non-lokal. Host service `db` di Docker Compose diizinkan saat `KOSTARA_ENV=development`; database remote lain tetap membutuhkan opt-in tambahan.
 
 Untuk database development jarak jauh yang kosong, remote seed harus diaktifkan secara eksplisit. Jangan gunakan pada production. Masukkan password saat prompt `psql` atau melalui secret manager; jangan taruh password di `DATABASE_URL`, shell history, atau file repository.
 

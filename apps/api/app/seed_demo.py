@@ -70,9 +70,11 @@ def seed_demo() -> int:
         raise SystemExit("Demo data is only allowed when KOSTARA_ENV=development")
 
     database_url = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
-    is_local = urlsplit(database_url).hostname in {"localhost", "127.0.0.1", "::1"}
+    database_host = urlsplit(database_url).hostname
+    is_local = database_host in {"localhost", "127.0.0.1", "::1"}
+    is_compose_service = database_host == "db"
     allow_remote = os.getenv("KOSTARA_ALLOW_REMOTE_DEMO_SEED") == "1"
-    if not is_local and not allow_remote:
+    if not is_local and not is_compose_service and not allow_remote:
         raise SystemExit("Demo data is only allowed in a local database")
 
     engine = create_engine(database_url, pool_pre_ping=True)

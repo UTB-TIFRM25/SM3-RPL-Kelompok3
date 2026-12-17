@@ -220,3 +220,16 @@ def test_remote_demo_seed_requires_explicit_opt_in(monkeypatch) -> None:
 
     with pytest.raises(SystemExit, match="local database"):
         seed_demo()
+
+
+def test_compose_database_host_is_allowed_in_development(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://kostara@db:5432/kostara")
+    monkeypatch.setenv("KOSTARA_ENV", "development")
+    monkeypatch.delenv("KOSTARA_ALLOW_REMOTE_DEMO_SEED", raising=False)
+    monkeypatch.setattr(
+        "app.seed_demo.create_engine",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("engine requested")),
+    )
+
+    with pytest.raises(RuntimeError, match="engine requested"):
+        seed_demo()
