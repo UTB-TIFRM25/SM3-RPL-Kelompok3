@@ -15,11 +15,15 @@ Base path usulan: `/api/v1`
 ## 2. Akun
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
-| POST | `/auth/register` | Publik | Membuat akun |
-| POST | `/auth/login` | Publik | Login |
-| POST | `/auth/logout` | Pengguna login | Logout |
+| POST | `/auth/register` | Publik | Membuat akun seeker atau owner pending; role admin dilarang |
+| POST | `/auth/login` | Publik | Membuat sesi cookie server-side |
+| POST | `/auth/logout` | Pengguna login | Menghapus sesi aktif dan cookie |
+| GET | `/auth/csrf` | Publik/pengguna login | Mengambil token CSRF untuk sesi aktif |
 | GET | `/users/me` | Pengguna login | Profil pengguna saat ini |
-| PATCH | `/users/me` | Pengguna login | Memperbarui profil yang diizinkan |
+| PATCH | `/users/me` | Pengguna login | Memperbarui nama tampilan saja |
+| POST | `/admin/users/{userId}/approve-owner` | Admin | Mengaktifkan akun pemilik pending |
+
+Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Login/register diberi rate limit.
 
 Jika menggunakan penyedia identitas eksternal, endpoint register/login lokal mungkin tidak diperlukan.
 
@@ -48,8 +52,9 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 ## 4. Pemilik
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
-| GET | `/owner/properties` | Pemilik | Listing milik sendiri |
-| POST | `/owner/properties` | Pemilik | Membuat listing |
+| GET | `/owner/properties` | Pemilik disetujui | Listing milik sendiri |
+| GET | `/owner/properties/{propertyId}` | Pemilik disetujui pemilik tersebut | Membaca listing privat milik sendiri; probe ownership SPEC-020 |
+| POST | `/owner/properties` | Pemilik disetujui | Membuat listing |
 | PATCH | `/owner/properties/{propertyId}` | Pemilik pemilik tersebut | Mengubah listing |
 | POST | `/owner/properties/{propertyId}/photos` | Pemilik pemilik tersebut | Mengunggah foto |
 | DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik pemilik tersebut | Menghapus foto |
@@ -114,7 +119,6 @@ Setiap operasi wajib memastikan pengguna adalah anggota percakapan. Perlu pembat
 ```
 
 ## 8. Hal yang perlu diputuskan
-- Session cookie atau bearer token.
 - Format error baku.
 - Pagination dan sorting.
 - Batas request dan upload.
