@@ -349,7 +349,16 @@ export default function App() {
 
       <footer className="site-footer"><a className="brand" href="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></a><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
 
-      <dialog className="property-dialog" ref={dialogRef} onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close(); }} aria-labelledby="detail-title">
+      <dialog
+        className="property-dialog"
+        ref={dialogRef}
+        onCancel={() => dialogRef.current?.close()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") dialogRef.current?.close();
+        }}
+        onClick={(event) => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}
+        aria-labelledby="detail-title"
+      >
         {detailState === "loading" && <div className="dialog-state" role="status">Memuat detail kos…</div>}
         {detailState === "error" && <div className="dialog-state" role="alert"><h2>Detail belum tersedia</h2><p>Coba buka kembali listing ini.</p><button className="text-action" type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>}
         {selectedProperty && <>

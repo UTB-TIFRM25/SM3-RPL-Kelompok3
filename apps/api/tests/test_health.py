@@ -141,6 +141,36 @@ async def test_public_list_filters_approved_properties_by_period_area_and_all_fa
     assert body["data"][0]["available_rooms"] == 2
     assert body["data"][0]["is_demo"] is True
 
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        weekly = await client.get(
+            "/properties",
+            params={"min_price": 100000, "max_price": 700000, "price_period": "week"},
+        )
+
+    assert weekly.status_code == 200
+    assert [item["id"] for item in weekly.json()["data"]] == [ids["weekly"]]
+
+
+@pytest.mark.anyio
+async def test_public_keyword_search_matches_facilities_but_hides_pending_listings(
+    public_catalog,
+) -> None:
+    engine, ids = public_catalog
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        by_facility = await client.get("/properties", params={"q": "Wi-Fi"})
+        by_pending_name = await client.get("/properties", params={"q": "Jangan Tampilkan"})
+
+    assert by_facility.status_code == by_pending_name.status_code == 200
+    assert {item["id"] for item in by_facility.json()["data"]} == {
+        ids["approved"],
+        ids["weekly"],
+    }
+    assert by_pending_name.json()["pagination"]["total"] == 0
+
 
 @pytest.mark.anyio
 async def test_public_search_sorts_and_paginates_deterministically(public_catalog) -> None:
