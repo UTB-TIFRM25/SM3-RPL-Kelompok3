@@ -135,7 +135,7 @@ export default function App() {
         if (!(error instanceof DOMException && error.name === "AbortError")) setApiState("error");
       });
     return () => controller.abort();
-  }, [queryString]);
+  }, [queryString, reloadKey]);
 
   function updateParams(update: (params: URLSearchParams) => void, resetPage = true) {
     const next = new URLSearchParams(searchParams);

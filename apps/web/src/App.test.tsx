@@ -92,4 +92,32 @@ describe("Kostara foundation page", () => {
     await user.click(screen.getByRole("button", { name: "Reset pencarian" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/properties", expect.any(Object));
   });
+
+  it("retries a failed listing request and renders results after recovery", async () => {
+    const user = userEvent.setup();
+    let listingCalls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/facilities")) {
+        return { ok: true, json: async () => ({ data: [facility] }) };
+      }
+      listingCalls += 1;
+      if (listingCalls === 1) return { ok: false, json: async () => ({}) };
+      return {
+        ok: true,
+        json: async () => ({
+          data: [listing],
+          pagination: { page: 1, limit: 12, total: 1, pages: 1 },
+        }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp();
+    expect(await screen.findByRole("heading", { name: "Pencarian belum tersambung" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Coba lagi" }));
+
+    expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
+    expect(listingCalls).toBe(2);
+  });
 });
