@@ -8,16 +8,20 @@ Model ini adalah rancangan konseptual untuk diskusi. Nama tabel, tipe kolom, nor
 Mewakili akun pencari, pemilik, atau admin.
 - `id` — primary key.
 - `name` — nama tampilan.
-- `email` — identitas login unik (jika email dipilih).
-- `password_hash` — hash password bila autentikasi dikelola aplikasi.
-- `role` — pencari/pemilik/admin atau model role terpisah.
-- `status` — aktif/nonaktif/terkunci sesuai kebijakan.
+- `email` — identitas login unik, dinormalisasi lowercase.
+- `password_hash` — hash Argon2id bila autentikasi dikelola aplikasi.
+- `role` — `seeker`, `owner`, atau `admin`.
+- `status` — `active`, `pending_owner`, `disabled`, atau `locked`.
 - `created_at`, `updated_at`.
+
+### auth_sessions
+- `id`, `user_id`, `token_hash` (unik), `csrf_token`, `expires_at`, `created_at`.
+- Token sesi mentah hanya berada di cookie; database hanya menyimpan hash token sesi. Token CSRF bukan credential autentikasi dan disimpan bersama row sesi.
 
 ### properties
 Mewakili listing kos.
 - `id`.
-- `owner_id` — FK ke `users.id`.
+- `owner_id` — FK ke `users.id`; nullable hanya untuk data demo/legacy tanpa pemilik.
 - `name`, `description`.
 - `address_text`, `city/area` atau field lokasi yang disepakati.
 - `latitude`, `longitude` — nullable bila koordinat belum tersedia.

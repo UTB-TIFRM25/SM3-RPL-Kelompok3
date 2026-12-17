@@ -1,4 +1,3 @@
-
 Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau pada `environment:` di Compose, tanpa rebuild image:
 
 - API: `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
@@ -104,7 +103,7 @@ docker compose up -d db api web
 
 Buka `http://127.0.0.1:8080`. Web container meneruskan `/api/*` ke service API. Untuk menghentikan stack: `docker compose down`; volume database lokal tetap tersimpan. Tambahkan `-v` hanya bila memang ingin menghapus data lokal.
 
-Port host dapat dioverride dengan `DB_HOST_PORT`, `API_HOST_PORT`, dan `WEB_HOST_PORT`. Port internal API dapat dioverride bersama-sama melalui `API_PORT`; target `API_UPSTREAM` pada web otomatis mengikuti nilai tersebut. `DATABASE_URL` juga dapat diberikan lewat environment, tetapi nilai production jangan disimpan di repository.
+Port host dapat dioverride dengan `DB_HOST_PORT`, `API_HOST_PORT`, dan `WEB_HOST_PORT`. Port internal API dapat dioverride bersama-sama melalui `API_PORT`; target `API_UPSTREAM` pada web otomatis mengikuti nilai tersebut. `DATABASE_URL` juga dapat diberikan lewat environment, tetapi nilai production jangan disimpan di repository. Compose memakai `KOSTARA_ENV=development` untuk localhost; deployment production wajib menetapkan `KOSTARA_ENV=production` agar cookie sesi beratribut `Secure`.
 
 Jika port default API sudah digunakan, jalankan Compose dengan port host alternatif:
 
@@ -187,3 +186,12 @@ Sebelum merge/push yang akan menerbitkan image, atur di GitHub repository **Sett
 - Secret `DOCKERHUB_TOKEN`: DockerHub access token dengan izin write.
 
 Jangan simpan PAT sebagai Actions variable atau di repository. Migration harus dijalankan secara terkontrol sebelum menerima traffic; container API tidak menjalankan migration otomatis. Container web melayani SPA dan meneruskan `/api/*` ke target `API_UPSTREAM` yang diberikan saat runtime.
+
+### Bootstrap admin pertama
+
+Setelah migration selesai, buat admin pertama sekali saja dari `apps/api`. Masukkan password saat prompt; jangan menaruh password pada command line atau file environment:
+
+```bash
+cd apps/api
+uv run python -m app.bootstrap_admin --name "Nama Admin" --email admin@example.com
+```

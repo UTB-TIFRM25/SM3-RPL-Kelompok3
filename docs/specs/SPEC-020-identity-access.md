@@ -1,8 +1,7 @@
 # SPEC-020 — Akun dan Kontrol Akses
 
-**Status:** Blocked — strategi autentikasi dan verifikasi akun belum diputuskan
-**Fase:** 3 — Akun dan akses
-**Tanggal diperbarui:** 2026-12-10
+**Status:** In progress
+**Tanggal diperbarui:** 2026-12-17
 **Sumber:** KOS-001–003, FR-01, Architecture Overview, Data Model, API Outline
 
 ## Tujuan
@@ -23,26 +22,29 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 ### Tidak termasuk
 - MFA, social login, verifikasi identitas otomatis, SSO perusahaan, dan pemulihan akun via kanal yang belum disetujui.
 
-## Aturan dan data
+## Aturan dan keputusan yang disetujui
+- Autentikasi lokal menggunakan email dan password; role publik hanya `seeker` atau `owner`. Role admin tidak dapat dipilih saat registrasi.
+- Email dinormalisasi lowercase dan unik. Password minimal 12 karakter, maksimal 128 karakter, disimpan dengan Argon2id.
+- Sesi berupa token acak opaque 256-bit; hanya hash token disimpan di database. Sesi berlaku 12 jam dan dihapus pada logout.
+- Sesi dikirim melalui cookie `HttpOnly`, `SameSite=Lax`; `Secure` wajib kecuali environment development. Mutasi authenticated memerlukan token CSRF acak yang tersimpan pada row sesi dan validasi Origin.
+- Login gagal memakai pesan/status yang sama untuk email tidak dikenal dan password salah. Login dan registrasi dibatasi laju.
+- Email verification ditunda untuk MVP; fitur produksi yang mengandalkan email belum diaktifkan.
+- Registrasi pemilik membuat akun `pending`; fitur pemilik ditolak sampai admin menyetujui. Admin pertama dibuat hanya lewat perintah bootstrap satu kali; admin berikutnya mengikuti kebijakan undangan yang belum termasuk scope.
 
-- Password tidak pernah disimpan plaintext; bila auth lokal dipilih, gunakan password hashing yang direkomendasikan framework.
-- Role admin tidak dapat diberikan melalui registrasi publik.
-- Respons login gagal tidak mengungkap apakah email terdaftar.
-- CSRF/CORS/session expiry/cookie flags mengikuti mekanisme auth final; otorisasi tidak bergantung pada UI.
-
-## Kontrak API / integrasi
-
-- Endpoint usulan: `POST /auth/register`, `/auth/login`, `/auth/logout`, `GET/PATCH /users/me`.
-- Kontrak final bergantung pada session cookie vs bearer token atau identity provider; sinkronkan API Outline sebelum implementasi.
+### Kontrak API
+- `POST /auth/register`: menerima nama, email, password, dan role publik `seeker|owner`.
+- `POST /auth/login`, `POST /auth/logout`, `GET /auth/csrf`, `GET/PATCH /users/me`.
+- `POST /admin/users/{userId}/approve-owner`: admin menyetujui akun pemilik.
+- `GET /owner/properties` dan `GET /owner/properties/{propertyId}` menjadi jalur baca privat minimal untuk membuktikan ownership; CRUD listing tetap SPEC-030.
 
 ## Acceptance criteria
 
-- [ ] Registrasi menolak identitas duplikat dan input invalid dengan pesan yang aman.
-- [ ] Kredensial benar membuat sesi/token sesuai kontrak; kredensial salah ditolak tanpa enumerasi akun.
-- [ ] Logout membatalkan sesi/token sesuai lifecycle yang dipilih.
-- [ ] Endpoint privat menolak anonim; endpoint/admin action menolak role yang salah.
+- [x] Registrasi menolak identitas duplikat dan input invalid dengan pesan yang aman.
+- [x] Kredensial benar membuat sesi/token sesuai kontrak; kredensial salah ditolak tanpa enumerasi akun.
+- [x] Logout membatalkan sesi/token sesuai lifecycle yang dipilih.
+- [x] Endpoint privat menolak anonim; endpoint/admin action menolak role yang salah.
 - [ ] Pemilik A tidak dapat membaca atau mengubah resource privat milik pemilik B dengan mengganti identifier.
-- [ ] Tes memverifikasi role/ownership di server termasuk akses langsung API, bukan hanya navigasi UI.
+- [x] Tes memverifikasi role/ownership di server termasuk akses langsung API, bukan hanya navigasi UI.
 
 ## Rencana validasi
 
@@ -52,8 +54,7 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-000; keputusan session cookie atau bearer/identity provider; email/identitas login; verifikasi akun; pembuatan akun admin; expiry/revocation.
-- Blocked sampai pertanyaan teknis auth dan keputusan bisnis pemilik disetujui.
+- SPEC-000 dan keputusan auth DEC-004 sudah tersedia; tersisa integrasi UI, operasi owner tulis dari SPEC-030, dan security review.
 
 ## Risiko dan batasan
 
@@ -65,3 +66,8 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft; ditahan sampai keputusan auth tersedia | Menunggu review |
+| 1.0 | 2026-12-17 | Memutuskan email/password lokal, server-side cookie session, verifikasi email ditunda, approval admin untuk pemilik, dan bootstrap admin satu kali; acceptance criteria dibuat testable | Klien |
+| 1.1 | 2026-12-17 | Backend register/login/session/CSRF/profile/approval/owner-read dan migration 0003 diimplementasikan; hasil awal tes dicatat | Implementer |
+| 1.2 | 2026-12-17 | UI register/login/logout, pemulihan sesi owner, tampilan status pending owner, dan cleanup sesi kedaluwarsa ditambahkan; hasil tes akhir masih menunggu review | Implementer |
+
+- Keputusan autentikasi dan kebijakan owner/admin telah diputuskan pada DEC-004. Implementasi API berjalan; UI login/register dan uji akses tulis owner menunggu integrasi SPEC-030. Verifikasi email ditunda untuk MVP.

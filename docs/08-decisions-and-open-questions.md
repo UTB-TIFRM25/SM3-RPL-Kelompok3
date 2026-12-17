@@ -32,7 +32,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 
 ## 3. Pertanyaan teknis
 1. Hosting, domain, dan anggaran awal apa yang tersedia?
-2. Apakah autentikasi dibuat di aplikasi atau memakai identity provider? Untuk web browser, bagaimana strategi cookie/session, CSRF, dan CORS?
+2. [Terselesaikan oleh DEC-004] Apakah autentikasi dibuat di aplikasi atau memakai identity provider? Untuk web browser, bagaimana strategi cookie/session, CSRF, dan CORS?
 3. Siapa yang mengelola PostgreSQL, backup, dan akses lingkungan?
 4. Object storage/provider foto apa yang dipilih dan berapa batas upload?
 5. Provider peta dan kebijakan API key/biayanya?
@@ -46,6 +46,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-004 | 2026-12-17 | SPEC-020 memakai email/password lokal, opaque DB-backed session cookie 12 jam, CSRF token + Origin check, email verification ditunda untuk MVP, owner menunggu approval admin, dan admin pertama dibuat via perintah bootstrap satu kali. | Menyediakan auth browser yang dapat direvoke tanpa menyimpan bearer token di client; verifikasi owner menjaga akses listing. | Klien | SPEC-020 Ready; sesi, user, approval owner, bootstrap admin, dan kontrol ownership menjadi kontrak implementasi. |
 | DEC-003 | 2026-12-10 | Klien menyetujui stack; untuk Fase 1 dipilih Node.js 22 LTS + npm, Python 3.13 + uv, dan PostgreSQL 17. Hosting produksi, auth, dan object storage tetap terbuka. | Menghilangkan blocker scaffold lokal sambil memilih runtime yang matang dan tooling lockfile/reproducible. | Klien menyetujui stack dan percepatan; analyst menetapkan baseline runtime/package manager. | SPEC-000 menjadi Ready; scaffold dapat dimulai di lokal tanpa mengunci deployment produksi atau fitur yang belum diputuskan. |
 | DEC-002 | 2026-12-10 | Stack MVP React + TypeScript + Vite; Python + FastAPI; PostgreSQL; SQLAlchemy 2 + Alembic dikonfirmasi melalui persetujuan klien dan DEC-003. | Memenuhi kebutuhan web responsif, pencarian publik, dashboard multi-role, dan API terstruktur tanpa menambah kompleksitas microservices/SSR sebelum diperlukan. | Klien menyetujui stack pada 2026-12-10; baseline runtime diputuskan pada DEC-003. | Frontend menjadi aplikasi React dengan routing klien; FastAPI menyediakan REST API `/api/v1`; hosting, auth, storage, dan provider pihak ketiga tetap terbuka. |
 | DEC-001 | 2026-10-21 | Dokumen awal menggunakan PRD, Product Backlog, dan empat sprint sebagai baseline | Menyelaraskan dokumentasi dengan materi proyek | Belum ditetapkan | Perlu validasi sebelum implementasi |

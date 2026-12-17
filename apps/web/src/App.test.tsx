@@ -105,6 +105,9 @@ describe("Kostara foundation page", () => {
       if (String(input).startsWith("/api/facilities")) {
         return Promise.resolve({ ok: true, json: async () => ({ data: [facility] }) });
       }
+      if (String(input).startsWith("/api/users/me")) {
+        return Promise.resolve({ ok: false, json: async () => ({}) });
+      }
       return new Promise((resolve) => { resolveListings = resolve; });
     }));
 
@@ -158,6 +161,9 @@ describe("Kostara foundation page", () => {
     let listingCalls = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.startsWith("/api/users/me")) {
+        return { ok: false, json: async () => ({}) };
+      }
       if (url.startsWith("/api/facilities")) {
         return { ok: true, json: async () => ({ data: [facility] }) };
       }
@@ -215,5 +221,74 @@ describe("Kostara foundation page", () => {
         expect.any(Object),
       );
     });
+  });
+
+  it("registers an owner account and shows pending approval", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: false, json: async () => ({}) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/auth/register") {
+        const body = JSON.parse(String(init?.body)) as { role: string };
+        return {
+          ok: true,
+          json: async () => ({ id: 1, role: body.role, status: "pending_owner" }),
+        };
+      }
+      if (url === "/api/auth/login") {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: 1, name: "Pemilik Baru", email: "owner@example.com", role: "owner", status: "pending_owner" },
+            csrf_token: "csrf-test",
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp();
+    await user.click(screen.getAllByRole("button", { name: /Punya kos/ })[0]);
+    await user.type(screen.getByLabelText("Nama"), "Pemilik Baru");
+    await user.type(screen.getByLabelText("Email"), "owner@example.com");
+    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    await user.click(screen.getByRole("button", { name: "Buat akun" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Akun berhasil dibuat");
+    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    const loginButtons = screen.getAllByRole("button", { name: "Masuk" });
+    await user.click(loginButtons.at(-1)!);
+
+    expect(await screen.findByRole("heading", { name: "Halo, Pemilik Baru." })).toBeInTheDocument();
+    expect(screen.getByText("Akun pemilik menunggu persetujuan admin.")).toBeInTheDocument();
+  });
+
+  it("restores owner listings for an active owner session", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return {
+          ok: true,
+          json: async () => ({ id: 7, name: "Owner Aktif", email: "active@example.com", role: "owner", status: "active" }),
+        };
+      }
+      if (url === "/api/owner/properties") {
+        return {
+          ok: true,
+          json: async () => [{ id: 3, name: "Kos Aktif", area: "Dago", status: "draft" }],
+        };
+      }
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    }));
+
+    renderApp();
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+
+    expect(await screen.findByText("Kos Aktif")).toBeInTheDocument();
   });
 });

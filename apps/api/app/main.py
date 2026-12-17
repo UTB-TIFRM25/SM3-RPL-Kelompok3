@@ -1,14 +1,39 @@
 import os
 from collections import defaultdict
+from datetime import UTC, datetime
 from math import ceil
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from sqlalchemy import Engine, create_engine, func, or_, select, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.db.models import Facility, Property, PropertyPhoto, Room, property_facilities
+from app.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_LIFETIME,
+    LoginRequest,
+    ProfileUpdate,
+    RegisterRequest,
+    cookie_is_secure,
+    enforce_csrf,
+    enforce_rate_limit,
+    enforce_same_origin,
+    hash_password,
+    new_session,
+    token_hash,
+    trusted_client_ip,
+    verify_password,
+)
+from app.db.models import (
+    AuthSession,
+    Facility,
+    Property,
+    PropertyPhoto,
+    Room,
+    User,
+    property_facilities,
+)
 from app.schemas import (
     FacilityOut,
     FacilityPage,
@@ -181,6 +206,183 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 data=[FacilityOut.model_validate(facility) for facility in facilities]
             )
 
+    @app.post("/auth/register", status_code=201, tags=["auth"])
+    def register(
+        payload: RegisterRequest, request: Request, response: Response
+    ) -> dict[str, object]:
+        enforce_same_origin(request)
+        response.headers["Cache-Control"] = "no-store"
+        client_ip = trusted_client_ip(request)
+        enforce_rate_limit("register", client_ip, limit=10)
+        with Session(database_engine) as session:
+            if session.scalar(select(User.id).where(User.email == payload.email)) is not None:
+                raise HTTPException(status_code=409, detail="Email already registered")
+            user = User(
+                name=payload.name,
+                email=payload.email,
+                password_hash=hash_password(payload.password),
+                role=payload.role,
+                status="pending_owner" if payload.role == "owner" else "active",
+            )
+            session.add(user)
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Email already registered") from None
+            return _user_payload(user)
+
+    @app.post("/auth/login", tags=["auth"])
+    def login(payload: LoginRequest, request: Request, response: Response) -> dict[str, object]:
+        enforce_same_origin(request)
+        enforce_rate_limit("login", payload.email, limit=5)
+        with Session(database_engine) as session:
+            user = session.scalar(select(User).where(User.email == payload.email))
+            if (
+                user is None
+                or not verify_password(payload.password, user.password_hash)
+                or user.status in {"disabled", "locked"}
+            ):
+                if user is None:
+                    verify_password(payload.password, None)
+                raise HTTPException(status_code=401, detail="Email or password is incorrect")
+            auth_session, raw_token, csrf_token = new_session(user)
+            session.add(auth_session)
+            session.commit()
+            response.set_cookie(
+                SESSION_COOKIE_NAME,
+                raw_token,
+                max_age=int(SESSION_LIFETIME.total_seconds()),
+                httponly=True,
+                secure=cookie_is_secure(),
+                samesite="lax",
+                path="/",
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return {"user": _user_payload(user), "csrf_token": csrf_token}
+
+    def current_user(request: Request) -> User:
+        raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+        if not raw_token:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        with Session(database_engine) as session:
+            auth_session = session.scalar(
+                select(AuthSession).where(AuthSession.token_hash == token_hash(raw_token))
+            )
+            if auth_session is None:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            expires_at = auth_session.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if expires_at <= datetime.now(UTC):
+                session.delete(auth_session)
+                session.commit()
+                raise HTTPException(status_code=401, detail="Authentication required")
+            user = session.get(User, auth_session.user_id)
+            if user is None or user.status in {"disabled", "locked"}:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            request.state.auth_session_id = auth_session.id
+            request.state.csrf_token = auth_session.csrf_token
+            return User(
+                id=user.id,
+                name=user.name,
+                email=user.email,
+                role=user.role,
+                status=user.status,
+            )
+
+    def csrf_user(request: Request, user: User = Depends(current_user)) -> User:
+        enforce_csrf(request, request.state.csrf_token)
+        return user
+
+    def admin_csrf(request: Request, user: User = Depends(current_user)) -> User:
+        if user.role != "admin":
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        enforce_csrf(request, request.state.csrf_token)
+        return user
+
+    def approved_owner(user: User = Depends(current_user)) -> User:
+        if user.role != "owner" or user.status != "active":
+            raise HTTPException(status_code=403, detail="Approved owner account required")
+        return user
+
+    @app.get("/auth/csrf", tags=["auth"])
+    def get_csrf_token(
+        request: Request, response: Response, user: User = Depends(current_user)
+    ) -> dict[str, str]:
+        del user
+        response.headers["Cache-Control"] = "no-store"
+        return {"csrf_token": request.state.csrf_token}
+
+    @app.post("/auth/logout", status_code=204, tags=["auth"])
+    def logout(request: Request, response: Response, user: User = Depends(csrf_user)) -> Response:
+        del user
+        with Session(database_engine) as session:
+            auth_session = session.get(AuthSession, request.state.auth_session_id)
+            if auth_session is not None:
+                session.delete(auth_session)
+                session.commit()
+        response.delete_cookie(
+            SESSION_COOKIE_NAME,
+            path="/",
+            secure=cookie_is_secure(),
+            httponly=True,
+            samesite="lax",
+        )
+        response.status_code = 204
+        return response
+
+    @app.get("/users/me", tags=["auth"])
+    def get_me(response: Response, user: User = Depends(current_user)) -> dict[str, object]:
+        response.headers["Cache-Control"] = "no-store"
+        return _user_payload(user)
+
+    @app.patch("/users/me", tags=["auth"])
+    def update_me(payload: ProfileUpdate, user: User = Depends(csrf_user)) -> dict[str, object]:
+        with Session(database_engine) as session:
+            persisted = session.get(User, user.id)
+            if persisted is None:
+                raise HTTPException(status_code=401, detail="Authentication required")
+            persisted.name = payload.name
+            session.commit()
+            session.refresh(persisted)
+            return _user_payload(persisted)
+
+    @app.post("/admin/users/{user_id}/approve-owner", tags=["auth"])
+    def approve_owner(user_id: int, admin: User = Depends(admin_csrf)) -> dict[str, object]:
+        del admin
+        with Session(database_engine) as session:
+            user = session.get(User, user_id)
+            if user is None or user.role != "owner" or user.status != "pending_owner":
+                raise HTTPException(status_code=404, detail="Pending owner not found")
+            user.status = "active"
+            session.commit()
+            session.refresh(user)
+            return _user_payload(user)
+
+    @app.get("/owner/properties", tags=["owner"])
+    def list_owner_properties(owner: User = Depends(approved_owner)) -> list[dict[str, object]]:
+        with Session(database_engine) as session:
+            properties = session.scalars(
+                select(Property).where(Property.owner_id == owner.id).order_by(Property.id)
+            ).all()
+            return [_owner_property_payload(property_record) for property_record in properties]
+
+    @app.get("/owner/properties/{property_id}", tags=["owner"])
+    def get_owner_property(
+        property_id: int, owner: User = Depends(approved_owner)
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            property_record = session.scalar(
+                select(Property).where(
+                    Property.id == property_id,
+                    Property.owner_id == owner.id,
+                )
+            )
+            if property_record is None:
+                raise HTTPException(status_code=404, detail="Property not found")
+            return _owner_property_payload(property_record)
+
     return app
 
 
@@ -237,6 +439,28 @@ def _property_summaries(session: Session, properties: list[Property]) -> list[Pr
             )
         )
     return summaries
+
+
+def _user_payload(user: User) -> dict[str, object]:
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "status": user.status,
+    }
+
+
+def _owner_property_payload(property_record: Property) -> dict[str, object]:
+    return {
+        "id": property_record.id,
+        "owner_id": property_record.owner_id,
+        "name": property_record.name,
+        "area": property_record.area,
+        "price_amount": property_record.price_amount,
+        "price_period": property_record.price_period,
+        "status": property_record.status,
+    }
 
 
 app = create_app()
