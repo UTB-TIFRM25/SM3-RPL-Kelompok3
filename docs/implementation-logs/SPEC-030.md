@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-030
 
 **Spec:** [Pengelolaan Listing Pemilik](../specs/SPEC-030-owner-listings.md)
-**Status:** In progress — SPEC-030 v0.7 development-only seeker/owner seeder
+**Status:** Verified — SPEC-030 v0.8 acceptance criteria pass
 **Implementer:** Copilot
 
 ## Riwayat
@@ -100,5 +100,6 @@
 - **Area/file:** `apps/api/app/bootstrap_account.py`, `apps/api/tests/test_bootstrap_account.py`.
 - **Acceptance criterion terkait:** CLI mendukung role `seeker` dan `owner` saja; guard environment/database lokal; nama/email sebagai argumen; password dan konfirmasi tersembunyi; status akun `active`; duplikat ditolak; tidak ada auto-seed. Admin tetap di luar seeder baru.
 - **Validasi:** `cd apps/api && uv run ruff check app tests migrations && uv run pytest -q` — Ruff lulus; 57 test lulus, 3 warning deprecation Alembic mengenai `path_separator`.
-- **Batasan/risiko:** Validasi menggunakan test SQLite terisolasi dan tidak menghubungkan atau menulis ke PostgreSQL klien. Tiga warning Alembic tidak terkait dengan perubahan ini. Review implementasi belum dilakukan.
-- **Status/berikutnya:** Implementasi SPEC-030 v0.7 belum ditinjau; SPEC-030 tidak ditandai `Verified`.
+- **Review:** Tinjauan memeriksa guard environment/database, pemilihan role, prompt password, pembuatan akun, duplikat, error handling, dan test; tidak ditemukan blocker.
+- **Batasan/risiko:** Validasi menggunakan test SQLite terisolasi dan tidak menghubungkan atau menulis ke PostgreSQL klien. Tiga warning Alembic tidak terkait dengan perubahan ini.
+- **Status:** seluruh acceptance criteria SPEC-030 v0.8 memiliki bukti; review dan validasi selesai. SPEC-030 `Verified`.

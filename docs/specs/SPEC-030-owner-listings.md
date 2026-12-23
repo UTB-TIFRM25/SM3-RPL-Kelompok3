@@ -1,6 +1,6 @@
 # SPEC-030 — Pengelolaan Listing Pemilik
 
-**Status:** In progress — development-only seeker/owner seeder v0.7
+**Status:** Verified
 **Fase:** 4 — Pengelolaan listing pemilik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-008–011, KOS-020 (sebagian), Data Model, API Outline
@@ -75,7 +75,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 - [x] Edit konten/harga/foto/tipe pada listing approved memindahkan status ke `pending_review` dan menyembunyikan listing dari publik; perubahan status/pensiun kamar tidak memicu review dan memperbarui waktu ketersediaan.
 - [x] Submit review mengubah status sesuai alur dan listing pending tidak masuk daftar publik.
 - [x] Perubahan sensitif membuat audit event dengan aktor, listing, aksi, timestamp, dan nama field; event tidak memuat nilai lama/baru atau rahasia.
-- [ ] CLI seeder mendukung role `seeker` dan `owner` melalui argumen role, hanya berjalan saat `KOSTARA_ENV=development` dan database lokal, menerima nama/email sebagai argumen, meminta password dan konfirmasi secara tersembunyi, membuat akun berstatus `active`, serta menolak email duplikat. Seeder tidak dijalankan otomatis; akun admin tetap menggunakan `bootstrap_admin`.
+- [x] CLI seeder mendukung role `seeker` dan `owner` melalui argumen role, hanya berjalan saat `KOSTARA_ENV=development` dan database lokal, menerima nama/email sebagai argumen, meminta password dan konfirmasi secara tersembunyi, membuat akun berstatus `active`, serta menolak email duplikat. Seeder tidak dijalankan otomatis; akun admin tetap menggunakan `bootstrap_admin`.
 
 ## Rencana validasi
 
@@ -106,3 +106,4 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 | 0.5 | 2026-12-23 | Memindahkan approval dan penayangan kembali setelah approval ke SPEC-040; SPEC-030 berakhir pada pending + hidden setelah perubahan konten. Menerima mock B2 sebagai bukti kontrak implementasi, dengan live B2 dicatat sebagai risiko deployment. | Klien |
 | 0.6 | 2026-12-23 | Menambahkan CLI seeder owner aktif yang dijalankan manual hanya untuk development dan database lokal; nama/email lewat argumen dan password diminta secara tersembunyi. | Klien |
 | 0.7 | 2026-12-23 | Memperluas seeder development-only untuk role `seeker` dan `owner`, keduanya berstatus active; role admin tetap menggunakan `bootstrap_admin`. | Klien |
+| 0.8 | 2026-12-23 | Review seeder dan validasi selesai; seluruh acceptance criteria terpenuhi dan SPEC-030 ditandai Verified. | Analyst/QA |
