@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Implemented — v1.4 menunggu review klien; v1.2 Verified
+**Status:** Verified
 **Implementer:** Copilot; Claude Code (v1.1, v1.3, v1.4)
 
 ## Riwayat
@@ -98,3 +98,7 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran, termasuk foto, arsip, listing kosong, serta akun pending/rejected.
 - **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Memuat ulang halaman saat mengelola listing kembali ke daftar, sama seperti sebelumnya. Pesan error API masih berbahasa Inggris.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penerimaan klien (v1.4)
+
+- Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment desain dashboard ditandai `Verified` dengan bukti tes pada entri di atas.

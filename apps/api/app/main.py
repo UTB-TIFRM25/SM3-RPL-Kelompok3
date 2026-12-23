@@ -35,6 +35,7 @@ from app.db.models import (
     AuditEvent,
     AuthSession,
     Facility,
+    ModerationEvent,
     Property,
     PropertyPhoto,
     Room,
@@ -46,6 +47,8 @@ from app.photo_validation import InvalidPhoto, validate_photo
 from app.schemas import (
     FacilityOut,
     FacilityPage,
+    ModerationApproval,
+    ModerationObjection,
     PaginationOut,
     PricePeriod,
     PropertyCreate,
@@ -566,6 +569,124 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             session.refresh(user)
             return _user_payload(user)
 
+    @app.get("/admin/properties", tags=["moderation"])
+    def list_moderation_properties(
+        response: Response,
+        status: Literal[
+            "pending_review", "approved", "needs_revision", "rejected"
+        ] = "pending_review",
+        page: int = Query(default=1, ge=1),
+        limit: int = Query(default=20, ge=1, le=50),
+        admin: User = Depends(admin_user),
+    ) -> dict[str, object]:
+        del admin
+        response.headers["Cache-Control"] = "private, no-store"
+        # The review queue is first come, first served; other lists show recent changes first.
+        order = (
+            (Property.updated_at, Property.id)
+            if status == "pending_review"
+            else (Property.updated_at.desc(), Property.id.desc())
+        )
+        with Session(database_engine) as session:
+            total = session.scalar(
+                select(func.count()).select_from(Property).where(Property.status == status)
+            )
+            rows = session.execute(
+                select(Property, User.name)
+                .outerjoin(User, User.id == Property.owner_id)
+                .where(Property.status == status)
+                .order_by(*order)
+                .offset((page - 1) * limit)
+                .limit(limit)
+            ).all()
+            summaries = _property_summaries(
+                session, [record for record, _name in rows], app.state.photo_storage
+            )
+            return {
+                "data": [
+                    summary.model_dump(mode="json") | {"status": status, "owner_name": owner_name}
+                    for summary, (_record, owner_name) in zip(summaries, rows, strict=True)
+                ],
+                "pagination": PaginationOut(
+                    page=page, limit=limit, total=total, pages=ceil(total / limit)
+                ).model_dump(),
+            }
+
+    @app.get("/admin/properties/{property_id}", tags=["moderation"])
+    def get_moderation_property(
+        property_id: int, response: Response, admin: User = Depends(admin_user)
+    ) -> dict[str, object]:
+        del admin
+        response.headers["Cache-Control"] = "private, no-store"
+        with Session(database_engine) as session:
+            property_record = session.scalar(
+                select(Property).where(Property.id == property_id, Property.status != "draft")
+            )
+            if property_record is None:
+                raise HTTPException(status_code=404, detail="Property not found")
+            return _admin_property_payload(session, property_record, app.state.photo_storage)
+
+    def moderate(
+        property_id: int,
+        admin: User,
+        action: Literal["approve", "reject", "request_revision"],
+        version: int,
+        reason: str | None = None,
+    ) -> dict[str, object]:
+        allowed_from, to_status = {
+            "approve": ({"pending_review"}, "approved"),
+            "reject": ({"pending_review"}, "rejected"),
+            "request_revision": ({"pending_review", "approved"}, "needs_revision"),
+        }[action]
+        with Session(database_engine) as session:
+            property_record = session.scalar(
+                select(Property)
+                .where(Property.id == property_id, Property.status != "draft")
+                .with_for_update()
+            )
+            if property_record is None:
+                raise HTTPException(status_code=404, detail="Property not found")
+            if (
+                property_record.status not in allowed_from
+                or _content_version(session, property_id) != version
+            ):
+                raise HTTPException(
+                    status_code=409, detail="Property changed since it was opened"
+                )
+            if action == "approve":
+                _require_reviewable(session, property_record)
+            session.add(
+                ModerationEvent(
+                    property_id=property_id,
+                    actor_id=admin.id,
+                    action=action,
+                    from_status=property_record.status,
+                    to_status=to_status,
+                    reason=reason,
+                )
+            )
+            property_record.status = to_status
+            session.commit()
+            return _admin_property_payload(session, property_record, app.state.photo_storage)
+
+    @app.post("/admin/properties/{property_id}/approve", tags=["moderation"])
+    def approve_property(
+        property_id: int, payload: ModerationApproval, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
+        return moderate(property_id, admin, "approve", payload.version)
+
+    @app.post("/admin/properties/{property_id}/reject", tags=["moderation"])
+    def reject_property(
+        property_id: int, payload: ModerationObjection, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
+        return moderate(property_id, admin, "reject", payload.version, payload.reason)
+
+    @app.post("/admin/properties/{property_id}/request-revision", tags=["moderation"])
+    def request_property_revision(
+        property_id: int, payload: ModerationObjection, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
+        return moderate(property_id, admin, "request_revision", payload.version, payload.reason)
+
     @app.post("/owner/account/resubmit", tags=["owner"])
     def resubmit_owner_account(
         payload: ResubmitOwnerRequest,
@@ -698,7 +819,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     ) -> dict[str, object]:
         fields = payload.model_dump(exclude_unset=True)
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             if any(
                 value is None
                 and field in {"name", "description", "area", "price_period", "facility_ids"}
@@ -740,7 +861,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         property_id: int, owner: User = Depends(owner_csrf)
     ) -> dict[str, object]:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             if property_record.status == "archived":
                 raise HTTPException(status_code=409, detail="Property is already archived")
             property_record.status = "archived"
@@ -755,7 +876,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         owner: User = Depends(owner_csrf),
     ) -> dict[str, object]:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             room_type = RoomType(
                 property_id=property_id,
                 name=payload.name,
@@ -798,7 +919,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         if any(value is None for value in fields.values()):
             raise HTTPException(status_code=422, detail="Room type fields cannot be null")
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             room_type = session.scalar(
                 select(RoomType).where(
                     RoomType.id == room_type_id,
@@ -844,7 +965,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         owner: User = Depends(owner_csrf),
     ) -> Response:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             room_type = session.scalar(
                 select(RoomType).where(
                     RoomType.id == room_type_id,
@@ -869,7 +990,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         owner: User = Depends(owner_csrf),
     ) -> dict[str, object]:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             room_type = session.scalar(
                 select(RoomType).where(
                     RoomType.id == payload.room_type_id,
@@ -914,7 +1035,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         if any(value is None for value in fields.values()):
             raise HTTPException(status_code=422, detail="Room fields cannot be null")
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             room = session.scalar(
                 select(Room).where(Room.id == room_id, Room.property_id == property_id)
             )
@@ -950,35 +1071,8 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     @app.post("/owner/properties/{property_id}/submit-review", tags=["owner"])
     def submit_review(property_id: int, owner: User = Depends(owner_csrf)) -> dict[str, object]:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
-            has_priced_type = session.scalar(
-                select(RoomType.id).where(RoomType.property_id == property_id).limit(1)
-            )
-            has_reconciled_room = session.scalar(
-                select(Room.id)
-                .where(
-                    Room.property_id == property_id,
-                    Room.availability_status.in_(("available", "occupied", "maintenance")),
-                )
-                .limit(1)
-            )
-            if (
-                not property_record.name.strip()
-                or not property_record.description.strip()
-                or not property_record.area.strip()
-            ):
-                raise HTTPException(
-                    status_code=422, detail="Name, description, and area are required"
-                )
-            if not has_priced_type or not has_reconciled_room:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Add a priced room type and at least one reconciled room before review",
-                )
-            if not property_record.facilities:
-                raise HTTPException(
-                    status_code=422, detail="Select at least one facility before review"
-                )
+            property_record = lock_owned_property(session, property_id, owner)
+            _require_reviewable(session, property_record)
             if property_record.status not in {"draft", "rejected", "needs_revision"}:
                 raise HTTPException(
                     status_code=409, detail="Property cannot be submitted for review"
@@ -1085,7 +1179,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         owner: User = Depends(owner_csrf),
     ) -> Response:
         with Session(database_engine) as session:
-            property_record = owned_property(session, property_id, owner)
+            property_record = lock_owned_property(session, property_id, owner)
             photo = session.scalar(
                 select(PropertyPhoto).where(
                     PropertyPhoto.id == photo_id,
@@ -1235,6 +1329,97 @@ def _mark_content_changed(property_record: Property) -> None:
         property_record.status = "pending_review"
 
 
+def _require_reviewable(session: Session, property_record: Property) -> None:
+    has_priced_type = session.scalar(
+        select(RoomType.id).where(RoomType.property_id == property_record.id).limit(1)
+    )
+    has_reconciled_room = session.scalar(
+        select(Room.id)
+        .where(
+            Room.property_id == property_record.id,
+            Room.availability_status.in_(("available", "occupied", "maintenance")),
+        )
+        .limit(1)
+    )
+    if (
+        not property_record.name.strip()
+        or not property_record.description.strip()
+        or not property_record.area.strip()
+    ):
+        raise HTTPException(
+            status_code=422, detail="Name, description, and area are required"
+        )
+    if not has_priced_type or not has_reconciled_room:
+        raise HTTPException(
+            status_code=422,
+            detail="Add a priced room type and at least one reconciled room before review",
+        )
+    if not property_record.facilities:
+        raise HTTPException(
+            status_code=422, detail="Select at least one facility before review"
+        )
+
+
+def _content_version(session: Session, property_id: int) -> int:
+    """Identify the content an admin reviewed. Room inventory changes do not need a new review."""
+    return (
+        session.scalar(
+            select(func.max(AuditEvent.id)).where(
+                AuditEvent.property_id == property_id,
+                AuditEvent.action.not_in(("room.created", "room.updated")),
+            )
+        )
+        or 0
+    )
+
+
+def _moderation_history(session: Session, property_id: int) -> list[tuple[ModerationEvent, str]]:
+    return [
+        (event, actor_name)
+        for event, actor_name in session.execute(
+            select(ModerationEvent, User.name)
+            .join(User, User.id == ModerationEvent.actor_id)
+            .where(ModerationEvent.property_id == property_id)
+            .order_by(ModerationEvent.id.desc())
+        )
+    ]
+
+
+def _moderation_payload(event: ModerationEvent) -> dict[str, object]:
+    return {
+        "id": event.id,
+        "action": event.action,
+        "from_status": event.from_status,
+        "to_status": event.to_status,
+        "reason": event.reason,
+        "created_at": event.created_at,
+    }
+
+
+def _admin_property_payload(
+    session: Session, property_record: Property, storage: PhotoStorage | None
+) -> dict[str, object]:
+    owner = session.get(User, property_record.owner_id) if property_record.owner_id else None
+    return _owner_property_payload(session, property_record) | {
+        "is_demo": property_record.is_demo,
+        "version": _content_version(session, property_record.id),
+        "owner": {"name": owner.name, "email": owner.email} if owner else None,
+        "photos": [
+            {
+                "id": photo.id,
+                "alt_text": photo.alt_text,
+                "url": storage.read_url(photo.storage_key),
+            }
+            for photo in property_record.photos
+            if photo.storage_key and storage is not None
+        ],
+        "moderation_history": [
+            _moderation_payload(event) | {"actor_name": actor_name}
+            for event, actor_name in _moderation_history(session, property_record.id)
+        ],
+    }
+
+
 def _sync_property_price(
     session: Session, property_record: Property, excluded_type_id: int | None = None
 ) -> None:
@@ -1303,6 +1488,10 @@ def _owner_property_payload(session: Session, property_record: Property) -> dict
                 "available_in_storage": photo.storage_key is not None,
             }
             for photo in photos
+        ],
+        "moderation_history": [
+            _moderation_payload(event)
+            for event, _actor_name in _moderation_history(session, property_record.id)
         ],
     }
 

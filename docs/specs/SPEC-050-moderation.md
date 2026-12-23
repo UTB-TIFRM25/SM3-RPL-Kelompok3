@@ -1,6 +1,6 @@
 # SPEC-050 — Moderasi dan Audit
 
-**Status:** Blocked — checklist dan transisi keputusan perlu persetujuan produk
+**Status:** Implemented — menunggu review klien
 **Fase:** 6 — Moderasi admin
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-012–013, KOS-020, FR-08/12, Data Model, API Outline
@@ -31,18 +31,18 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 
 ## Kontrak API / integrasi
 
-- Tautan ke `/admin/properties?status=pending_review` serta approve/reject/request-revision di API Outline.
-- Tetapkan respons untuk status conflict dan bentuk payload keputusan.
+- `GET /admin/properties` (filter status dan pagination), `GET /admin/properties/{id}`, serta `POST .../approve`, `.../reject`, dan `.../request-revision`. Rinciannya di [API Outline](../06-api-outline.md) bagian 5.
+- Keputusan menyertakan `version` dari detail yang dibuka admin. Bila isi atau status sudah berubah, server menjawab `409` dan tidak menyimpan apa pun.
 
 ## Acceptance criteria
 
-- [ ] Hanya admin dapat membaca antrean dan mengirim keputusan moderasi.
-- [ ] Admin dapat melihat data yang diperlukan untuk checklist keputusan.
-- [ ] Approve membuat listing eligible untuk tampil publik; pending/rejected/revision/archived tidak terlihat publik.
-- [ ] Reject/revision tanpa alasan ditolak; alasan tampil hanya pada pihak yang berwenang.
-- [ ] Setiap keputusan menyimpan aktor, waktu, aksi, status lama/baru, dan alasan relevan.
-- [ ] Keputusan pada status yang sudah berubah ditolak/ditangani sebagai conflict, bukan menimpa tanpa jejak.
-- [ ] Pemilik dapat membaca keputusan untuk listing sendiri tetapi tidak dapat mengubah audit event.
+- [x] Hanya admin dapat membaca antrean dan mengirim keputusan moderasi.
+- [x] Admin dapat melihat data yang diperlukan untuk checklist keputusan.
+- [x] Approve membuat listing eligible untuk tampil publik; pending/rejected/revision/archived tidak terlihat publik.
+- [x] Reject/revision tanpa alasan ditolak; alasan tampil hanya pada pihak yang berwenang.
+- [x] Setiap keputusan menyimpan aktor, waktu, aksi, status lama/baru, dan alasan relevan.
+- [x] Keputusan pada status yang sudah berubah ditolak/ditangani sebagai conflict, bukan menimpa tanpa jejak.
+- [x] Pemilik dapat membaca keputusan untuk listing sendiri tetapi tidak dapat mengubah audit event.
 
 ## Rencana validasi
 
@@ -53,16 +53,16 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-020, SPEC-030, dan SPEC-040 sudah tersedia; dashboard admin memiliki sidebar tempat menu moderasi dapat ditambahkan.
-- Kondisi kode saat ini: belum ada endpoint moderasi, dan `audit_events` belum menyimpan status lama/baru maupun alasan sehingga diperlukan migration.
-- Klien menetapkan checklist admin, alasan yang tampil ke pemilik, re-review setelah edit, status final, dan siapa yang dapat membatalkan keputusan.
+- Kebijakan moderasi disetujui klien melalui DEC-012; data wajib mengikuti DEC-011.
 
-### Usulan keputusan — belum disetujui klien
+### Keputusan yang diterapkan
 
-- **Checklist:** nama, deskripsi, area, harga, fasilitas, dan minimal satu kamar wajib ada; foto disarankan. Syarat fasilitas bergantung pada tersedianya input fasilitas untuk pemilik.
-- **Alasan:** wajib untuk penolakan dan permintaan revisi, maksimal 500 karakter, terlihat oleh pemilik listing.
-- **Tolak dan revisi:** keduanya dapat diperbaiki lalu diajukan ulang, sesuai perilaku `submit-review` saat ini.
-- **Pembatalan:** semua admin dapat mengubah listing approved menjadi `needs_revision` dengan alasan.
-- **Riwayat:** setiap keputusan disimpan permanen dengan admin, waktu, status lama/baru, dan alasan.
+- **Checklist:** nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, dan minimal satu fasilitas diperiksa lagi oleh server saat menyetujui; foto disarankan.
+- **Alasan:** wajib untuk penolakan dan permintaan revisi, maksimal 500 karakter, terlihat oleh pemilik listing. Nama admin tidak dikirim ke pemilik.
+- **Tolak dan revisi:** keduanya dapat diperbaiki lalu diajukan ulang.
+- **Pembatalan:** semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan.
+- **Riwayat:** disimpan di tabel `moderation_events` tanpa endpoint ubah/hapus. Masa retensi belum ditetapkan; data tidak dihapus otomatis.
+- **Perubahan kamar:** mengubah status kamar tidak membatalkan peninjauan yang sedang berjalan.
 
 ## Risiko dan batasan
 
@@ -75,3 +75,4 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan kontrak awal | Menunggu review |
 | 0.2 | 2026-12-23 | Mencatat kondisi dependensi dan kode saat ini serta usulan keputusan moderasi; status tetap Blocked. | Menunggu persetujuan klien |
+| 1.0 | 2026-12-23 | Kebijakan DEC-012 dimasukkan, kontrak API dan conflict ditetapkan, lalu diimplementasikan. | Kebijakan: klien (DEC-012); hasil menunggu review |

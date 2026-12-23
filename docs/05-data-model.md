@@ -78,7 +78,12 @@ Metadata foto; file sebenarnya disimpan di object storage.
 
 ### audit_events
 - `id`, `actor_id`, `property_id`, `action`, `changed_fields`, `created_at`.
-- Tidak menyimpan nilai lama/baru, password, token, atau credential. Retensi ditentukan pada SPEC-050.
+- Tidak menyimpan nilai lama/baru, password, token, atau credential.
+
+### moderation_events
+- `id`, `property_id`, `actor_id`, `action` (approve/reject/request_revision), `from_status`, `to_status`, `reason`, `created_at`.
+- `reason` wajib kecuali untuk approve, maksimal 500 karakter, dan terlihat oleh pemilik listing.
+- Aplikasi hanya menambah baris; listing dan admin yang tercatat tidak dapat dihapus dari database.
 
 ### Data publik awal SPEC-010
 
@@ -106,17 +111,9 @@ Perlu aturan kelayakan reviewer dan constraint untuk mencegah ulasan duplikat.
 
 Chat internal menambah kebutuhan otorisasi, anti-spam, retensi, pelaporan, dan notifikasi. Jika bukan kebutuhan MVP, mulai dari kanal kontak yang disepakati.
 
-### moderation_events (SPEC-050)
-- `id`, `property_id`, `admin_id`.
-- `action` — approved/rejected/needs_revision.
-- `reason`.
-- `created_at`.
-
-Rancangan audit trail keputusan moderasi. SPEC-050 perlu memutuskan antara tabel ini atau perluasan `audit_events`, yang saat ini tidak menyimpan status lama/baru maupun alasan.
-
 ## 2. Relasi konseptual
 
-`LISTING_REVIEWS` dan `MODERATION_EVENTS` belum ada di database.
+`LISTING_REVIEWS` belum ada di database.
 
 ```mermaid
 erDiagram
@@ -147,7 +144,7 @@ erDiagram
 - Jangan menyimpan koordinat sebagai string jika perlu pencarian spasial.
 
 ## 4. Pertanyaan desain data
-1. Retensi audit event diputuskan pada SPEC-050.
+1. Masa retensi `audit_events` dan `moderation_events` belum ditetapkan; saat ini tidak ada penghapusan otomatis.
 2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
 3. Fasilitas memakai katalog global (`facilities`). Isinya tetap dan diubah melalui migration (DEC-011).
 4. Implementasi saat ini: satu akun memiliki satu role.

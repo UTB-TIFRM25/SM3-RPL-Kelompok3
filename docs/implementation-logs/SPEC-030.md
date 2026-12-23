@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-030
 
 **Spec:** [Pengelolaan Listing Pemilik](../specs/SPEC-030-owner-listings.md)
-**Status:** Implemented — v1.0 menunggu review klien; v0.9 Verified
+**Status:** Verified
 **Implementer:** Copilot
 
 ## Riwayat
@@ -112,3 +112,7 @@
 - **Validasi:** `uv run ruff check .` — lulus; `uv run pytest -q` — 60 tes lulus, 3 warning deprecation Alembic; `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228.
 - **Batasan/risiko:** migration diuji pada SQLite, belum pada PostgreSQL lokal karena Docker tidak tersedia; CI menjalankannya pada PostgreSQL 17. Deploy membutuhkan image `api` dan `web` baru serta `alembic upgrade head`.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penerimaan klien (v1.0)
+
+- Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment fasilitas ditandai `Verified` dengan bukti tes pada entri di atas.

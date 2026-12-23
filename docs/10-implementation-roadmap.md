@@ -1,6 +1,6 @@
 # Roadmap Implementasi Kostara
 
-**Status:** aktif; fase 1–5 selesai; amendment fasilitas SPEC-030 menunggu review, lalu fase 6.
+**Status:** aktif; fase 1–5 selesai; fase 6 (SPEC-050) menunggu review.
 **Tanggal diperbarui:** 2026-12-23
 **Acuan:** PRD, Product Backlog, Architecture Overview, Data Model, API Outline, dan Quality Plan.
 
@@ -44,19 +44,16 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | Fase | Spec | Status |
 |---|---|---|
 | 1 | SPEC-000 | `Verified` |
-| 2–3 | SPEC-010, SPEC-020 | `Implemented`: fungsi inti `Verified`; desain halaman awal dan form login menunggu review |
-| 5 | SPEC-040 | `Implemented`: v1.2 `Verified`; amendment v1.3–v1.4 (desain dashboard admin dan pemilik) menunggu review |
-| 4 | SPEC-030 | `Implemented`: v0.9 `Verified`; amendment v1.0 (fasilitas) menunggu review |
-| 6 | SPEC-050 | Kebijakan diputuskan (DEC-012); menunggu amendment SPEC-030 merge |
+| 2–5 | SPEC-010, 020, 030, 040 | `Verified` |
+| 6 | SPEC-050 | `Implemented`; menunggu review |
 | 7 | SPEC-060 | `Proposed` |
 | 8 | SPEC-070 | `Deferred` |
 
 **Celah yang masih terbuka:**
 
-- **Penerbitan listing:** listing pemilik berhenti di `pending_review`; yang tampil publik hanya data contoh. Ditutup oleh SPEC-050.
 - **Kontak pemilik:** pencari diminta mengonfirmasi ke pemilik tanpa ada kanal kontak. Usulan: pisahkan kontak eksternal sederhana dari SPEC-070 menjadi spec sendiri sebelum pilot; chat internal tetap ditunda.
 
-Usulan kontak belum menjadi keputusan. Urutan yang disarankan: SPEC-030 v1.0 → SPEC-050 → kontak → SPEC-060.
+Usulan kontak belum menjadi keputusan. Urutan yang disarankan: kontak → SPEC-060.
 
 ## 4. Rencana sprint awal
 

@@ -6,7 +6,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 | ID | Asumsi | Status |
 |---|---|---|
 | A-01 | Produk pertama berupa web responsif | Diterapkan sejak SPEC-010 |
-| A-02 | Listing yang tampil publik harus disetujui admin | Diterapkan pada API publik (SPEC-010); proses persetujuannya menunggu SPEC-050 |
+| A-02 | Listing yang tampil publik harus disetujui admin | Diterapkan pada API publik (SPEC-010); proses persetujuannya tersedia sejak SPEC-050 |
 | A-03 | Harga ditampilkan dalam IDR | Diterapkan pada kontrak MVP |
 | A-04 | Database relasional digunakan untuk data inti | Diputuskan DEC-002 |
 | A-05 | Foto disimpan di object storage | Diputuskan DEC-005 |
@@ -22,7 +22,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 5. [Diputuskan DEC-005/006] Harga berbeda per tipe kamar; satu periode `day`, `week`, atau `month` berlaku per properti.
 6. [Diputuskan DEC-005] Satu listing mewakili satu properti dengan beberapa tipe kamar; ketersediaan dicatat per kamar fisik.
 7. [Diputuskan DEC-005/006] Status kamar adalah available, occupied, maintenance, needs_reconciliation, atau retired.
-8. Apa checklist admin untuk menyetujui listing? Data wajib dan aturan keputusan ditetapkan DEC-011/012; rinciannya dimasukkan ke SPEC-050.
+8. [Diputuskan DEC-011/012] Checklist dan aturan keputusan admin diterapkan pada SPEC-050.
 9. [Diputuskan DEC-005/006] Edit konten/harga/foto/tipe pada listing approved masuk review ulang dan listing disembunyikan; perubahan inventaris saja tidak.
 10. Bagaimana pencari dapat menghubungi pemilik pada MVP: nomor/tautan kontak atau chat internal?
 11. Apakah ulasan hanya boleh dibuat oleh penghuni terverifikasi?
@@ -70,9 +70,9 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-04 | Ulasan tidak autentik | Sedang | Sedang | Tentukan bukti kelayakan dan moderasi |
 | R-05 | Upload foto berisiko atau mahal | Sedang | Sedang | Batas ukuran/jenis, validasi konten, kompresi, lifecycle storage |
 | R-06 | Kebutuhan hosting produksi belum jelas | Sedang | Sedang | Spike teknis singkat sebelum komitmen implementasi |
-| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Terjadi | Tinggi | Kerjakan SPEC-050 sesuai DEC-012 |
+| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Rendah | Tinggi | Ditangani SPEC-050; tutup setelah review dan deploy |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review dan merge amendment SPEC-030 v1.0, lalu kerjakan SPEC-050 sesuai DEC-012.
+1. Review, merge, dan deploy SPEC-050.
 2. Putuskan kanal kontak pemilik (pertanyaan produk 10).
 3. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.
