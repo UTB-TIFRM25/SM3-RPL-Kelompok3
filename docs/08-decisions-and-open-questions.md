@@ -19,11 +19,11 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 2. Area peluncuran pertama di kota/daerah mana?
 3. Apakah pengguna dapat melihat listing tanpa login?
 4. Apakah akun pemilik harus diverifikasi? Jika ya, dengan cara apa?
-5. Informasi harga ditetapkan per bulan, minggu, hari, atau dapat bervariasi?
-6. Apakah listing mewakili satu properti kos atau per kamar?
-7. Bagaimana status kamar didefinisikan dan seberapa sering pemilik wajib memperbarui?
+5. [Diputuskan DEC-005/006] Harga berbeda per tipe kamar; satu periode `day`, `week`, atau `month` berlaku per properti.
+6. [Diputuskan DEC-005] Satu listing mewakili satu properti dengan beberapa tipe kamar; ketersediaan dicatat per kamar fisik.
+7. [Diputuskan DEC-005/006] Status kamar adalah available, occupied, maintenance, needs_reconciliation, atau retired.
 8. Apa checklist admin untuk menyetujui listing?
-9. Apakah perubahan listing yang sudah disetujui memerlukan verifikasi ulang?
+9. [Diputuskan DEC-005/006] Edit konten/harga/foto/tipe pada listing approved masuk review ulang dan listing disembunyikan; perubahan inventaris saja tidak.
 10. Bagaimana pencari dapat menghubungi pemilik pada MVP: nomor/tautan kontak atau chat internal?
 11. Apakah ulasan hanya boleh dibuat oleh penghuni terverifikasi?
 12. Apakah ada fitur pelaporan listing dan proses penanganannya?
@@ -34,7 +34,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 1. Hosting, domain, dan anggaran awal apa yang tersedia?
 2. [Terselesaikan oleh DEC-004] Apakah autentikasi dibuat di aplikasi atau memakai identity provider? Untuk web browser, bagaimana strategi cookie/session, CSRF, dan CORS?
 3. Siapa yang mengelola PostgreSQL, backup, dan akses lingkungan?
-4. Object storage/provider foto apa yang dipilih dan berapa batas upload?
+4. [Diputuskan DEC-005] Foto memakai Backblaze B2; batas 10 MB per foto, 10 foto per listing, JPEG/PNG/WebP.
 5. Provider peta dan kebijakan API key/biayanya?
 6. Target performa dan jumlah pengguna bersamaan?
 7. Target availability, RPO, dan RTO?
@@ -46,6 +46,10 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-008 | 2026-12-23 | Untuk verifikasi SPEC-030, acceptance criterion re-review dipisah: SPEC-030 bertanggung jawab memindahkan listing approved ke `pending_review` dan menyembunyikannya; approval/re-publicasi ditangani SPEC-040. Klien menerima mock B2 untuk verifikasi kontrak kode, dengan live integration dicatat sebagai risiko deployment. | Menjaga batas scope antara owner listing dan moderasi admin serta membedakan verifikasi kode dari validasi layanan produksi. | Klien | SPEC-030 v0.5 diperbarui; kriteria visibility setelah moderator approve menjadi bagian verifikasi SPEC-040. |
+| DEC-007 | 2026-12-17 | Foto listing legacy yang sebelumnya berupa URL eksternal tidak otomatis di-fetch/copy ke B2 dan tidak disajikan oleh API baru; URL disimpan sebagai metadata dan owner mengunggah ulang. | Menghindari ketergantungan migrasi pada URL pihak ketiga dan mencegah API baru tetap mengekspos sumber eksternal yang tidak dikelola. | Klien | SPEC-030 v0.4 memperjelas migration/UI owner; pemilik perlu mengunggah ulang foto agar tampil kembali. |
+| DEC-006 | 2026-12-17 | Menyempurnakan dan menyetujui SPEC-030: satu periode harga per properti; re-review hanya untuk edit konten/harga/foto/tipe; kamar permanen memakai status retired; submit review mewajibkan nama, deskripsi, area, ≥1 tipe dengan harga, dan ≥1 unit aktif yang direkonsiliasi; alamat/foto opsional; retensi audit pada SPEC-040; sorting harga mewajibkan periode; property legacy tanpa baris kamar mendapat tipe Legacy tanpa unit; alamat hanya pada detail akun aktif; foto memakai bucket privat dengan URL sementara. | Menjaga sorting harga dapat dipahami, ketersediaan tetap mutakhir, dan migration tidak menebak inventaris. | Klien | SPEC-030 v0.3 disetujui dan Ready untuk implementasi pada branch `spec/SPEC-030-owner-listings`. |
+| DEC-005 | 2026-12-17 | Untuk SPEC-030: satu listing per properti dengan beberapa tipe kamar; inventaris kamar individual; harga per tipe dengan periode day/week/month; semua akun aktif terautentikasi boleh melihat alamat lengkap; semua edit listing approved memerlukan review ulang dan listing disembunyikan selama review; foto memakai Backblaze B2 (10 MB/foto, maks. 10 foto/listing, JPEG/PNG/WebP), privat sampai listing approved; audit hanya menyimpan aktor/resource/aksi/waktu/nama field; agregat lama dimigrasikan dengan unit tersedia dipertahankan dan unit lain needs_reconciliation. | Menetapkan model dan batas akses/upload agar acceptance criteria dan migrasi dapat diuji tanpa mengasumsikan status kamar lama. | Klien | Draft SPEC-030 v0.2 dan Data Model/API Outline diperbarui; menunggu persetujuan akhir scope, detail address-on-detail, retensi audit, dan delivery URL sebelum Ready. |
 | DEC-004 | 2026-12-17 | SPEC-020 memakai email/password lokal, opaque DB-backed session cookie 12 jam, CSRF token + Origin check, email verification ditunda untuk MVP, owner menunggu approval admin, dan admin pertama dibuat via perintah bootstrap satu kali. | Menyediakan auth browser yang dapat direvoke tanpa menyimpan bearer token di client; verifikasi owner menjaga akses listing. | Klien | SPEC-020 Ready; sesi, user, approval owner, bootstrap admin, dan kontrol ownership menjadi kontrak implementasi. |
 | DEC-003 | 2026-12-10 | Klien menyetujui stack; untuk Fase 1 dipilih Node.js 22 LTS + npm, Python 3.13 + uv, dan PostgreSQL 17. Hosting produksi, auth, dan object storage tetap terbuka. | Menghilangkan blocker scaffold lokal sambil memilih runtime yang matang dan tooling lockfile/reproducible. | Klien menyetujui stack dan percepatan; analyst menetapkan baseline runtime/package manager. | SPEC-000 menjadi Ready; scaffold dapat dimulai di lokal tanpa mengunci deployment produksi atau fitur yang belum diputuskan. |
 | DEC-002 | 2026-12-10 | Stack MVP React + TypeScript + Vite; Python + FastAPI; PostgreSQL; SQLAlchemy 2 + Alembic dikonfirmasi melalui persetujuan klien dan DEC-003. | Memenuhi kebutuhan web responsif, pencarian publik, dashboard multi-role, dan API terstruktur tanpa menambah kompleksitas microservices/SSR sebelum diperlukan. | Klien menyetujui stack pada 2026-12-10; baseline runtime diputuskan pada DEC-003. | Frontend menjadi aplikasi React dengan routing klien; FastAPI menyediakan REST API `/api/v1`; hosting, auth, storage, dan provider pihak ketiga tetap terbuka. |

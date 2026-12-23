@@ -1,10 +1,12 @@
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export default function globalTeardown() {
-  const databasePath = join(tmpdir(), "kostara-spec020-e2e.sqlite3");
-  const resultsPath = join(tmpdir(), "kostara-spec020-playwright-results");
+  const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const databasePath = resolve(projectRoot, ".playwright-spec030.sqlite3");
+  const resultsPath = resolve(tmpdir(), "kostara-spec030-playwright-results");
   for (const suffix of ["", "-journal", "-shm", "-wal"]) {
     rmSync(`${databasePath}${suffix}`, { force: true });
   }

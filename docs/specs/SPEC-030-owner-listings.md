@@ -1,9 +1,27 @@
 # SPEC-030 — Pengelolaan Listing Pemilik
 
-**Status:** Blocked — model kamar, re-review, dan provider storage belum diputuskan
+**Status:** Verified
 **Fase:** 4 — Pengelolaan listing pemilik
-**Tanggal diperbarui:** 2026-12-10
+**Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-008–011, KOS-020 (sebagian), Data Model, API Outline
+
+## Keputusan klien untuk draft versi 0.2 sampai 0.5
+
+- Satu listing mewakili satu properti dan memiliki beberapa tipe kamar; inventaris dicatat per kamar fisik.
+- Harga disimpan per tipe kamar; satu periode harga (`day`, `week`, atau `month`) berlaku untuk seluruh tipe kamar dalam properti.
+- Sorting harga wajib menyertakan `price_period`; harga dari periode berbeda tidak dibandingkan langsung atau dikonversi.
+- Properti legacy tanpa baris kamar agregat mendapat tipe `Legacy` dengan harga lama dan tanpa unit buatan; unit tersedia tetap nol sampai owner menambahkan inventaris.
+- Foto legacy yang tersimpan sebagai URL eksternal tidak diambil otomatis ke B2 dan tidak dikirim oleh API baru; metadata URL lama dipertahankan dan owner diminta mengunggah ulang.
+- Alamat lengkap hanya dapat dilihat oleh akun aktif yang sudah login pada endpoint detail; daftar hanya menampilkan area dan response personal memakai `Cache-Control: private, no-store`.
+- Edit konten, harga, foto, dan tipe kamar pada listing approved memerlukan review ulang; selama menunggu review, listing tidak tampil publik. Approval dan penayangan kembali setelah approval berada pada SPEC-040. Perubahan inventaris unit tidak memicu review ulang.
+- Foto disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto listing approved dapat dibaca lewat URL sementara tanpa mengekspos credential.
+- Batas upload per foto 10 MB, maksimal 10 foto per listing; format JPEG, PNG, WebP.
+- Audit event menyimpan aktor, listing, aksi, waktu, dan nama field yang berubah; tidak menyimpan nilai lama/baru atau rahasia.
+- Data jumlah kamar agregat lama dimigrasikan tanpa menganggap unit yang tidak tersedia sebagai occupied: unit tersebut berstatus sementara `needs_reconciliation` sampai owner memperbarui inventaris.
+- Kamar yang tidak lagi dipakai diberi status `retired`; row dan audit tetap ada tetapi tidak dihitung pada ketersediaan.
+- Migrasi memakai label deterministik sementara, menyalin harga/periode properti lama ke tipe kamar hasil impor, mempertahankan jumlah tersedia, dan menandai unit lain `needs_reconciliation`.
+- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif yang sudah direkonsiliasi (`available`, `occupied`, atau `maintenance`). Alamat lengkap dan foto opsional.
+- Retensi audit event ditetapkan pada SPEC-040.
 
 ## Tujuan
 
@@ -25,9 +43,15 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 ## Aturan dan data
 
 - Hanya owner resource atau role admin yang diberi wewenang dapat memodifikasi listing/foto/kamar.
-- Harga tidak negatif; jumlah kamar konsisten dan tidak negatif; aturan agregat vs kamar individual dipilih sebelum skema final.
-- Upload membatasi ukuran, ekstensi, MIME, konten, dan jumlah; file tidak disimpan di web root atau filesystem ephemeral produksi.
-- Perubahan listing approved mengikuti kebijakan re-review yang disepakati; jangan mempublikasikan perubahan sensitif sebelum aturan jelas.
+- Satu properti memiliki satu periode harga `day|week|month`; setiap tipe kamar memiliki harga non-negatif sendiri.
+- Setiap kamar fisik terhubung ke satu tipe, memiliki label unik dalam properti, dan status `available`, `occupied`, `maintenance`, `needs_reconciliation` (sementara hasil migrasi), atau `retired`.
+- Jumlah tersedia untuk API publik dihitung dari status `available`; `needs_reconciliation` tidak dianggap tersedia dan `retired` dikecualikan dari jumlah total.
+- Perubahan konten, harga, foto, atau tipe pada listing approved memindahkan listing ke `pending_review` dan menyembunyikannya dari API publik sampai disetujui lagi. Perubahan inventaris unit memperbarui ketersediaan tanpa mengubah status publikasi.
+- Upload maksimum 10 MB per foto dan 10 foto per listing; hanya JPEG, PNG, WebP dengan validasi MIME dan konten, bukan ekstensi saja.
+- File disimpan pada bucket privat Backblaze B2, bukan di web root/filesystem ephemeral; foto draft/pending tidak dapat dibaca publik dan foto listing approved memperoleh akses baca publik terbatas tanpa mengekspos credential.
+- Alamat lengkap tidak boleh dikirim ke request anonim atau akun nonaktif; hanya akun berstatus `active` yang mendapatkannya. Detail personal tidak boleh disimpan pada shared cache.
+- Audit event mencatat aktor, resource, aksi, timestamp, dan nama field yang berubah; tidak menyimpan nilai lama/baru atau rahasia.
+- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif berstatus `available`, `occupied`, atau `maintenance`; alamat lengkap dan foto opsional.
 
 ## Kontrak API / integrasi
 
@@ -36,13 +60,20 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 
 ## Acceptance criteria
 
-- [ ] Dashboard hanya menampilkan listing milik akun aktif dan status/transisi terbaca.
-- [ ] Create/update memvalidasi field wajib, menyimpan waktu perubahan, serta mempertahankan data pada error yang dapat diperbaiki.
-- [ ] Akses resource milik owner lain ditolak pada semua endpoint terkait.
-- [ ] Upload valid dapat ditampilkan; file di luar batas/jenis atau konten yang ditolak tidak disimpan sebagai aset publik.
-- [ ] Ketersediaan tidak negatif atau melampaui jumlah total bila model agregat dipilih.
-- [ ] Submit review mengubah status sesuai alur dan listing pending tidak masuk daftar publik.
-- [ ] Audit event tersedia untuk perubahan sensitif sesuai kebijakan yang disepakati.
+- [x] Dashboard hanya menampilkan listing milik owner aktif dan status/transisi listing terbaca.
+- [x] Create/update memvalidasi nama, deskripsi, area, tipe kamar, dan harga; submit review ditolak bila belum ada minimal satu tipe kamar dengan harga atau satu unit berstatus `available`, `occupied`, atau `maintenance`. Alamat dan foto boleh kosong; error mempertahankan input yang dapat diperbaiki.
+- [x] Owner A tidak dapat membaca atau mengubah listing, foto, tipe kamar, atau kamar milik Owner B melalui endpoint langsung.
+- [x] Inventaris mewakili kamar fisik; jumlah publik menghitung status `available`, tidak menghitung `needs_reconciliation` sebagai tersedia, dan mengecualikan `retired` dari jumlah total.
+- [x] Migration memakai label deterministik sementara, menyalin harga lama ke tipe kamar hasil impor, mempertahankan jumlah tersedia, dan menandai sisa unit `needs_reconciliation`; untuk property tanpa baris kamar dibuat tipe `Legacy` dengan harga lama dan nol unit. Tidak ada inventaris yang dikarang.
+- [x] Harga tipe berbeda dengan satu periode per properti; kartu menampilkan nominal tipe termurah, filter/sort memakai nominal tipe yang cocok dan periode yang sama, serta satu listing tidak terduplikasi.
+- [x] Sorting harga (`price_asc`/`price_desc`) wajib menerima `price_period`; request tanpa periode ditolak dan nominal dari periode berbeda tidak dibandingkan atau dinormalisasi.
+- [x] Respons daftar hanya mengungkap area; respons detail anonim/nonaktif tidak mengungkap alamat lengkap; akun `active` terautentikasi dapat melihatnya pada detail dengan `Cache-Control: private, no-store`.
+- [x] Upload menerima hanya JPEG/PNG/WebP valid, maksimal 10 MB per foto dan 10 foto per listing; mismatch MIME/konten, file invalid, dan storage failure ditolak tanpa meninggalkan aset publik.
+- [x] Foto draft/pending tidak dapat diakses publik; foto listing approved dapat ditampilkan publik melalui URL baca sementara dari bucket privat B2 tanpa membocorkan credential.
+- [x] URL foto legacy dipertahankan sebagai metadata migrasi tetapi tidak disajikan oleh API publik; owner dapat mengetahui bahwa foto perlu diunggah ulang ke B2.
+- [x] Edit konten/harga/foto/tipe pada listing approved memindahkan status ke `pending_review` dan menyembunyikan listing dari publik; perubahan status/pensiun kamar tidak memicu review dan memperbarui waktu ketersediaan.
+- [x] Submit review mengubah status sesuai alur dan listing pending tidak masuk daftar publik.
+- [x] Perubahan sensitif membuat audit event dengan aktor, listing, aksi, timestamp, dan nama field; event tidak memuat nilai lama/baru atau rahasia.
 
 ## Rencana validasi
 
@@ -53,15 +84,21 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-000 dan SPEC-020.
-- Keputusan satu listing per properti atau kamar, ketersediaan agregat vs individual, periode harga, field alamat, re-review, provider/batas storage.
+- Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-040; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik. Retensi audit ditetapkan pada SPEC-040.
+- Integrasi B2 live tidak diuji; verifikasi kode memakai mock provider/client untuk memastikan object privat dan URL baca sementara. Pengujian layanan live tetap menjadi validasi deployment.
 
 ## Risiko dan batasan
 
 - Jangan menerima ekstensi saja sebagai validasi file; pertimbangkan malware scanning jika threat model/provider menuntutnya.
 - Ketersediaan stale harus menunjukkan waktu pembaruan dan tidak menjanjikan reservasi.
+- Migrasi `0004_owner_listings` tidak dapat di-downgrade dengan aman karena bentuk data fisik dan audit tidak dapat direkonstruksi tanpa kehilangan informasi; pemulihan memerlukan backup atau migrasi forward.
 
 ## Riwayat perubahan spec
 
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog, data model, dan API outline | Menunggu review |
+| 0.2 | 2026-12-17 | Draft keputusan klien awal: listing per properti dengan tipe dan kamar individual, harga per tipe, visibilitas alamat/foto, re-review, B2, batas upload, audit metadata, dan migrasi agregat | Klien; kemudian disempurnakan v0.3 |
+| 0.3 | 2026-12-17 | Menetapkan periode harga per properti, perubahan inventaris tanpa re-review, status retired, data wajib, backfill, sorting dengan periode eksplisit, fallback tipe Legacy tanpa unit, alamat detail-only, dan foto melalui URL sementara privat | Klien menyetujui scope dan acceptance criteria |
+| 0.4 | 2026-12-17 | Memperjelas penanganan foto legacy: URL eksternal tetap sebagai metadata, tidak diambil otomatis atau disajikan oleh API baru, dan owner mengunggah ulang ke B2 | Klien |
+| 0.5 | 2026-12-23 | Memindahkan approval dan penayangan kembali setelah approval ke SPEC-040; SPEC-030 berakhir pada pending + hidden setelah perubahan konten. Menerima mock B2 sebagai bukti kontrak implementasi, dengan live B2 dicatat sebagai risiko deployment. | Klien |

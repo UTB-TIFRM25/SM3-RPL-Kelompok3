@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
-from app.db.models import Facility, Property, PropertyPhoto, Room
+from app.db.models import Facility, Property, PropertyPhoto, Room, RoomType
 from app.main import create_app
 from app.seed_demo import seed_demo
 
@@ -59,6 +59,8 @@ def public_catalog():
         wifi = Facility(name="Wi-Fi")
         parking = Facility(name="Parkir")
         ensuite = Facility(name="Kamar mandi dalam")
+        standard = RoomType(name="Standard", price_amount=1500000)
+        compact = RoomType(name="Compact", price_amount=700000)
         approved = Property(
             name="Rumah Rindang",
             description="Kamar terang dekat area kampus.",
@@ -70,10 +72,10 @@ def public_catalog():
             status="approved",
             is_demo=True,
             facilities=[wifi, parking],
-            rooms=[Room(name="Standard", quantity_total=4, quantity_available=2)],
+            room_types=[standard, compact],
             photos=[
                 PropertyPhoto(
-                    image_url="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace",
+                    legacy_url="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace",
                     alt_text="Kamar kos dengan cahaya alami",
                 )
             ],
@@ -87,7 +89,22 @@ def public_catalog():
             currency="IDR",
             status="approved",
             facilities=[wifi, ensuite],
-            rooms=[Room(name="Single", quantity_total=2, quantity_available=1)],
+            room_types=[
+                RoomType(
+                    name="Single",
+                    price_amount=450000,
+                )
+            ],
+        )
+        cheap = Property(
+            name="Compact Selatan",
+            description="Kamar hemat dekat kampus.",
+            area="Coblong",
+            price_amount=500000,
+            price_period="month",
+            currency="IDR",
+            status="approved",
+            room_types=[RoomType(name="Hemat", price_amount=500000)],
         )
         pending = Property(
             name="Jangan Tampilkan",
@@ -99,11 +116,35 @@ def public_catalog():
             status="pending_review",
             facilities=[wifi, parking],
         )
-        session.add_all([approved, approved_weekly, pending])
+        session.add_all([approved, approved_weekly, cheap, pending])
+        session.flush()
+        session.add_all(
+            [
+                Room(
+                    property_id=approved.id,
+                    room_type_id=standard.id,
+                    label=f"A-{unit:02d}",
+                    availability_status=status,
+                )
+                for unit, status in enumerate(
+                    ("available", "available", "occupied", "needs_reconciliation"), 1
+                )
+            ]
+            + [
+                Room(
+                    property_id=approved_weekly.id,
+                    room_type_id=approved_weekly.room_types[0].id,
+                    label=f"B-{unit:02d}",
+                    availability_status=status,
+                )
+                for unit, status in enumerate(("available", "occupied"), 1)
+            ]
+        )
         session.commit()
         ids = {
             "approved": approved.id,
             "weekly": approved_weekly.id,
+            "cheap": cheap.id,
             "pending": pending.id,
             "wifi": wifi.id,
             "parking": parking.id,
@@ -179,14 +220,86 @@ async def test_public_search_sorts_and_paginates_deterministically(public_catalo
         transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
     ) as client:
         first_page = await client.get("/properties", params={"sort": "price_asc", "limit": 1})
+        descending_without_period = await client.get(
+            "/properties", params={"sort": "price_desc"}
+        )
         second_page = await client.get(
-            "/properties", params={"sort": "price_asc", "limit": 1, "page": 2}
+            "/properties",
+            params={"sort": "price_asc", "price_period": "month", "limit": 1, "page": 2},
         )
 
-    assert first_page.status_code == second_page.status_code == 200
-    assert first_page.json()["data"][0]["id"] == ids["weekly"]
+    assert first_page.status_code == descending_without_period.status_code == 422
+    assert second_page.status_code == 200
     assert second_page.json()["data"][0]["id"] == ids["approved"]
-    assert first_page.json()["pagination"]["total"] == 2
+    assert second_page.json()["pagination"]["total"] == 2
+
+
+@pytest.mark.anyio
+async def test_price_filters_and_sort_use_matching_room_type_prices_once(public_catalog) -> None:
+    engine, ids = public_catalog
+    with Session(engine) as session:
+        tied = Property(
+            name="Paviliun Harga Sama",
+            description="Listing harga setara.",
+            area="Dago",
+            price_amount=700000,
+            price_period="month",
+            currency="IDR",
+            status="approved",
+            room_types=[
+                RoomType(name="Hemat", price_amount=700000),
+                RoomType(name="Premium", price_amount=1200000),
+            ],
+        )
+        session.add(tied)
+        session.commit()
+        tied_id = tied.id
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(engine)), base_url="http://test"
+    ) as client:
+        filtered = await client.get(
+            "/properties",
+            params={
+                "min_price": 600000,
+                "max_price": 800000,
+                "price_period": "month",
+                "sort": "price_asc",
+            },
+        )
+        sorted_all = await client.get(
+            "/properties", params={"price_period": "month", "sort": "price_asc"}
+        )
+        sorted_desc = await client.get(
+            "/properties", params={"price_period": "month", "sort": "price_desc"}
+        )
+        sorted_weekly = await client.get(
+            "/properties", params={"price_period": "week", "sort": "price_asc"}
+        )
+
+    filtered_body = filtered.json()
+    assert (
+        filtered.status_code
+        == sorted_all.status_code
+        == sorted_desc.status_code
+        == sorted_weekly.status_code
+        == 200
+    )
+    assert [item["id"] for item in filtered_body["data"]] == [ids["approved"], tied_id]
+    assert [item["price_amount"] for item in filtered_body["data"]] == [700000, 700000]
+    assert filtered_body["pagination"]["total"] == 2
+    assert len({item["id"] for item in filtered_body["data"]}) == 2
+    assert [item["price_amount"] for item in sorted_all.json()["data"]] == [
+        500000,
+        700000,
+        700000,
+    ]
+    assert [item["price_amount"] for item in sorted_desc.json()["data"]] == [
+        700000,
+        700000,
+        500000,
+    ]
+    assert [item["id"] for item in sorted_weekly.json()["data"]] == [ids["weekly"]]
 
 
 @pytest.mark.anyio
@@ -224,8 +337,12 @@ async def test_public_detail_hides_non_approved_and_facilities_only_include_publ
         facilities = await client.get("/facilities")
 
     assert detail.status_code == 200
-    assert len(detail.json()["photos"]) == 1
-    assert detail.json()["rooms"][0]["quantity_available"] == 2
+    assert detail.json()["photos"] == []
+    standard = next(room for room in detail.json()["rooms"] if room["name"] == "Standard")
+    assert standard["quantity_available"] == 2
+    assert standard["quantity_total"] == 4
+    assert detail.json()["address_text"] is None
+    assert detail.headers["cache-control"] == "private, no-store"
     assert pending.status_code == missing.status_code == 404
     assert {facility["name"] for facility in facilities.json()["data"]} == {
         "Wi-Fi",
