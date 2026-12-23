@@ -76,18 +76,21 @@ Server memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar 
 
 Edit konten/harga/foto/tipe/fasilitas pada listing approved mengubah status menjadi `pending_review` dan menyembunyikan listing dari endpoint publik sampai disetujui ulang. Perubahan status kamar atau pensiun unit tidak memicu review; perubahan tersebut memperbarui `last_availability_update_at`. Status `retired` mengecualikan kamar dari jumlah total dan tersedia.
 
-## 5. Moderasi admin — belum diimplementasikan
-
-Rancangan untuk SPEC-050. Endpoint admin yang sudah ada (persetujuan akun pemilik) tercantum pada bagian 2.
+## 5. Moderasi admin
 
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
-| GET | `/admin/properties?status=pending_review` | Admin | Antrean moderasi |
-| POST | `/admin/properties/{propertyId}/approve` | Admin | Menyetujui listing |
-| POST | `/admin/properties/{propertyId}/reject` | Admin | Menolak listing dengan alasan |
-| POST | `/admin/properties/{propertyId}/request-revision` | Admin | Meminta perbaikan |
+| GET | `/admin/properties` | Admin | Daftar menurut `status`: `pending_review` (default), `approved`, `needs_revision`, atau `rejected`; `page` dan `limit` (default 20, maksimum 50) |
+| GET | `/admin/properties/{propertyId}` | Admin | Detail, foto, pemilik, riwayat, dan `version`; draft memberi `404` |
+| POST | `/admin/properties/{propertyId}/approve` | Admin | Menyetujui listing `pending_review` |
+| POST | `/admin/properties/{propertyId}/reject` | Admin | Menolak listing `pending_review` dengan alasan |
+| POST | `/admin/properties/{propertyId}/request-revision` | Admin | Meminta revisi listing `pending_review` atau menurunkan listing `approved` dengan alasan |
 
-Semua keputusan harus mencatat aktor, waktu, status sebelumnya/baru, dan alasan bila relevan.
+Payload: `{ "version": 12 }` untuk approve; `{ "version": 12, "reason": "..." }` untuk dua keputusan lain, dengan alasan 1–500 karakter. Semua mutasi memakai CSRF + same-origin.
+
+`409` berarti isi atau status listing berubah sejak detail dibuka; muat ulang lalu putuskan lagi. `422` berarti alasan tidak valid atau listing belum lengkap saat disetujui. Respons sukses memuat detail terbaru. Setiap keputusan mencatat aktor, waktu, status lama/baru, dan alasan.
+
+Respons `/owner/properties` memuat `moderation_history` tanpa nama admin.
 
 ## 6. Fitur lanjutan — belum diimplementasikan
 ### Lokasi
@@ -139,4 +142,3 @@ Setiap operasi wajib memastikan pengguna adalah anggota percakapan. Perlu pembat
 - Format error baku, termasuk `request_id` dan bahasa pesan.
 - Apakah endpoint perlu prefix versi sebelum pilot.
 - Apakah kontak pemilik berupa data publik, link eksternal, atau chat internal.
-- Payload keputusan moderasi dan respons conflict (SPEC-050).

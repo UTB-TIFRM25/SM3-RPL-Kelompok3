@@ -65,6 +65,28 @@ interface OwnerProperty {
     rooms: { id: number; room_type_id: number; label: string; availability_status: string }[];
   }[];
   photos: { id: number; alt_text: string; available_in_storage: boolean }[];
+  moderation_history: ModerationEvent[];
+}
+
+interface ModerationEvent {
+  id: number;
+  action: "approve" | "reject" | "request_revision";
+  from_status: OwnerProperty["status"];
+  to_status: OwnerProperty["status"];
+  reason: string | null;
+  created_at: string;
+  actor_name?: string;
+}
+
+interface ModerationListing extends Omit<OwnerProperty, "photos"> {
+  version: number;
+  owner: { name: string; email: string } | null;
+  photos: { id: number; alt_text: string; url: string }[];
+}
+
+interface ModerationPage {
+  data: (PropertySummary & { owner_name: string | null })[];
+  pagination: PropertyPage["pagination"];
 }
 
 interface PendingOwner {
@@ -152,7 +174,7 @@ const ROOM_LABELS: Record<string, string> = {
 type OwnerTab = "info" | "rooms" | "photos";
 const OWNER_TABS: [OwnerTab, string][] = [["info", "Info kos"], ["rooms", "Kamar"], ["photos", "Foto"]];
 
-function roomStatuses(property: OwnerProperty) {
+function roomStatuses(property: Pick<OwnerProperty, "room_types">) {
   return property.room_types
     .flatMap((roomType) => roomType.rooms.map((room) => room.availability_status))
     .filter((status) => status !== "retired");
@@ -163,12 +185,12 @@ function canSubmit(property: OwnerProperty) {
 }
 
 // Mirrors the server checks in submit-review; the server stays the authority.
-function reviewSteps(property: OwnerProperty): { tab: OwnerTab; label: string; short: string; done: boolean; required: boolean }[] {
+function reviewSteps(property: OwnerProperty | ModerationListing): { tab: OwnerTab; label: string; short: string; done: boolean; required: boolean }[] {
   return [
     { tab: "rooms", label: "Tipe kamar dan harga", short: "tipe kamar", done: property.room_types.length > 0, required: true },
     { tab: "rooms", label: "Minimal satu kamar", short: "kamar", done: roomStatuses(property).some((status) => status !== "needs_reconciliation"), required: true },
     { tab: "info", label: "Minimal satu fasilitas", short: "fasilitas", done: property.facilities.length > 0, required: true },
-    { tab: "photos", label: "Foto kos", short: "foto", done: property.photos.some((photo) => photo.available_in_storage), required: false },
+    { tab: "photos", label: "Foto kos", short: "foto", done: property.photos.some((photo) => !("available_in_storage" in photo) || photo.available_in_storage), required: false },
   ];
 }
 
@@ -260,6 +282,264 @@ function KosStreet() {
   );
 }
 
+function DecisionReason({ property }: { property: OwnerProperty }) {
+  const reason = property.moderation_history[0]?.reason;
+  if (!reason || !["rejected", "needs_revision"].includes(property.status)) return null;
+  return <div className="decision-reason"><strong>{property.status === "rejected" ? "Alasan ditolak" : "Yang perlu diperbaiki"}</strong><p>{reason}</p></div>;
+}
+
+function DecisionHistory({ events }: { events: ModerationEvent[] }) {
+  if (!events.length) return null;
+  return (
+    <section className="decision-history" aria-label="Riwayat keputusan">
+      <h3>Riwayat keputusan</h3>
+      <ol>
+        {events.map((event) => (
+          <li key={event.id}>
+            <strong>{event.action === "approve" ? "Disetujui" : event.action === "reject" ? "Ditolak" : event.from_status === "approved" ? "Diturunkan untuk direvisi" : "Diminta revisi"}</strong>
+            <small><time dateTime={event.created_at}>{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(event.created_at))}</time>{event.actor_name && ` oleh ${event.actor_name}`}</small>
+            {event.reason && <p>{event.reason}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+const MODERATION_FILTERS = [
+  ["pending_review", "Menunggu"],
+  ["approved", "Tayang"],
+  ["needs_revision", "Perlu revisi"],
+  ["rejected", "Ditolak"],
+] as const;
+
+const MODERATION_EMPTY: Record<string, string> = {
+  pending_review: "Tidak ada listing yang menunggu ditinjau.",
+  approved: "Belum ada listing yang tayang.",
+  needs_revision: "Tidak ada listing yang sedang direvisi pemiliknya.",
+  rejected: "Tidak ada listing yang ditolak.",
+};
+
+const MODERATION_HELP: Partial<Record<OwnerProperty["status"], string>> = {
+  approved: "Listing ini tampil di pencarian. Turunkan kalau ada yang harus diperbaiki pemilik.",
+  needs_revision: "Menunggu pemilik memperbaiki dan mengirim ulang.",
+  rejected: "Ditolak. Pemilik masih bisa memperbaiki dan mengirim ulang.",
+  archived: "Pemilik sudah mengarsipkan listing ini.",
+};
+
+const LISTING_CHANGED = "Property changed since it was opened";
+
+function AdminListings({ request, onDecided }: {
+  request: <T>(url: string, method?: string, body?: unknown) => Promise<T>;
+  onDecided: () => void;
+}) {
+  const [params] = useSearchParams();
+  const status = MODERATION_FILTERS.find(([value]) => value === params.get("status"))?.[0] ?? "pending_review";
+  const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
+  const openId = params.get("id");
+  const [list, setList] = useState<ModerationPage | null>(null);
+  const [listing, setListing] = useState<ModerationListing | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [objection, setObjection] = useState<"reject" | "request-revision">("request-revision");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const reasonDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    setList(null);
+    setListing(null);
+    fetch(openId ? `/api/admin/properties/${encodeURIComponent(openId)}` : `/api/admin/properties?status=${status}&page=${page}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Moderation request failed");
+        if (openId) setListing(await response.json() as ModerationListing);
+        else setList(await response.json() as ModerationPage);
+      })
+      .catch((failure: unknown) => {
+        if (!(failure instanceof DOMException && failure.name === "AbortError")) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [openId, page, reloadKey, status]);
+
+  useEffect(() => {
+    setError("");
+    setNotice("");
+  }, [openId, status]);
+
+  async function decide(action: "approve" | "reject" | "request-revision") {
+    if (!listing) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await request<ModerationListing>(
+        `/api/admin/properties/${listing.id}/${action}`,
+        "POST",
+        action === "approve" ? { version: listing.version } : { version: listing.version, reason: reason.trim() },
+      );
+      reasonDialogRef.current?.close();
+      setListing(updated);
+      setNotice(action === "approve" ? `${updated.name} disetujui dan sudah tayang.`
+        : action === "reject" ? `${updated.name} ditolak. Pemilik dapat melihat alasanmu.`
+          : `${updated.name} dikembalikan ke pemilik untuk direvisi.`);
+      onDecided();
+    } catch (failure) {
+      const detail = failure instanceof Error ? failure.message : "";
+      if (detail === LISTING_CHANGED) {
+        reasonDialogRef.current?.close();
+        setError("Listing ini berubah sejak kamu membukanya. Data terbaru sudah dimuat, periksa lagi sebelum memutuskan.");
+        setReloadKey((key) => key + 1);
+        onDecided();
+      } else {
+        setError(action === "approve" && !checks.every((check) => check.done)
+          ? "Listing belum lengkap, jadi belum bisa disetujui. Minta pemilik merevisinya."
+          : "Keputusan belum tersimpan. Periksa koneksi, lalu coba lagi.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openReason(action: "reject" | "request-revision") {
+    setObjection(action);
+    setReason("");
+    setError("");
+    setNotice("");
+    reasonDialogRef.current?.showModal();
+  }
+
+  const checks = listing ? reviewSteps(listing).filter((step) => step.required) : [];
+  const failurePanel = (
+    <div className="dash-panel dash-empty" role="alert">
+      <strong>{openId ? "Listing belum dapat dibuka" : "Daftar listing belum dapat dimuat"}</strong> Periksa koneksi, lalu coba lagi.
+      <button type="button" className="dash-button dash-button-primary" onClick={() => setReloadKey((key) => key + 1)}>Coba lagi</button>
+    </div>
+  );
+
+  if (!openId) {
+    return (
+      <section className="dash-panel" aria-label="Daftar listing">
+        <nav className="owner-tabs moderation-tabs" aria-label="Status listing">
+          {MODERATION_FILTERS.map(([value, label]) => (
+            <Link key={value} to={`/admin/listing?status=${value}`} aria-current={value === status ? "page" : undefined}>{label}</Link>
+          ))}
+        </nav>
+        {failed ? failurePanel : !list ? <p className="dash-empty" role="status">Memuat listing...</p>
+          : list.data.length === 0 ? (
+            <p className="dash-empty" role="status"><strong>{MODERATION_EMPTY[status]}</strong>{status === "pending_review" && " Listing yang dikirim pemilik akan muncul di sini."}</p>
+          ) : (
+            <ul className="moderation-list">
+              {list.data.map((item) => (
+                <li key={item.id}>
+                  <span className="moderation-thumb">{item.photo_url ? <img src={item.photo_url} alt="" loading="lazy" /> : <PhotoFallback availableRooms={item.available_rooms} />}</span>
+                  <span className="owner-identity">
+                    <strong>{item.name}</strong>
+                    <span>{item.area}, mulai {formatPrice(item.price_amount, item.currency)} per {PERIOD_LABELS[item.price_period]}</span>
+                    <small>{item.owner_name ?? "Tanpa pemilik"}, diperbarui {formatUpdatedAt(item.updated_at)}{item.is_demo && ", contoh data"}</small>
+                  </span>
+                  <Link className={`dash-button ${status === "pending_review" ? "dash-button-primary" : "dash-button-outline"}`} aria-label={`${status === "pending_review" ? "Tinjau" : "Lihat"} ${item.name}`} to={`/admin/listing?status=${status}&id=${item.id}`}>{status === "pending_review" ? "Tinjau" : "Lihat"}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        {list && list.pagination.pages > 1 && (
+          <nav className="pagination moderation-pages" aria-label="Halaman listing">
+            {page > 1 && <Link className="dash-button dash-button-outline" to={`/admin/listing?status=${status}&page=${page - 1}`}>Sebelumnya</Link>}
+            <span>Halaman <strong>{page}</strong> dari {list.pagination.pages}</span>
+            {page < list.pagination.pages && <Link className="dash-button dash-button-outline" to={`/admin/listing?status=${status}&page=${page + 1}`}>Berikutnya</Link>}
+          </nav>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <Link className="dash-button owner-back" to={`/admin/listing?status=${status}`}><Icon name="back" size={16} /> Semua listing</Link>
+      {error && !reasonDialogRef.current?.open && <p className="auth-error" role="alert">{error}</p>}
+      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      {failed ? failurePanel : !listing ? <p className="dash-panel dash-empty" role="status">Memuat listing...</p> : (
+        <>
+          <section className="dash-hero" aria-labelledby="moderation-title">
+            <div className="dash-hero-copy">
+              <span className={`owner-status owner-status-${listing.status}`}>{STATUS_LABELS[listing.status]}</span>
+              <h2 id="moderation-title">{listing.name}</h2>
+              <RoomLegend rooms={roomStatuses(listing)} />
+            </div>
+            <KosFacade rooms={roomStatuses(listing)} />
+          </section>
+          <div className="dash-columns">
+            <section className="dash-panel moderation-detail" aria-label="Isi listing">
+              {listing.photos.length ? (
+                <ul className="moderation-photos">
+                  {listing.photos.map((photo) => <li key={photo.id}><a href={photo.url} target="_blank" rel="noreferrer"><img src={photo.url} alt={photo.alt_text || `Foto ${listing.name}`} loading="lazy" /></a></li>)}
+                </ul>
+              ) : <p className="dash-hint">Pemilik belum mengunggah foto. Foto disarankan, tetapi tidak wajib.</p>}
+              <h3>Deskripsi</h3>
+              <p className="moderation-description">{listing.description}</p>
+              <dl>
+                <div><dt>Area</dt><dd>{listing.area}</dd></div>
+                <div><dt>Alamat lengkap</dt><dd>{listing.address_text ?? "Tidak diisi"}</dd></div>
+                <div><dt>Pemilik</dt><dd>{listing.owner ? <>{listing.owner.name}<br />{listing.owner.email}</> : "Tanpa pemilik"}</dd></div>
+                <div><dt>Fasilitas</dt><dd>{listing.facilities.map((facility) => facility.name).join(", ") || "Belum ada"}</dd></div>
+              </dl>
+              <h3>Tipe kamar</h3>
+              <ul className="moderation-types">
+                {listing.room_types.map((roomType) => (
+                  <li key={roomType.id}><span>{roomType.name}<small>{roomType.rooms.filter((room) => room.availability_status !== "retired").length} kamar</small></span><strong>{formatPrice(roomType.price_amount, "IDR")} per {PERIOD_LABELS[listing.price_period]}</strong></li>
+                ))}
+              </ul>
+            </section>
+            <aside className="dash-guide moderation-decision" aria-labelledby="decision-title">
+              <h2 id="decision-title">{listing.status === "pending_review" ? "Keputusanmu" : "Status listing"}</h2>
+              {listing.status === "pending_review" ? (
+                <>
+                  <ul className="moderation-checks">
+                    {checks.map((check) => (
+                      <li key={check.label} className={check.done ? "is-done" : ""}>
+                        <span className="owner-step-mark" aria-hidden="true">{check.done && <Icon name="check" size={14} />}</span>
+                        <span>{check.label}<small>{check.done ? "Ada" : "Belum ada"}</small></span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" className="dash-button dash-button-primary" disabled={saving || !checks.every((check) => check.done)} onClick={() => void decide("approve")}>{saving ? "Menyimpan..." : "Setujui dan tayangkan"}</button>
+                  <button type="button" className="dash-button dash-button-outline" disabled={saving} onClick={() => openReason("request-revision")}>Minta revisi</button>
+                  <button type="button" className="dash-button dash-button-reject" disabled={saving} onClick={() => openReason("reject")}>Tolak listing</button>
+                </>
+              ) : (
+                <>
+                  <p>{MODERATION_HELP[listing.status]}</p>
+                  {listing.status === "approved" && <button type="button" className="dash-button dash-button-reject" disabled={saving} onClick={() => openReason("request-revision")}>Turunkan listing</button>}
+                </>
+              )}
+              <DecisionHistory events={listing.moderation_history} />
+            </aside>
+          </div>
+          <dialog className="auth-dialog" ref={reasonDialogRef} aria-labelledby="reason-title">
+            <form className="auth-content" onSubmit={(event) => { event.preventDefault(); void decide(objection); }}>
+              <h2 id="reason-title">{objection === "reject" ? "Tolak listing ini?" : listing.status === "approved" ? "Turunkan listing ini?" : "Minta revisi?"}</h2>
+              <p className="dash-hint">{listing.status === "approved" ? "Listing langsung hilang dari pencarian sampai diperbaiki dan disetujui lagi." : "Pemilik dapat memperbaiki listing dan mengirimnya lagi."}</p>
+              <label className="pending-owner-reason">Apa yang harus diperbaiki pemilik?
+                <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={4} required />
+              </label>
+              <p className="dash-hint">Wajib diisi, maksimal 500 karakter. Pemilik akan membaca tulisan ini.</p>
+              {error && <p className="auth-error" role="alert">{error}</p>}
+              <div className="pending-owner-actions">
+                <button type="button" className="dash-button" onClick={() => { setError(""); reasonDialogRef.current?.close(); }}>Batal</button>
+                <button type="submit" className={`dash-button ${objection === "reject" || listing.status === "approved" ? "dash-button-danger" : "dash-button-primary"}`} disabled={saving || !reason.trim()}>{saving ? "Menyimpan..." : objection === "reject" ? "Tolak listing" : listing.status === "approved" ? "Turunkan listing" : "Kirim permintaan revisi"}</button>
+              </div>
+            </form>
+          </dialog>
+        </>
+      )}
+    </>
+  );
+}
+
 const AUTH_ERRORS: Record<string, string> = {
   "Email or password is incorrect": "Email atau password salah.",
   "Email already registered": "Email ini sudah terdaftar. Masuk atau gunakan email lain.",
@@ -301,6 +581,7 @@ export default function App() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [adminListState, setAdminListState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [adminReloadKey, setAdminReloadKey] = useState(0);
+  const [pendingListings, setPendingListings] = useState(0);
   const [adminActionId, setAdminActionId] = useState<number | null>(null);
   const [adminError, setAdminError] = useState("");
   const [adminNotice, setAdminNotice] = useState("");
@@ -348,7 +629,8 @@ export default function App() {
     );
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
-  const isAdminRoute = location.pathname === "/admin";
+  const isAdminListingRoute = location.pathname === "/admin/listing";
+  const isAdminRoute = location.pathname === "/admin" || isAdminListingRoute;
   // Set by the dashboard "Jelajahi kos" links so "/" does not redirect back to the dashboard.
   const isBrowsing = location.state?.browse === true;
 
@@ -552,6 +834,7 @@ export default function App() {
     if (isOwnerRoute || isAdminRoute) {
       if (!authUser) return;
       const destination = roleHome(authUser);
+      if (isAdminListingRoute && authUser.role === "admin") return;
       if (destination !== location.pathname) navigate(destination, { replace: true });
       return;
     }
@@ -559,6 +842,7 @@ export default function App() {
   }, [
     authRestoreState,
     authUser,
+    isAdminListingRoute,
     isAdminRoute,
     isBrowsing,
     isDiscoveryRoute,
@@ -589,6 +873,12 @@ export default function App() {
         setAdminListState("error");
         setAdminError("Antrean owner belum dapat dimuat. Coba lagi.");
       });
+    // Only feeds the menu badge; the listing page reports its own load errors.
+    fetch("/api/admin/properties?status=pending_review&limit=1", { signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok) setPendingListings((await response.json() as ModerationPage).pagination.total);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, [adminReloadKey, authRestoreState, authUser?.role, isAdminRoute]);
 
@@ -748,7 +1038,7 @@ export default function App() {
     let csrf = csrfToken;
     if (method !== "GET" && !csrf) {
       const csrfResponse = await fetch("/api/auth/csrf");
-      if (!csrfResponse.ok) throw new Error("Sesi pemilik tidak dapat diverifikasi.");
+      if (!csrfResponse.ok) throw new Error("Sesi tidak dapat diverifikasi. Muat ulang halaman.");
       csrf = ((await csrfResponse.json()) as { csrf_token: string }).csrf_token;
       setCsrfToken(csrf);
     }
@@ -1257,8 +1547,9 @@ export default function App() {
                     <h3>{property.name}</h3>
                     <p>{property.area}, mulai {formatPrice(property.price_amount, "IDR")} per {PERIOD_LABELS[property.price_period]}</p>
                     <RoomLegend rooms={roomStatuses(property)} />
+                    <DecisionReason property={property} />
                     {canSubmit(property) && (
-                      <p className="owner-next">{missing.length ? `Belum lengkap: ${missing.map((step) => step.short).join(", ")}.` : "Sudah lengkap dan siap dikirim untuk ditinjau."}</p>
+                      <p className="owner-next">{missing.length ? `Belum lengkap: ${missing.map((step) => step.short).join(", ")}.` : property.status === "draft" ? "Sudah lengkap dan siap dikirim untuk ditinjau." : "Setelah diperbaiki, kirim lagi untuk ditinjau."}</p>
                     )}
                   </div>
                   <button type="button" className="dash-button dash-button-outline" aria-label={`Kelola ${property.name}`} onClick={() => beginOwnerEdit(property)}>Kelola</button>
@@ -1301,6 +1592,7 @@ export default function App() {
         </section>
         {ownerError && <p className="auth-error" role="alert">{ownerError}</p>}
         {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
+        {property && <DecisionReason property={property} />}
         <div className={property ? "dash-columns" : ""}>
           <div className="dash-panel">
             {property && (
@@ -1455,6 +1747,7 @@ export default function App() {
               {property.status !== "archived" && (
                 <button type="button" className="dash-button dash-button-reject" onClick={() => { setOwnerError(""); archiveDialogRef.current?.showModal(); }} disabled={ownerLoading}>Arsipkan listing</button>
               )}
+              <DecisionHistory events={property.moderation_history} />
             </aside>
           )}
         </div>
@@ -1479,16 +1772,22 @@ export default function App() {
     return renderShell({
       user: admin,
       role: "Admin",
-      title: "Persetujuan owner",
+      title: isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
       nav: (
         <nav aria-label="Menu admin">
-          <NavLink to="/admin">
+          <NavLink to="/admin" end>
             <Icon name="key" /> Persetujuan owner
             {waiting > 0 && <span className="dash-menu-count" aria-label={`${waiting} menunggu`}>{waiting}</span>}
           </NavLink>
+          <NavLink to="/admin/listing">
+            <Icon name="home" /> Tinjau listing
+            {pendingListings > 0 && <span className="dash-menu-count" aria-label={`${pendingListings} menunggu`}>{pendingListings}</span>}
+          </NavLink>
         </nav>
       ),
-      children: (
+      children: isAdminListingRoute ? (
+        <AdminListings request={ownerRequest} onDecided={() => setAdminReloadKey((key) => key + 1)} />
+      ) : (
         <>
           <section className="dash-hero" aria-labelledby="dash-hero-title">
             <div className="dash-hero-copy">

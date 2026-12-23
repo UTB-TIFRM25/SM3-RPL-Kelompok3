@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-020
 
 **Spec:** [Akun dan Kontrol Akses](../specs/SPEC-020-identity-access.md)
-**Status:** Implemented — v1.5 menunggu review klien; v1.4 Verified
+**Status:** Verified
 **Implementer:** GitHub Copilot
 
 ## Riwayat
@@ -61,3 +61,7 @@
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran. Dashboard pemilik ikut diperiksa ulang karena memakai komponen yang sama.
 - **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Lupa password belum tersedia.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penerimaan klien (v1.5)
+
+- Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment form masuk dan daftar ditandai `Verified` dengan bukti tes pada entri di atas.

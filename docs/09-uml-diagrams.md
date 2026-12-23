@@ -2,7 +2,7 @@
 
 Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan empat tipe diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
 
-> **Kondisi 2026-12-23:** alur registrasi/login, pencarian, dan pengelolaan listing sampai `pending_review` sudah diimplementasikan. Menghubungi pemilik serta seluruh langkah moderasi admin (UC6, UC11–UC13, diagram 6 dan 9, dan bagian akhir diagram 5) masih rancangan.
+> **Kondisi 2026-12-23:** alur registrasi/login, pencarian, dan pengelolaan listing, dan moderasi admin sudah diimplementasikan. Menghubungi pemilik (UC6) masih rancangan.
 
 ## 1. Use Case Diagram
 
@@ -162,7 +162,7 @@ classDiagram
 - **Facility** berelasi many-to-many dengan `Property`; implementasi fisiknya menggunakan tabel penghubung `property_facilities` seperti pada model data.
 - **PropertyPhoto** menyimpan metadata dan referensi object storage. File foto tidak disimpan sebagai data arbitrer di web root.
 - **AuditEvent** mencatat perubahan oleh pemilik: aktor, aksi, dan nama field.
-- **ModerationEvent** (belum diimplementasikan) menjadi audit trail keputusan admin, termasuk aktor, waktu, tindakan, dan alasan.
+- **ModerationEvent** menjadi audit trail keputusan admin, termasuk aktor, waktu, tindakan, dan alasan.
 - Garis tebal `*--` menunjukkan komposisi konseptual: kamar dan foto berada dalam konteks listing. Relasi ini tetap perlu diwujudkan dengan foreign key dan aturan penghapusan yang disepakati.
 - Diagram ini menggambarkan domain, bukan kelas framework. Skema sebenarnya ada pada `05-data-model.md`.
 

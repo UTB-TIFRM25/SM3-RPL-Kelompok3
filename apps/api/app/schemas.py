@@ -155,6 +155,19 @@ class OwnerPhotoOut(BaseModel):
     created_at: datetime
 
 
+class ModerationApproval(BaseModel):
+    version: int = Field(ge=0)
+
+
+class ModerationObjection(ModerationApproval):
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        return _clean_required(value)
+
+
 class PaginationOut(BaseModel):
     page: int
     limit: int

@@ -1,6 +1,6 @@
 # SPEC-010 — Penemuan Kos Publik
 
-**Status:** Implemented — amendment v1.4 (desain halaman awal) menunggu review klien; v1.2 Verified
+**Status:** Verified
 **Fase:** 2 — Penemuan kos publik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian

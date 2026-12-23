@@ -288,7 +288,7 @@ describe("Kostara foundation page", () => {
           ok: true,
           json: async () => [{
             id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null,
-            price_amount: 900000, price_period: "month", status: "draft", facilities: [], photos: [],
+            price_amount: 900000, price_period: "month", status: "draft", facilities: [], photos: [], moderation_history: [],
             room_types: [{ id: 4, name: "Standard", price_amount: 900000, rooms: [
               { id: 1, room_type_id: 4, label: "A-01", availability_status: "occupied" },
               { id: 2, room_type_id: 4, label: "A-02", availability_status: "available" },
@@ -348,6 +348,7 @@ describe("Kostara foundation page", () => {
       status: "draft",
       facilities: [],
       room_types: [{ id: 32, name: "Legacy", price_amount: 900000, rooms: [] }],
+      moderation_history: [],
       photos: [{ id: 52, alt_text: "Foto lama", available_in_storage: false }],
     };
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -384,6 +385,7 @@ describe("Kostara foundation page", () => {
       status: "draft",
       facilities: [] as { id: number; name: string }[],
       room_types: [{ id: 31, name: "Standard", price_amount: 1500000, rooms: [] as { id: number; room_type_id: number; label: string; availability_status: string }[] }],
+      moderation_history: [],
       photos: [] as { id: number; alt_text: string; available_in_storage: boolean }[],
     };
     let rejectCreate = true;
@@ -603,6 +605,52 @@ describe("Kostara foundation page", () => {
     expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Dashboard admin" }));
     expect(await screen.findByRole("navigation", { name: "Menu admin" })).toBeInTheDocument();
+  });
+
+  it("moderates a listing, requires a reason, and reloads after a conflict", async () => {
+    const pending = {
+      id: 9, owner_id: 2, name: "Kos Melati", description: "Kamar terang", area: "Dago", address_text: null,
+      price_amount: 900000, price_period: "month", status: "pending_review", is_demo: false, version: 4,
+      owner: { name: "Rani", email: "rani@example.com" }, photos: [], moderation_history: [],
+      facilities: [{ id: 1, name: "Wi-Fi" }],
+      room_types: [{ id: 1, name: "Standard", price_amount: 900000, rooms: [{ id: 1, room_type_id: 1, label: "A1", availability_status: "available" }] }],
+    };
+    let current: Record<string, unknown> = pending;
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "token" }) };
+      if (url.startsWith("/api/admin/users")) return { ok: true, json: async () => [] };
+      if (url.startsWith("/api/admin/properties?")) return { ok: true, json: async () => ({ data: [{ ...listing, id: 9, name: "Kos Melati", owner_name: "Rani" }], pagination: { page: 1, limit: 20, total: 1, pages: 1 } }) };
+      if (url === "/api/admin/properties/9") return { ok: true, json: async () => current };
+      sent.push([url, JSON.parse(String(init?.body))]);
+      if (sent.length === 1) {
+        current = { ...pending, version: 5, name: "Kos Melati Baru" };
+        return { ok: false, status: 409, json: async () => ({ detail: "Property changed since it was opened" }) };
+      }
+      current = { ...current, status: "needs_revision", moderation_history: [{ id: 1, action: "request_revision", from_status: "pending_review", to_status: "needs_revision", reason: "Lengkapi alamat", created_at: "2026-12-23T03:00:00Z", actor_name: "Admin Kostara" }] };
+      return { ok: true, json: async () => current };
+    }));
+    const user = userEvent.setup();
+    renderApp("/admin/listing");
+
+    await user.click(await screen.findByRole("link", { name: "Tinjau Kos Melati" }));
+    await user.click(await screen.findByRole("button", { name: "Setujui dan tayangkan" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/berubah sejak kamu membukanya/);
+    expect(await screen.findByRole("heading", { name: "Kos Melati Baru" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Minta revisi" }));
+    const send = screen.getByRole("button", { name: "Kirim permintaan revisi" });
+    expect(send).toBeDisabled();
+    await user.type(screen.getByLabelText("Apa yang harus diperbaiki pemilik?"), "Lengkapi alamat");
+    await user.click(send);
+    expect(await screen.findByText(/dikembalikan ke pemilik untuk direvisi/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Riwayat keputusan" })).getByText("Lengkapi alamat")).toBeInTheDocument();
+    expect(sent).toEqual([
+      ["/api/admin/properties/9/approve", { version: 4 }],
+      ["/api/admin/properties/9/request-revision", { version: 5, reason: "Lengkapi alamat" }],
+    ]);
   });
 
   it("does not render a dashboard or request admin data for anonymous visitors", async () => {

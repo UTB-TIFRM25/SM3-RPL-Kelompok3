@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Implemented — amendment v1.3–v1.4 (desain dashboard admin dan pemilik) menunggu review klien; v1.2 Verified
+**Status:** Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23

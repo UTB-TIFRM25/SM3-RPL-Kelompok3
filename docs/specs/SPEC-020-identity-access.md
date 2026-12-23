@@ -1,6 +1,6 @@
 # SPEC-020 — Akun dan Kontrol Akses
 
-**Status:** Implemented — amendment v1.5 (form login) menunggu review klien; v1.4 Verified
+**Status:** Verified
 **Fase:** 3 — Akun dan akses
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-001–003, FR-01, Architecture Overview, Data Model, API Outline

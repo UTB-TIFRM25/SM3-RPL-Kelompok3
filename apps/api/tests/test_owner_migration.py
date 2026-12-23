@@ -132,9 +132,10 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
         command.downgrade(config, "0003_identity_access")
 
     assert snapshot() == before_downgrade
-    assert before_downgrade[4] == "0006_facility_catalog"
+    assert before_downgrade[4] == "0007_moderation_events"
     assert ("rejection_reason", True) in before_downgrade[0]["users"]
     user_checks = inspect(engine).get_check_constraints("users")
     assert any("'rejected'" in check["sqltext"] for check in user_checks)
     assert "rooms_aggregate" not in before_downgrade[5]
+    assert "moderation_events" in before_downgrade[5]
     engine.dispose()

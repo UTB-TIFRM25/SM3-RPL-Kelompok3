@@ -1,6 +1,6 @@
 # SPEC-030 — Pengelolaan Listing Pemilik
 
-**Status:** Implemented — amendment v1.0 (fasilitas) menunggu review klien; baseline v0.9 Verified
+**Status:** Verified
 **Fase:** 4 — Pengelolaan listing pemilik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-008–011, KOS-020 (sebagian), Data Model, API Outline

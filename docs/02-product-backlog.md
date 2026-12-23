@@ -16,10 +16,10 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
 | KOS-008 | SPEC-030, SPEC-040 | Selesai |
 | KOS-009 | SPEC-030 | Selesai; input fasilitas ditambahkan pada amendment v1.0 |
 | KOS-010–011 | SPEC-030 | Selesai |
-| KOS-012–013 | SPEC-050 | Belum; `Blocked` pada kebijakan moderasi |
+| KOS-012–013 | SPEC-050 | Selesai dikerjakan; menunggu review klien |
 | KOS-014–018 | SPEC-070 | Ditunda |
 | KOS-019 | SPEC-000, SPEC-020, SPEC-060 | Sebagian; ID korelasi error belum ada |
-| KOS-020 | SPEC-030, SPEC-050 | Sebagian; perubahan oleh pemilik tercatat, keputusan moderasi belum |
+| KOS-020 | SPEC-030, SPEC-050 | Perubahan pemilik dan keputusan moderasi tercatat; SPEC-050 menunggu review |
 | KOS-021 | SPEC-060 | Sebagian; hanya health check |
 | KOS-022 | SPEC-010, SPEC-040, SPEC-060 | Sebagian; diuji per fitur, audit menyeluruh pada SPEC-060 |
 

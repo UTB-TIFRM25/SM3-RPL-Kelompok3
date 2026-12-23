@@ -15,7 +15,7 @@ Memastikan fitur sesuai acceptance criteria, data terlindungi, dan increment dap
 
 ## 3. Skenario smoke test minimum
 
-Skenario 8–10 (moderasi listing) baru dapat dijalankan setelah SPEC-050; skenario 14 menunggu SPEC-060.
+Skenario 14 menunggu SPEC-060.
 
 1. Pengunjung membuka daftar kos.
 2. Pengunjung membuka detail listing yang disetujui.

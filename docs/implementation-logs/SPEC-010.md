@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-010
 
 **Spec:** [Penemuan Kos Publik](../specs/SPEC-010-public-discovery.md)
-**Status:** Implemented — v1.4 menunggu review klien; v1.2 Verified
+**Status:** Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -96,3 +96,7 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus. Pada 1366, 900, 390, dan 320px tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran; dialog tanpa foto diperiksa pada 1366, 390, dan 320px.
 - **Batasan/risiko:** foto hero dimuat dari Unsplash, sehingga perlu koneksi internet; tanpa itu hero tampil dengan latar hijau.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penerimaan klien (v1.4)
+
+- Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment desain halaman awal ditandai `Verified` dengan bukti tes pada entri di atas.
