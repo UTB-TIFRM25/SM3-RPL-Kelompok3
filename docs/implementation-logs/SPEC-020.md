@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-020
 
 **Spec:** [Akun dan Kontrol Akses](../specs/SPEC-020-identity-access.md)
-**Status:** In progress
+**Status:** Verified
 **Implementer:** GitHub Copilot
 
 ## Riwayat
@@ -43,3 +43,13 @@
 - **Implementasi:** menambahkan runner Playwright dengan database SQLite sementara yang dimigrasikan ke `head`, API dan Vite pada port terpisah, serta alur browser register → login → logout. Tes memverifikasi sesi berakhir (request `/users/me` kembali 401) setelah logout.
 - **Validasi:** `cd apps/web && npm run test:e2e` lulus (1 browser E2E); `npm test` lulus (12 tes); `npm run build` lulus; API Ruff lulus dan `pytest` lulus (21 tes).
 - **Scope/status:** tidak mengubah kontrak atau perilaku produk. Status SPEC-020 tetap `In progress`; write-side ownership masih menunggu SPEC-030.
+
+### 2026-12-23 — Verifikasi akhir SPEC-020 setelah SPEC-030 merge
+
+- **Area/file:** tidak ada perubahan kode; verifikasi memakai auth/owner API, route guard, dan tes dari branch SPEC-020/SPEC-030 yang sudah merge.
+- **Kriteria yang ditutup:** pemilik A tidak dapat membaca atau mengubah resource privat milik pemilik B dengan mengganti identifier.
+- **Review kontrol akses:** daftar owner difilter dengan `Property.owner_id == owner.id`; akses detail/perubahan menggunakan helper yang mengikat `Property.id` dan `Property.owner_id` pada query yang sama. Tes negatif memastikan akses properti, kamar, tipe kamar, foto, dan upload lintas-owner ditolak 404 tanpa perubahan aset.
+- **Bukti tes:** `test_owner_crud_is_scoped_and_inventory_does_not_trigger_review`, `test_nested_resources_cannot_cross_owner_property_boundaries`, dan `test_owner_access_is_scoped_and_admin_can_approve_owner` lulus.
+- **Validasi:** `cd apps/api && uv run ruff check app tests migrations && uv run pytest -q` — Ruff lulus; 57 tes lulus (3 warning deprecation Alembic). `cd apps/web && npm test -- --run && npm run build` — 14 tes lulus dan build lulus. `cd apps/web && npm run test:e2e` — 2 browser E2E lulus.
+- **Batasan/risiko:** API suite dijalankan pada worktree SPEC-030 dengan test seeder lokal tambahan; SPEC-020/SPEC-030 merged code termasuk dalam suite. Tidak ada koneksi ke PostgreSQL produksi atau klien pada verifikasi ini. Rate limiter tetap in-memory per proses dan perlu penguatan sebelum deployment multi-replica.
+- **Status:** seluruh acceptance criteria SPEC-020 memiliki bukti; review dan validasi selesai. SPEC-020 `Verified`.
