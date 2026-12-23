@@ -655,7 +655,7 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getByLabelText("Password"), "valid-password-123");
     await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
 
-    expect(await screen.findByRole("heading", { name: "Cari kos, lihat sisa kamarnya" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Masuk untuk melanjutkan." })).not.toBeInTheDocument();
   });
 

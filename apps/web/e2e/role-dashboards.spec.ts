@@ -73,7 +73,7 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page.locator("#listing-results")).toBeFocused();
   await page.locator(".site-header .brand").click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Cari kos, lihat sisa kamarnya" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeVisible();
 });
 
 test("admin can reject an owner who edits the profile and resubmits", async ({ page }) => {

@@ -7,7 +7,7 @@ Folder ini menyimpan riwayat implementasi append-only per `SPEC-NNN`. Log bukan 
 | Spec | Log | Status |
 |---|---|---|
 | SPEC-000 | [Fondasi aplikasi](SPEC-000.md) | Verified |
-| SPEC-010 | [Penemuan kos publik](SPEC-010.md) | Implemented: v1.3 menunggu review (v1.2 Verified) |
+| SPEC-010 | [Penemuan kos publik](SPEC-010.md) | Implemented: v1.4 menunggu review (v1.2 Verified) |
 | SPEC-020 | [Akun dan kontrol akses](SPEC-020.md) | Implemented: v1.5 menunggu review (v1.4 Verified) |
 | SPEC-030 | [Pengelolaan listing pemilik](SPEC-030.md) | Implemented; v1.0 menunggu review (v0.9 Verified) |
 | SPEC-040 | [Dashboard berdasarkan role](SPEC-040.md) | Implemented: v1.4 menunggu review (v1.2 Verified) |

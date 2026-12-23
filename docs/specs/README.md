@@ -7,7 +7,7 @@ Spec adalah kontrak kerja untuk satu scope implementasi. Spec menjabarkan kebutu
 | ID | Nama | Fase | Backlog | Status | Spec | Log |
 |---|---|---:|---|---|---|---|
 | SPEC-000 | Fondasi aplikasi | 1 | KOS-019 (sebagian) | Verified | [Spec](SPEC-000-foundation.md) | [Log](../implementation-logs/SPEC-000.md) |
-| SPEC-010 | Penemuan kos publik | 2 | KOS-004–007, KOS-022 (sebagian) | Implemented: v1.3 menunggu review (v1.2 Verified) | [Spec](SPEC-010-public-discovery.md) | [Log](../implementation-logs/SPEC-010.md) |
+| SPEC-010 | Penemuan kos publik | 2 | KOS-004–007, KOS-022 (sebagian) | Implemented: v1.4 menunggu review (v1.2 Verified) | [Spec](SPEC-010-public-discovery.md) | [Log](../implementation-logs/SPEC-010.md) |
 | SPEC-020 | Akun dan kontrol akses | 3 | KOS-001–003, KOS-019 | Implemented: v1.5 menunggu review (v1.4 Verified) | [Spec](SPEC-020-identity-access.md) | [Log](../implementation-logs/SPEC-020.md) |
 | SPEC-030 | Pengelolaan listing pemilik | 4 | KOS-008–011, KOS-020 (sebagian) | Implemented: v1.0 menunggu review (v0.9 Verified) | [Spec](SPEC-030-owner-listings.md) | [Log](../implementation-logs/SPEC-030.md) |
 | SPEC-040 | Dashboard berdasarkan role | 5 | KOS-001–003, KOS-008 | Implemented: v1.4 menunggu review (v1.2 Verified) | [Spec](SPEC-040-role-dashboards.md) | [Log](../implementation-logs/SPEC-040.md) |

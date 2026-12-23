@@ -1,6 +1,6 @@
 # SPEC-010 — Penemuan Kos Publik
 
-**Status:** Implemented — amendment v1.3 (desain halaman awal) menunggu review klien; v1.2 Verified
+**Status:** Implemented — amendment v1.4 (desain halaman awal) menunggu review klien; v1.2 Verified
 **Fase:** 2 — Penemuan kos publik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian
@@ -72,12 +72,12 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 - Keputusan bisnis kota peluncuran, daftar periode yang nantinya diizinkan, metode pencarian area formal, provider gambar, dan prioritas urutan masih terbuka; kontrak ini tidak mengunci jawabannya.
 - Pilihan default periode filter adalah `month` untuk pengalaman awal; pengguna dapat memilih periode lain yang tersedia pada hasil.
 
-## Amendment v1.3 — desain halaman awal
+## Amendment v1.3–1.4 — desain halaman awal
 
 Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 
-- [x] Hero memakai ilustrasi deretan kos dan panel pencarian langsung di bawahnya; foto umum dari pihak ketiga tidak lagi dipakai.
-- [x] Kartu listing menampilkan harga dan jumlah kamar kosong; listing tanpa foto memakai ilustrasi dengan keterangan "Belum ada foto".
+- [x] Hero dan panel pencarian memakai desain awal pilihan klien (foto ruangan, judul "Cari ruang untuk tumbuh.", kolom pencarian bergaris), sedangkan daftar kos dan bagian di bawahnya memakai desain baru.
+- [x] Kartu listing menampilkan harga dan jumlah kamar kosong; listing tanpa foto memakai ilustrasi dengan keterangan "Belum ada foto", baik di kartu maupun di dialog detail.
 - [x] Penjelasan cara kerja dan ajakan untuk pemilik kos hanya menyebut fitur yang tersedia.
 - [x] Header hanya berisi logo, akun, dan tombol dashboard atau "Pasang listing"; logo dan tautan lompat tidak memindahkan owner/admin yang sedang menjelajah ke dashboard.
 - [x] Teks minimal 13px, termasuk di ponsel; tidak ada overflow pada lebar 1366, 900, 390, dan 320px.
@@ -96,3 +96,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 | 1.1 | 2026-12-16 | Menambahkan Docker runtime config untuk API dan web serta ketentuan image publish | Klien |
 | 1.2 | 2026-12-17 | Semua acceptance criteria API, UI, container, dan aksesibilitas dasar diverifikasi | System analyst; workflow CI dikonfirmasi klien |
 | 1.3 | 2026-12-23 | Desain ulang halaman awal, kartu listing, dan dialog detail. | Klien (permintaan); hasil menunggu review |
+| 1.4 | 2026-12-23 | Hero dan panel pencarian kembali ke desain awal; ilustrasi listing tanpa foto juga tampil di dialog detail. | Klien (permintaan); hasil menunggu review |
