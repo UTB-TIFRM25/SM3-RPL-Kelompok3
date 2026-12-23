@@ -1,8 +1,8 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Verified
-**Implementer:** Copilot
+**Status:** Implemented — v1.1 menunggu review klien; v1.0 Verified
+**Implementer:** Copilot; Claude Code (v1.1)
 
 ## Riwayat
 
@@ -54,3 +54,21 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `npm test` — 21 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228 (bukan versi bawaan Playwright terpasang). Screenshot 1366px, 900px, dan 390px dengan data tiruan: tidak ada overflow horizontal.
 - **Batasan/risiko:** Belum di-deploy dan belum diuji pada perangkat nyata. Dashboard owner masih memakai tata letak lama. axe masih melaporkan `label-content-name-mismatch` pada logo, sama seperti halaman lain.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penyelarasan dokumentasi
+
+- **Perubahan:** README, dokumen 01–10, spec registry, SPEC-020/030/040/050/060, dan indeks log diselaraskan dengan kode dan deployment saat ini. Tidak ada perubahan kode atau acceptance criteria. Usulan yang belum disetujui klien ditandai sebagai usulan.
+- **Kondisi:** commit `006c1fb` sudah di-push ke `spec/SPEC-040-admin-layout`, belum merge ke `main`; deployment uji masih memakai bundle sebelum v1.1.
+
+### 2026-12-23 — "Jelajahi kos" dipindah ke headbar
+
+- **Perubahan:** atas permintaan klien, link "Jelajahi kos" pada dashboard admin berada di headbar; sidebar hanya memuat menu pengelolaan.
+- **Validasi:** `npm test` — 21 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228; screenshot 1366px, 900px, dan 390px tanpa overflow horizontal.
+- **Status:** Implemented; menunggu review klien, belum di-deploy.
+
+### 2026-12-23 — Alasan penolakan lewat pop-up
+
+- **Perubahan:** atas permintaan klien, baris akun pending hanya berisi tombol "Setujui" dan "Tolak"; alasan (opsional) diisi pada pop-up setelah "Tolak" ditekan. API tidak berubah.
+- **Area/file:** `apps/web/src/{App.tsx,App.test.tsx,Discovery.css}`, `apps/web/e2e/role-dashboards.spec.ts`, dan spec SPEC-040.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228, termasuk fokus awal, Escape, dan konfirmasi penolakan. Screenshot 1366px dan 390px diperiksa.
+- **Status:** Implemented; menunggu review klien, belum di-deploy.

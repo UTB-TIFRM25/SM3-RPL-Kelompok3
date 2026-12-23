@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Verified
+**Status:** Implemented — amendment v1.1 menunggu review klien; baseline v1.0 Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23
@@ -104,8 +104,9 @@ Amendment v0.7 disetujui klien pada 2026-12-23. Dashboard role dan approval yang
 
 Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 
-- [x] `/admin` memakai sidebar menu di kiri, headbar (judul halaman, akun, keluar), dan konten selebar sisa halaman; pada layar ≤800px sidebar menjadi menu di atas.
-- [x] Menu berisi fungsi yang sudah ada: "Persetujuan owner" (dengan jumlah pending) dan "Jelajahi kos". Menu moderasi ditambahkan bersama SPEC-050.
+- [x] `/admin` memakai sidebar menu di kiri, headbar (judul halaman, "Jelajahi kos", akun, keluar), dan konten selebar sisa halaman; pada layar ≤800px sidebar menjadi menu di atas.
+- [x] Menu sidebar berisi fungsi yang sudah ada: "Persetujuan owner" (dengan jumlah pending). Menu moderasi ditambahkan bersama SPEC-050.
+- [x] Tiap akun pending hanya menampilkan tombol "Setujui" dan "Tolak"; "Tolak" membuka pop-up untuk mengisi alasan (tetap opsional) dan akun baru ditolak setelah dikonfirmasi. "Batal" atau Escape menutup pop-up tanpa menolak; jika gagal, pop-up dan isian tetap ada beserta pesan error.
 - [x] "Jelajahi kos" dari dashboard owner/admin membuka discovery dan pencarian tetap dapat dipakai; login dan kunjungan langsung ke `/` tetap mengarah ke dashboard role.
 
 ## Risiko dan batasan
@@ -128,4 +129,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 | 0.8 | 2026-12-23 | Amendment v0.7 siap diimplementasikan; acceptance criteria tambahan menjadi scope aktif SPEC-040. | Klien |
 | 0.9 | 2026-12-23 | Klien memilih satu aksi atomik untuk mengubah nama/email dan mengirim ulang, tanpa menyimpan snapshot profil sementara. | Klien |
 | 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |
-| 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |
+| 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; alasan penolakan diisi lewat pop-up; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |

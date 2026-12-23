@@ -499,7 +499,41 @@ describe("Kostara foundation page", () => {
     expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
   });
 
-  it("lets an admin open discovery from the sidebar and search without being sent back", async () => {
+  it("asks for a rejection reason in a dialog and keeps it open when rejection fails", async () => {
+    let attempts = 0;
+    let sentBody: unknown;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      }
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-admin" }) };
+      if (url === "/api/admin/users/9/reject-owner") {
+        attempts += 1;
+        sentBody = JSON.parse(String(init?.body));
+        return attempts === 1
+          ? { ok: false, json: async () => ({}) }
+          : { ok: true, json: async () => ({ id: 9, name: "Owner Baru", email: "owner@example.com", role: "owner", status: "rejected" }) };
+      }
+      return { ok: true, json: async () => [{ id: 9, name: "Owner Baru", email: "owner@example.com", status: "pending_owner" }] };
+    }));
+    const user = userEvent.setup();
+    renderApp("/admin");
+
+    await user.click(await screen.findByRole("button", { name: "Tolak" }));
+    expect(attempts).toBe(0);
+    await user.type(screen.getByLabelText("Alasan penolakan (opsional)"), "Data belum lengkap");
+    await user.click(screen.getByRole("button", { name: "Tolak akun" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("belum dapat ditolak");
+    expect(screen.getByLabelText("Alasan penolakan (opsional)")).toHaveValue("Data belum lengkap");
+
+    await user.click(screen.getByRole("button", { name: "Tolak akun" }));
+    expect(await screen.findByText(/Owner Baru ditolak/)).toBeInTheDocument();
+    expect(sentBody).toEqual({ reason: "Data belum lengkap" });
+    expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
+  });
+
+  it("lets an admin open discovery from the headbar and search without being sent back", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/users/me") {
@@ -514,7 +548,7 @@ describe("Kostara foundation page", () => {
 
     const menu = await screen.findByRole("navigation", { name: "Menu admin" });
     expect(within(menu).getByRole("link", { name: "Persetujuan owner" })).toHaveAttribute("aria-current", "page");
-    await user.click(within(menu).getByRole("link", { name: "Jelajahi kos" }));
+    await user.click(within(screen.getByRole("banner")).getByRole("link", { name: "Jelajahi kos" }));
     expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Cari kos" }));
