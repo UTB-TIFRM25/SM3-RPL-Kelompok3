@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import "./Discovery.css";
 
 type PricePeriod = "day" | "week" | "month";
@@ -65,6 +65,13 @@ interface OwnerProperty {
   photos: { id: number; alt_text: string; available_in_storage: boolean }[];
 }
 
+interface PendingOwner {
+  id: number;
+  name: string;
+  email: string;
+  status: "pending_owner";
+}
+
 const PERIOD_LABELS: Record<PricePeriod, string> = {
   day: "hari",
   week: "minggu",
@@ -81,6 +88,12 @@ function formatPrice(amount: number, currency: string) {
 
 function formatUpdatedAt(value: string) {
   return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(new Date(value));
+}
+
+function roleHome(user: AuthUser) {
+  if (user.role === "owner") return "/owner";
+  if (user.role === "admin") return "/admin";
+  return "/";
 }
 
 function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" | "close" | "spark"; size?: number }) {
@@ -105,6 +118,8 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" 
 }
 
 export default function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryString = searchParams.toString();
   const [facilities, setFacilities] = useState<Facility[]>([]);
@@ -119,6 +134,7 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState<PropertyDetail | null>(null);
   const [detailState, setDetailState] = useState<"idle" | "loading" | "error">("idle");
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authRestoreState, setAuthRestoreState] = useState<"loading" | "ready" | "error">("loading");
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authRole, setAuthRole] = useState<"seeker" | "owner">("seeker");
   const [authName, setAuthName] = useState("");
@@ -129,6 +145,13 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [csrfToken, setCsrfToken] = useState("");
   const [ownerProperties, setOwnerProperties] = useState<OwnerProperty[]>([]);
+  const [ownerListState, setOwnerListState] = useState<"loading" | "ready" | "error">("loading");
+  const [pendingOwners, setPendingOwners] = useState<PendingOwner[]>([]);
+  const [adminListState, setAdminListState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [adminReloadKey, setAdminReloadKey] = useState(0);
+  const [adminActionId, setAdminActionId] = useState<number | null>(null);
+  const [adminError, setAdminError] = useState("");
+  const [adminNotice, setAdminNotice] = useState("");
   const [ownerMode, setOwnerMode] = useState<"dashboard" | "edit" | "create">("dashboard");
   const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
   const [ownerForm, setOwnerForm] = useState({
@@ -157,8 +180,25 @@ export default function App() {
   const editingOwnerProperty = ownerProperties.find(
     (property) => property.id === editingPropertyId,
   ) ?? null;
+  const isDiscoveryRoute = location.pathname === "/";
+  const isOwnerRoute = location.pathname === "/owner";
+  const isAdminRoute = location.pathname === "/admin";
+
+  async function loadOwnerProperties(signal?: AbortSignal) {
+    setOwnerListState("loading");
+    try {
+      const response = await fetch("/api/owner/properties", signal ? { signal } : undefined);
+      if (!response.ok) throw new Error("Owner listings request failed");
+      setOwnerProperties(await response.json() as OwnerProperty[]);
+      setOwnerListState("ready");
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setOwnerListState("error");
+    }
+  }
 
   useEffect(() => {
+    if (!isDiscoveryRoute) return;
     const controller = new AbortController();
     fetch("/api/facilities", { signal: controller.signal })
       .then((response) => {
@@ -170,9 +210,10 @@ export default function App() {
         if (!(error instanceof DOMException && error.name === "AbortError")) setFacilities([]);
       });
     return () => controller.abort();
-  }, []);
+  }, [isDiscoveryRoute]);
 
   useEffect(() => {
+    if (!isDiscoveryRoute) return;
     const params = new URLSearchParams(queryString);
     setFormQuery(params.get("q") ?? "");
     setFormArea(params.get("area") ?? "");
@@ -180,31 +221,40 @@ export default function App() {
     setFormMaxPrice(params.get("max_price") ?? "");
     const period = params.get("price_period");
     if (period === "day" || period === "week" || period === "month") setFormPeriod(period);
-  }, [queryString, reloadKey]);
+  }, [isDiscoveryRoute, queryString, reloadKey]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/users/me", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as AuthUser;
-      })
-      .then(async (user) => {
-        if (user?.id) {
-          setAuthUser(user);
-          if (user.role === "owner" && user.status === "active") {
-            const ownerResponse = await fetch("/api/owner/properties", { signal: controller.signal });
-            if (ownerResponse.ok) setOwnerProperties(await ownerResponse.json() as OwnerProperty[]);
-          }
+    async function restoreSession() {
+      try {
+        const response = await fetch("/api/users/me", { signal: controller.signal });
+        if (response.status === 401) {
+          setAuthUser(null);
+          setOwnerListState("ready");
+          setAuthRestoreState("ready");
+          return;
         }
-      })
-      .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError")) setAuthUser(null);
-      });
+        if (!response.ok) throw new Error("Session request failed");
+        const user = await response.json() as AuthUser;
+        setAuthUser(user);
+        setAuthRestoreState("ready");
+        if (user.role === "owner" && user.status === "active") {
+          await loadOwnerProperties(controller.signal);
+        } else {
+          setOwnerListState("ready");
+        }
+      } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setAuthRestoreState("error");
+        setOwnerListState("error");
+      }
+    }
+    void restoreSession();
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
+    if (!isDiscoveryRoute) return;
     const controller = new AbortController();
     setApiState("loading");
     fetch(`/api/properties${queryString ? `?${queryString}` : ""}`, { signal: controller.signal })
@@ -220,7 +270,7 @@ export default function App() {
         if (!(error instanceof DOMException && error.name === "AbortError")) setApiState("error");
       });
     return () => controller.abort();
-  }, [queryString, reloadKey]);
+  }, [isDiscoveryRoute, queryString, reloadKey]);
 
   function updateParams(update: (params: URLSearchParams) => void, resetPage = true) {
     const next = new URLSearchParams(searchParams);
@@ -292,6 +342,85 @@ export default function App() {
     authDialogRef.current?.showModal();
   }
 
+  useEffect(() => {
+    if (authRestoreState !== "ready") return;
+    if (isDiscoveryRoute) {
+      if (authUser) {
+        const destination = roleHome(authUser);
+        if (destination !== "/") navigate(destination, { replace: true });
+      }
+      return;
+    }
+    if (isOwnerRoute || isAdminRoute) {
+      if (!authUser) return;
+      const destination = roleHome(authUser);
+      if (destination !== location.pathname) navigate(destination, { replace: true });
+      return;
+    }
+    navigate("/", { replace: true });
+  }, [
+    authRestoreState,
+    authUser,
+    isAdminRoute,
+    isDiscoveryRoute,
+    isOwnerRoute,
+    location.pathname,
+    navigate,
+  ]);
+
+  useEffect(() => {
+    if (!isAdminRoute || authRestoreState !== "ready" || authUser?.role !== "admin") {
+      setAdminListState("idle");
+      return;
+    }
+    const controller = new AbortController();
+    setAdminListState("loading");
+    setAdminError("");
+    fetch("/api/admin/users?role=owner&status=pending_owner", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Pending owner request failed");
+        return await response.json() as PendingOwner[];
+      })
+      .then((users) => {
+        setPendingOwners(users);
+        setAdminListState("ready");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setAdminListState("error");
+        setAdminError("Antrean owner belum dapat dimuat. Coba lagi.");
+      });
+    return () => controller.abort();
+  }, [adminReloadKey, authRestoreState, authUser?.role, isAdminRoute]);
+
+  async function approvePendingOwner(owner: PendingOwner) {
+    setAdminActionId(owner.id);
+    setAdminError("");
+    setAdminNotice("");
+    try {
+      let csrf = csrfToken;
+      if (!csrf) {
+        const csrfResponse = await fetch("/api/auth/csrf");
+        if (!csrfResponse.ok) throw new Error("CSRF token request failed");
+        csrf = (await csrfResponse.json() as { csrf_token: string }).csrf_token;
+        setCsrfToken(csrf);
+      }
+      const response = await fetch(`/api/admin/users/${owner.id}/approve-owner`, {
+        method: "POST",
+        headers: { "X-CSRF-Token": csrf },
+      });
+      if (!response.ok) throw new Error("Owner approval failed");
+      const approved = await response.json() as AuthUser;
+      if (approved.status !== "active") throw new Error("Owner approval did not activate account");
+      setPendingOwners((users) => users.filter((user) => user.id !== owner.id));
+      setAdminNotice(`${approved.name} disetujui dan kini aktif.`);
+    } catch {
+      setAdminError("Akun owner belum dapat disetujui. Periksa antrean lalu coba lagi.");
+    } finally {
+      setAdminActionId(null);
+    }
+  }
+
   async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthLoading(true);
@@ -321,13 +450,17 @@ export default function App() {
         setAuthSuccess("Akun berhasil dibuat. Masuk untuk melanjutkan.");
         return;
       }
-      const user = payload?.user ?? null;
+      const user = payload?.user;
+      if (!user) throw new Error("Login response did not contain a user");
+      setAuthRestoreState("ready");
       setAuthUser(user);
       setCsrfToken(payload?.csrf_token ?? "");
       setAuthPassword("");
+      authDialogRef.current?.close();
       if (user?.role === "owner" && user.status === "active") {
-        const ownerResponse = await fetch("/api/owner/properties");
-        if (ownerResponse.ok) setOwnerProperties(await ownerResponse.json() as OwnerProperty[]);
+        await loadOwnerProperties();
+      } else {
+        setOwnerListState("ready");
       }
     } catch {
       setAuthError("Koneksi belum tersambung. Coba lagi.");
@@ -348,10 +481,14 @@ export default function App() {
         headers: { "X-CSRF-Token": csrf },
       });
       if (!response.ok) throw new Error("Logout failed");
+      setAuthRestoreState("loading");
       setAuthUser(null);
       setCsrfToken("");
       setOwnerProperties([]);
+      setOwnerListState("ready");
       authDialogRef.current?.close();
+      navigate("/");
+      setAuthRestoreState("ready");
     } catch {
       setAuthError("Sesi belum dapat ditutup. Coba lagi.");
     } finally {
@@ -654,15 +791,202 @@ export default function App() {
     }
   }
 
+  function renderOwnerWorkspace() {
+    if (!authUser) return null;
+    return (
+      <section className="portal-panel owner-portal" aria-labelledby="owner-portal-title">
+        <p className="section-overline">RUANG PEMILIK</p>
+        <h1 id="owner-portal-title">Halo, {authUser.name}.</h1>
+        <p className="portal-intro">Kelola listing milikmu dari satu tempat.</p>
+        {authUser.status === "pending_owner" ? (
+          <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.</div>
+        ) : authUser.status !== "active" ? (
+          <div className="auth-error" role="alert">Akun pemilik belum dapat mengelola listing.</div>
+        ) : ownerListState === "loading" ? (
+          <p className="portal-state" role="status">Memuat listing...</p>
+        ) : ownerListState === "error" ? (
+          <div className="state-panel state-error" role="alert">
+            <div><h2>Listing belum dapat dimuat</h2><p>Coba lagi tanpa kehilangan perubahan.</p></div>
+            <button type="button" className="text-action" onClick={() => void loadOwnerProperties()}>Coba lagi <Icon name="arrow" size={16} /></button>
+          </div>
+        ) : (
+          <section className="owner-workspace" aria-labelledby="owner-listings-title">
+            {ownerMode === "dashboard" ? (
+              <>
+                <div className="owner-workspace-heading">
+                  <h2 id="owner-listings-title">Listing milikmu</h2>
+                  <button type="button" className="text-action" onClick={beginOwnerCreate}>Buat listing <Icon name="arrow" size={15} /></button>
+                </div>
+                {ownerProperties.length
+                  ? ownerProperties.map((property) => (
+                    <article className="owner-listing-row" key={property.id}>
+                      <span><strong>{property.name}</strong><small>{property.area}</small></span>
+                      <span className={`owner-status owner-status-${property.status}`}>{property.status.replaceAll("_", " ")}</span>
+                      <button type="button" className="owner-edit-button" onClick={() => beginOwnerEdit(property)}>Kelola</button>
+                    </article>
+                  ))
+                  : <p className="auth-empty">Belum ada listing. Buat draft pertama untuk mulai.</p>}
+              </>
+            ) : (
+              <>
+                <div className="owner-workspace-heading">
+                  <button type="button" className="text-action" onClick={() => { setOwnerMode("dashboard"); setOwnerError(""); setOwnerNotice(""); }}>← Semua listing</button>
+                  <span className="owner-status">{ownerMode === "create" ? "Draft baru" : editingOwnerProperty?.status.replaceAll("_", " ")}</span>
+                </div>
+                <form className="owner-form" onSubmit={(event) => void saveOwnerProperty(event)}>
+                  <label>Nama listing
+                    <input value={ownerForm.name} onChange={(event) => setOwnerForm({ ...ownerForm, name: event.target.value })} maxLength={160} required />
+                  </label>
+                  <label>Deskripsi
+                    <textarea value={ownerForm.description} onChange={(event) => setOwnerForm({ ...ownerForm, description: event.target.value })} maxLength={10000} required rows={3} />
+                  </label>
+                  <label>Area
+                    <input value={ownerForm.area} onChange={(event) => setOwnerForm({ ...ownerForm, area: event.target.value })} maxLength={120} required />
+                  </label>
+                  <label>Alamat lengkap <span className="owner-optional">(opsional)</span>
+                    <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
+                  </label>
+                  <label>Periode harga
+                    <select value={ownerForm.price_period} onChange={(event) => setOwnerForm({ ...ownerForm, price_period: event.target.value as PricePeriod })}>
+                      <option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option>
+                    </select>
+                  </label>
+                  {ownerMode === "create" && (
+                    <>
+                      <label>Tipe kamar awal
+                        <input value={ownerForm.room_type_name} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_name: event.target.value })} maxLength={100} required />
+                      </label>
+                      <label>Harga tipe kamar (IDR)
+                        <input type="number" min="0" value={ownerForm.room_type_price} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_price: event.target.value })} required />
+                      </label>
+                    </>
+                  )}
+                  {ownerError && <p className="auth-error" role="alert">{ownerError}</p>}
+                  {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
+                  <button className="auth-submit" type="submit" disabled={ownerLoading}>{ownerLoading ? "Menyimpan…" : "Simpan listing"}</button>
+                </form>
+
+                {ownerMode === "edit" && editingOwnerProperty && (
+                  <>
+                    <section className="owner-inventory">
+                      <h3>Tipe kamar dan inventaris</h3>
+                      {editingOwnerProperty.room_types.map((roomType) => (
+                        <article className="owner-type-card" key={roomType.id}>
+                          <form className="owner-inline-form" onSubmit={(event) => void saveRoomType(event, roomType.id)}>
+                            <label>Tipe kamar<input name="name" defaultValue={roomType.name} maxLength={100} required /></label>
+                            <label>Harga ({PERIOD_LABELS[editingOwnerProperty.price_period]})<input name="price_amount" type="number" min="0" defaultValue={roomType.price_amount} required /></label>
+                            <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Simpan tipe</button>
+                          </form>
+                          <ul className="owner-room-list">
+                            {roomType.rooms.map((room) => (
+                              <li key={room.id}>
+                                <span>{room.label}</span>
+                                <select aria-label={`Status ${room.label}`} value={room.availability_status} onChange={(event) => void changeRoomStatus(room.id, event.target.value)}>
+                                  <option value="available">Tersedia</option><option value="occupied">Terisi</option><option value="maintenance">Perawatan</option><option value="needs_reconciliation">Perlu diperiksa</option><option value="retired">Pensiun</option>
+                                </select>
+                              </li>
+                            ))}
+                          </ul>
+                        </article>
+                      ))}
+                      <form className="owner-inline-form" onSubmit={(event) => void createRoomType(event)}>
+                        <label>Tipe kamar baru<input value={newRoomTypeName} onChange={(event) => setNewRoomTypeName(event.target.value)} maxLength={100} required /></label>
+                        <label>Harga (IDR)<input type="number" min="0" value={newRoomTypePrice} onChange={(event) => setNewRoomTypePrice(event.target.value)} required /></label>
+                        <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah tipe</button>
+                      </form>
+                      <form className="owner-inline-form" onSubmit={(event) => void createRoom(event)}>
+                        <label>Tipe kamar unit
+                          <select value={newRoomTypeId} onChange={(event) => setNewRoomTypeId(event.target.value)} required>
+                            <option value="">Pilih tipe</option>
+                            {editingOwnerProperty.room_types.map((roomType) => <option value={roomType.id} key={roomType.id}>{roomType.name}</option>)}
+                          </select>
+                        </label>
+                        <label>Label kamar<input value={newRoomLabel} onChange={(event) => setNewRoomLabel(event.target.value)} maxLength={100} required /></label>
+                        <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah kamar</button>
+                      </form>
+                    </section>
+
+                    <section className="owner-inventory">
+                      <h3>Foto <span className="owner-optional">({editingOwnerProperty.photos.length}/10)</span></h3>
+                      <p className="owner-privacy-note">Foto draft disimpan privat dan hanya dapat ditampilkan setelah listing disetujui.</p>
+                      {editingOwnerProperty.photos.map((photo) => (
+                        <p className="owner-photo-row" key={photo.id}>
+                          <span>{photo.alt_text || "Foto listing"}{!photo.available_in_storage && <small> · perlu diunggah ulang</small>}</span>
+                          <button type="button" className="owner-edit-button" onClick={() => void deleteOwnerPhoto(photo.id)} disabled={ownerLoading}>Hapus</button>
+                        </p>
+                      ))}
+                      {editingOwnerProperty.photos.length < 10 && (
+                        <form className="owner-form" onSubmit={(event) => void uploadOwnerPhoto(event)}>
+                          <label>Unggah foto (JPEG, PNG, WebP · maks. 10 MB)
+                            <input id="owner-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
+                          </label>
+                          <label>Teks alternatif <span className="owner-optional">(opsional)</span>
+                            <input value={photoAlt} onChange={(event) => setPhotoAlt(event.target.value)} maxLength={240} />
+                          </label>
+                          <button type="submit" className="owner-edit-button" disabled={ownerLoading || !photoFile}>Simpan foto</button>
+                        </form>
+                      )}
+                    </section>
+                    {["draft", "rejected", "needs_revision"].includes(editingOwnerProperty.status) && (
+                      <button type="button" className="auth-submit" onClick={() => void submitOwnerReview()} disabled={ownerLoading}>Kirim untuk ditinjau</button>
+                    )}
+                    {editingOwnerProperty.status !== "archived" && (
+                      <button type="button" className="owner-archive-button" onClick={() => void archiveOwnerProperty()} disabled={ownerLoading}>Arsipkan listing</button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {ownerError && ownerMode === "dashboard" && <p className="auth-error" role="alert">{ownerError}</p>}
+            {ownerNotice && ownerMode === "dashboard" && <p className="auth-notice" role="status">{ownerNotice}</p>}
+          </section>
+        )}
+      </section>
+    );
+  }
+
+  function renderAdminDashboard() {
+    return (
+      <section className="portal-panel" aria-labelledby="admin-portal-title">
+        <p className="section-overline">RUANG PENGELOLA</p>
+        <h1 id="admin-portal-title">Persetujuan owner</h1>
+        <p className="portal-intro">Tinjau akun pemilik yang menunggu akses untuk mengelola listing.</p>
+        {adminNotice && <p className="auth-notice" role="status">{adminNotice}</p>}
+        {adminError && <p className="auth-error" role="alert">{adminError}</p>}
+        {adminListState === "loading" || adminListState === "idle" ? (
+          <p className="portal-state" role="status">Memuat antrean owner...</p>
+        ) : adminListState === "error" ? (
+          <button type="button" className="text-action" onClick={() => setAdminReloadKey((key) => key + 1)}>Coba muat ulang <Icon name="arrow" size={16} /></button>
+        ) : pendingOwners.length === 0 ? (
+          <p className="portal-state" role="status">Tidak ada owner yang menunggu persetujuan.</p>
+        ) : (
+          <ul className="pending-owner-list">
+            {pendingOwners.map((owner) => (
+              <li key={owner.id}>
+                <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
+                <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
+                <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
+                  {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div className="discovery-app">
+      {isDiscoveryRoute ? (
+      <>
       <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="/" aria-label="Kostara, beranda">
+          <Link className="brand" to="/" aria-label="Kostara, beranda">
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
-          </a>
+          </Link>
           <nav className="main-nav" aria-label="Navigasi utama">
             <a className="nav-active" href="#listing-results">Jelajahi kos</a>
             <a href="#cara-kerja">Cara kerja</a>
@@ -671,7 +995,10 @@ export default function App() {
             {authUser
               ? <button type="button" className="auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
               : <button type="button" className="auth-link" onClick={() => openAuth("login")}>Masuk</button>}
-            <button type="button" className="owner-link" onClick={() => openAuth(authUser ? "login" : "register", "owner")}>Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></button>
+            {authUser?.role === "owner" && <Link className="owner-link" to="/owner">Dashboard pemilik <Icon name="arrow" size={16} /></Link>}
+            {authUser?.role === "admin" && <Link className="owner-link" to="/admin">Dashboard admin <Icon name="arrow" size={16} /></Link>}
+            {!authUser && <button type="button" className="owner-link" onClick={() => openAuth("register", "owner")}>Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></button>}
+            {authUser?.role === "seeker" && <button type="button" className="owner-link" onClick={() => openAuth("login")}>Punya kos? <span>Kelola akun</span><Icon name="arrow" size={16} /></button>}
           </div>
         </div>
       </header>
@@ -807,11 +1134,53 @@ export default function App() {
         <section className="owner-band" id="untuk-pemilik">
           <div><p className="section-overline">UNTUK PEMILIK KOS</p><h2>Ruang baik layak<br />ditemukan.</h2></div>
           <p>Kelola informasi kos dan jangkau calon penghuni melalui listing yang lebih terstruktur.</p>
-          <button type="button" className="owner-cta" onClick={() => openAuth(authUser ? "login" : "register", "owner")}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
+          <button type="button" className="owner-cta" onClick={() => {
+            if (authUser?.role === "owner") navigate("/owner");
+            else if (authUser?.role === "admin") navigate("/admin");
+            else if (authUser) openAuth("login");
+            else openAuth("register", "owner");
+          }}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
         </section>
       </main>
 
-      <footer className="site-footer"><a className="brand" href="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></a><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+      <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+      </>
+      ) : (
+        <>
+          <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
+          <header className="portal-header">
+            <Link className="brand" to="/" aria-label="Kostara, beranda">
+              <span className="brand-mark" aria-hidden="true">K</span>
+              <span>Kostara<span className="brand-period">.</span></span>
+            </Link>
+            <nav aria-label="Navigasi dashboard">
+              <Link to="/">Jelajahi kos</Link>
+              {authUser && <button type="button" onClick={() => openAuth("login")}>{authUser.name}</button>}
+              {authUser && <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>}
+            </nav>
+          </header>
+          <main className="portal-page" id="portal-content">
+            {authRestoreState === "loading" ? (
+              <p className="portal-state" role="status">Memeriksa sesi...</p>
+            ) : authRestoreState === "error" ? (
+              <section className="portal-panel">
+                <p className="auth-error" role="alert">Sesi belum dapat diperiksa. Coba masuk kembali.</p>
+                <button type="button" className="auth-submit" onClick={() => openAuth("login")}>Masuk</button>
+              </section>
+            ) : !authUser ? (
+              <section className="portal-panel">
+                <p className="section-overline">AREA TERLINDUNGI</p>
+                <h1>Masuk untuk melanjutkan.</h1>
+                <p className="portal-intro">Gunakan akun Kostara yang sama untuk membuka dashboard.</p>
+                <button type="button" className="auth-submit" onClick={() => openAuth("login")}>Masuk</button>
+              </section>
+            ) : isOwnerRoute && authUser.role === "owner" ? renderOwnerWorkspace()
+              : isAdminRoute && authUser.role === "admin" ? renderAdminDashboard()
+                : <p className="portal-state" role="status">Mengarahkan ke ruang kerja akun...</p>}
+          </main>
+          <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+        </>
+      )}
 
       <dialog
         className="auth-dialog"
@@ -826,139 +1195,16 @@ export default function App() {
             <h2 id="auth-title">Halo, {authUser.name}.</h2>
             <p className="auth-account">{authUser.email} · {authUser.role === "owner" ? "Pemilik" : authUser.role === "admin" ? "Admin" : "Pencari"}</p>
             {authUser.role === "owner" && authUser.status === "pending_owner" && (
-              <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
+              <>
+                <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
+                <Link className="auth-submit portal-account-link" to="/owner" onClick={() => authDialogRef.current?.close()}>Lihat status persetujuan</Link>
+              </>
             )}
             {authUser.role === "owner" && authUser.status === "active" && (
-              <section className="owner-workspace" aria-labelledby="owner-listings-title">
-                {ownerMode === "dashboard" ? (
-                  <>
-                    <div className="owner-workspace-heading">
-                      <h3 id="owner-listings-title">Listing milikmu</h3>
-                      <button type="button" className="text-action" onClick={beginOwnerCreate}>Buat listing <Icon name="arrow" size={15} /></button>
-                    </div>
-                    {ownerProperties.length
-                      ? ownerProperties.map((property) => (
-                        <article className="owner-listing-row" key={property.id}>
-                          <span><strong>{property.name}</strong><small>{property.area}</small></span>
-                          <span className={`owner-status owner-status-${property.status}`}>{property.status.replaceAll("_", " ")}</span>
-                          <button type="button" className="owner-edit-button" onClick={() => beginOwnerEdit(property)}>Kelola</button>
-                        </article>
-                      ))
-                      : <p className="auth-empty">Belum ada listing. Buat draft pertama untuk mulai.</p>}
-                  </>
-                ) : (
-                  <>
-                    <div className="owner-workspace-heading">
-                      <button type="button" className="text-action" onClick={() => { setOwnerMode("dashboard"); setOwnerError(""); setOwnerNotice(""); }}>← Semua listing</button>
-                      <span className="owner-status">{ownerMode === "create" ? "Draft baru" : editingOwnerProperty?.status.replaceAll("_", " ")}</span>
-                    </div>
-                    <form className="owner-form" onSubmit={(event) => void saveOwnerProperty(event)}>
-                      <label>Nama listing
-                        <input value={ownerForm.name} onChange={(event) => setOwnerForm({ ...ownerForm, name: event.target.value })} maxLength={160} required />
-                      </label>
-                      <label>Deskripsi
-                        <textarea value={ownerForm.description} onChange={(event) => setOwnerForm({ ...ownerForm, description: event.target.value })} maxLength={10000} required rows={3} />
-                      </label>
-                      <label>Area
-                        <input value={ownerForm.area} onChange={(event) => setOwnerForm({ ...ownerForm, area: event.target.value })} maxLength={120} required />
-                      </label>
-                      <label>Alamat lengkap <span className="owner-optional">(opsional)</span>
-                        <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
-                      </label>
-                      <label>Periode harga
-                        <select value={ownerForm.price_period} onChange={(event) => setOwnerForm({ ...ownerForm, price_period: event.target.value as PricePeriod })}>
-                          <option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option>
-                        </select>
-                      </label>
-                      {ownerMode === "create" && (
-                        <>
-                          <label>Tipe kamar awal
-                            <input value={ownerForm.room_type_name} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_name: event.target.value })} maxLength={100} required />
-                          </label>
-                          <label>Harga tipe kamar (IDR)
-                            <input type="number" min="0" value={ownerForm.room_type_price} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_price: event.target.value })} required />
-                          </label>
-                        </>
-                      )}
-                      {ownerError && <p className="auth-error" role="alert">{ownerError}</p>}
-                      {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
-                      <button className="auth-submit" type="submit" disabled={ownerLoading}>{ownerLoading ? "Menyimpan…" : "Simpan listing"}</button>
-                    </form>
-
-                    {ownerMode === "edit" && editingOwnerProperty && (
-                      <>
-                        <section className="owner-inventory">
-                          <h3>Tipe kamar dan inventaris</h3>
-                          {editingOwnerProperty.room_types.map((roomType) => (
-                            <article className="owner-type-card" key={roomType.id}>
-                              <form className="owner-inline-form" onSubmit={(event) => void saveRoomType(event, roomType.id)}>
-                                <label>Tipe kamar<input name="name" defaultValue={roomType.name} maxLength={100} required /></label>
-                                <label>Harga ({PERIOD_LABELS[editingOwnerProperty.price_period]})<input name="price_amount" type="number" min="0" defaultValue={roomType.price_amount} required /></label>
-                                <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Simpan tipe</button>
-                              </form>
-                              <ul className="owner-room-list">
-                                {roomType.rooms.map((room) => (
-                                  <li key={room.id}>
-                                    <span>{room.label}</span>
-                                    <select aria-label={`Status ${room.label}`} value={room.availability_status} onChange={(event) => void changeRoomStatus(room.id, event.target.value)}>
-                                      <option value="available">Tersedia</option><option value="occupied">Terisi</option><option value="maintenance">Perawatan</option><option value="needs_reconciliation">Perlu diperiksa</option><option value="retired">Pensiun</option>
-                                    </select>
-                                  </li>
-                                ))}
-                              </ul>
-                            </article>
-                          ))}
-                          <form className="owner-inline-form" onSubmit={(event) => void createRoomType(event)}>
-                            <label>Tipe kamar baru<input value={newRoomTypeName} onChange={(event) => setNewRoomTypeName(event.target.value)} maxLength={100} required /></label>
-                            <label>Harga (IDR)<input type="number" min="0" value={newRoomTypePrice} onChange={(event) => setNewRoomTypePrice(event.target.value)} required /></label>
-                            <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah tipe</button>
-                          </form>
-                          <form className="owner-inline-form" onSubmit={(event) => void createRoom(event)}>
-                            <label>Tipe kamar unit
-                              <select value={newRoomTypeId} onChange={(event) => setNewRoomTypeId(event.target.value)} required>
-                                <option value="">Pilih tipe</option>
-                                {editingOwnerProperty.room_types.map((roomType) => <option value={roomType.id} key={roomType.id}>{roomType.name}</option>)}
-                              </select>
-                            </label>
-                            <label>Label kamar<input value={newRoomLabel} onChange={(event) => setNewRoomLabel(event.target.value)} maxLength={100} required /></label>
-                            <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah kamar</button>
-                          </form>
-                        </section>
-
-                        <section className="owner-inventory">
-                          <h3>Foto <span className="owner-optional">({editingOwnerProperty.photos.length}/10)</span></h3>
-                          <p className="owner-privacy-note">Foto draft disimpan privat dan hanya dapat ditampilkan setelah listing disetujui.</p>
-                          {editingOwnerProperty.photos.map((photo) => (
-                            <p className="owner-photo-row" key={photo.id}>
-                              <span>{photo.alt_text || "Foto listing"}{!photo.available_in_storage && <small> · perlu diunggah ulang</small>}</span>
-                              <button type="button" className="owner-edit-button" onClick={() => void deleteOwnerPhoto(photo.id)} disabled={ownerLoading}>Hapus</button>
-                            </p>
-                          ))}
-                          {editingOwnerProperty.photos.length < 10 && (
-                            <form className="owner-form" onSubmit={(event) => void uploadOwnerPhoto(event)}>
-                              <label>Unggah foto (JPEG, PNG, WebP · maks. 10 MB)
-                                <input id="owner-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
-                              </label>
-                              <label>Teks alternatif <span className="owner-optional">(opsional)</span>
-                                <input value={photoAlt} onChange={(event) => setPhotoAlt(event.target.value)} maxLength={240} />
-                              </label>
-                              <button type="submit" className="owner-edit-button" disabled={ownerLoading || !photoFile}>Simpan foto</button>
-                            </form>
-                          )}
-                        </section>
-                        {["draft", "rejected", "needs_revision"].includes(editingOwnerProperty.status) && (
-                          <button type="button" className="auth-submit" onClick={() => void submitOwnerReview()} disabled={ownerLoading}>Kirim untuk ditinjau</button>
-                        )}
-                        {editingOwnerProperty.status !== "archived" && (
-                          <button type="button" className="owner-archive-button" onClick={() => void archiveOwnerProperty()} disabled={ownerLoading}>Arsipkan listing</button>
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-                {ownerError && ownerMode === "dashboard" && <p className="auth-error" role="alert">{ownerError}</p>}
-                {ownerNotice && ownerMode === "dashboard" && <p className="auth-notice" role="status">{ownerNotice}</p>}
-              </section>
+              <Link className="auth-submit portal-account-link" to="/owner" onClick={() => authDialogRef.current?.close()}>Buka dashboard pemilik</Link>
+            )}
+            {authUser.role === "admin" && (
+              <Link className="auth-submit portal-account-link" to="/admin" onClick={() => authDialogRef.current?.close()}>Buka dashboard admin</Link>
             )}
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>

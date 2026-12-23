@@ -32,6 +32,9 @@ describe("Kostara foundation page", () => {
   function mockApi(properties = [listing]) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: false, status: 401, json: async () => ({}) };
+      }
       if (url.startsWith("/api/facilities")) {
         return { ok: true, json: async () => ({ data: [facility, parkingFacility] }) };
       }
@@ -106,7 +109,7 @@ describe("Kostara foundation page", () => {
         return Promise.resolve({ ok: true, json: async () => ({ data: [facility] }) });
       }
       if (String(input).startsWith("/api/users/me")) {
-        return Promise.resolve({ ok: false, json: async () => ({}) });
+        return Promise.resolve({ ok: false, status: 401, json: async () => ({}) });
       }
       return new Promise((resolve) => { resolveListings = resolve; });
     }));
@@ -162,7 +165,7 @@ describe("Kostara foundation page", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.startsWith("/api/users/me")) {
-        return { ok: false, json: async () => ({}) };
+        return { ok: false, status: 401, json: async () => ({}) };
       }
       if (url.startsWith("/api/facilities")) {
         return { ok: true, json: async () => ({ data: [facility] }) };
@@ -227,7 +230,7 @@ describe("Kostara foundation page", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === "/api/users/me") return { ok: false, json: async () => ({}) };
+      if (url === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
       if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
       if (url === "/api/auth/register") {
         const body = JSON.parse(String(init?.body)) as { role: string };
@@ -263,10 +266,10 @@ describe("Kostara foundation page", () => {
 
     expect(await screen.findByRole("heading", { name: "Halo, Pemilik Baru." })).toBeInTheDocument();
     expect(screen.getByText("Akun pemilik menunggu persetujuan admin.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buat listing" })).not.toBeInTheDocument();
   });
 
-  it("restores owner listings for an active owner session", async () => {
-    const user = userEvent.setup();
+  it("restores active owners to their separate dashboard", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/users/me") {
@@ -285,11 +288,34 @@ describe("Kostara foundation page", () => {
       return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
     }));
 
-    renderApp();
-    await screen.findByRole("heading", { name: "Rumah Rindang" });
-    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+    renderApp("/owner");
 
+    expect(await screen.findByRole("heading", { name: "Halo, Owner Aktif." })).toBeInTheDocument();
     expect(await screen.findByText("Kos Aktif")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Rumah Rindang" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("redirects an owner away from the admin route without requesting admin data", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 7, name: "Owner Aktif", email: "active@example.com", role: "owner", status: "active" }) };
+      }
+      if (url === "/api/owner/properties") {
+        return { ok: true, json: async () => [] };
+      }
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp("/admin");
+
+    expect(await screen.findByRole("heading", { name: "Halo, Owner Aktif." })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/admin/users?role=owner&status=pending_owner",
+      expect.anything(),
+    );
   });
 
   it("marks legacy owner photos for re-upload", async () => {
@@ -319,9 +345,8 @@ describe("Kostara foundation page", () => {
       return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
     }));
 
-    renderApp();
-    await screen.findByRole("heading", { name: "Rumah Rindang" });
-    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+    renderApp("/owner");
+    await screen.findByRole("heading", { name: "Halo, Owner Aktif." });
     await user.click(await screen.findByRole("button", { name: "Kelola" }));
 
     expect(await screen.findByText(/perlu diunggah ulang/)).toBeInTheDocument();
@@ -382,9 +407,8 @@ describe("Kostara foundation page", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    renderApp();
-    await screen.findByRole("heading", { name: "Rumah Rindang" });
-    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+    renderApp("/owner");
+    await screen.findByRole("heading", { name: "Halo, Owner Aktif." });
     await user.click(screen.getByRole("button", { name: "Buat listing" }));
     await user.type(screen.getByLabelText("Nama listing"), "Kos Baru");
     await user.type(screen.getByLabelText("Deskripsi"), "Dekat kampus");
@@ -445,11 +469,135 @@ describe("Kostara foundation page", () => {
     );
   });
 
+  it("keeps admin approval behind the admin route and reports successful approval", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      }
+      if (url === "/api/admin/users?role=owner&status=pending_owner" && init?.method !== "POST") {
+        return { ok: true, json: async () => [{ id: 9, name: "Owner Baru", email: "owner@example.com", status: "pending_owner" }] };
+      }
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-admin" }) };
+      if (url === "/api/admin/users/9/approve-owner") {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe("csrf-admin");
+        return { ok: true, json: async () => ({ id: 9, name: "Owner Baru", email: "owner@example.com", role: "owner", status: "active" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp("/admin");
+
+    expect(await screen.findByRole("heading", { name: "Persetujuan owner" })).toBeInTheDocument();
+    expect(await screen.findByText("owner@example.com")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Setujui" }));
+
+    expect(await screen.findByText("Owner Baru disetujui dan kini aktif.")).toHaveAttribute("role", "status");
+    expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
+  });
+
+  it("does not render a dashboard or request admin data for anonymous visitors", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp("/admin");
+
+    expect(await screen.findByRole("heading", { name: "Masuk untuk melanjutkan." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Masuk" }));
+    expect(await screen.findByRole("dialog")).toHaveAttribute("open");
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/api/admin/users?role=owner&status=pending_owner",
+      expect.anything(),
+    );
+  });
+
+  it("uses the authenticated role instead of an external redirect", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/auth/login") {
+        return {
+          ok: true,
+          json: async () => ({
+            user: { id: 8, name: "Pencari Aktif", email: "seeker@example.com", role: "seeker", status: "active" },
+            csrf_token: "csrf-test",
+          }),
+        };
+      }
+      if (url === "/api/properties") {
+        return { ok: true, json: async () => ({ data: [], pagination: { page: 1, limit: 12, total: 0, pages: 0 } }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    renderApp("/admin?redirect=https://evil.example");
+    await user.click(await screen.findByRole("button", { name: "Masuk" }));
+    await user.type(screen.getByLabelText("Email"), "seeker@example.com");
+    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
+
+    expect(await screen.findByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Masuk untuk melanjutkan." })).not.toBeInTheDocument();
+  });
+
+  it("shows a clear error when the admin queue cannot load", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      }
+      if (url === "/api/admin/users?role=owner&status=pending_owner") {
+        return { ok: false, json: async () => ({ detail: "Unavailable" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    renderApp("/admin");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Antrean owner belum dapat dimuat");
+    expect(screen.getByRole("button", { name: "Coba muat ulang" })).toBeInTheDocument();
+    expect(screen.queryByText("Tidak ada owner yang menunggu persetujuan.")).not.toBeInTheDocument();
+  });
+
+  it("keeps a pending owner in the queue when approval fails", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      }
+      if (url === "/api/admin/users?role=owner&status=pending_owner") {
+        return { ok: true, json: async () => [{ id: 9, name: "Owner Baru", email: "owner@example.com", status: "pending_owner" }] };
+      }
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-admin" }) };
+      if (url === "/api/admin/users/9/approve-owner") {
+        return { ok: false, json: async () => ({ detail: "Approval conflict" }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    }));
+
+    renderApp("/admin");
+    await user.click(await screen.findByRole("button", { name: "Setujui" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Akun owner belum dapat disetujui");
+    expect(screen.getByText("owner@example.com")).toBeInTheDocument();
+    expect(screen.queryByText(/disetujui dan kini aktif/)).not.toBeInTheDocument();
+  });
+
   it("logs out with the session CSRF token and returns to signed-out state", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === "/api/users/me") return { ok: false, json: async () => ({}) };
+      if (url === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
       if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
       if (url === "/api/auth/login") {
         return {
@@ -475,6 +623,7 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getByLabelText("Email"), "seeker@example.com");
     await user.type(screen.getByLabelText("Password"), "valid-password-123");
     await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
+    await user.click(await screen.findByRole("button", { name: "Pencari Aktif" }));
     expect(await screen.findByRole("heading", { name: "Halo, Pencari Aktif." })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Keluar" }));

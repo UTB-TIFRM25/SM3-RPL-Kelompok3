@@ -366,9 +366,12 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         enforce_csrf(request, request.state.csrf_token)
         return user
 
-    def admin_csrf(request: Request, user: User = Depends(current_user)) -> User:
+    def admin_user(user: User = Depends(current_user)) -> User:
         if user.role != "admin":
             raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+
+    def admin_csrf(request: Request, user: User = Depends(admin_user)) -> User:
         enforce_csrf(request, request.state.csrf_token)
         return user
 
@@ -465,6 +468,26 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             session.commit()
             session.refresh(persisted)
             return _user_payload(persisted)
+
+    @app.get("/admin/users", tags=["auth"])
+    def list_pending_owners(
+        response: Response,
+        role: Literal["owner"] = "owner",
+        status: Literal["pending_owner"] = "pending_owner",
+        admin: User = Depends(admin_user),
+    ) -> list[dict[str, object]]:
+        del admin
+        response.headers["Cache-Control"] = "private, no-store"
+        with Session(database_engine) as session:
+            users = session.scalars(
+                select(User)
+                .where(User.role == role, User.status == status)
+                .order_by(User.id)
+            ).all()
+            return [
+                {"id": user.id, "name": user.name, "email": user.email, "status": user.status}
+                for user in users
+            ]
 
     @app.post("/admin/users/{user_id}/approve-owner", tags=["auth"])
     def approve_owner(user_id: int, admin: User = Depends(admin_csrf)) -> dict[str, object]:

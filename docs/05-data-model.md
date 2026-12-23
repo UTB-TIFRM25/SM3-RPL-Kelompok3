@@ -74,7 +74,7 @@ Metadata foto; file sebenarnya disimpan di object storage.
 
 ### audit_events
 - `id`, `actor_id`, `property_id`, `action`, `changed_fields`, `created_at`.
-- Tidak menyimpan nilai lama/baru, password, token, atau credential. Retensi ditentukan pada SPEC-040.
+- Tidak menyimpan nilai lama/baru, password, token, atau credential. Retensi ditentukan pada SPEC-050.
 
 ### Data publik awal SPEC-010
 
@@ -135,7 +135,7 @@ erDiagram
 - Jangan menyimpan koordinat sebagai string jika perlu pencarian spasial.
 
 ## 4. Pertanyaan desain data
-1. Retensi audit event diputuskan pada SPEC-040.
+1. Retensi audit event diputuskan pada SPEC-050.
 2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
 3. Apakah fasilitas memiliki katalog global atau teks bebas?
 4. Apakah pengguna boleh memiliki lebih dari satu role?

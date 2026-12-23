@@ -1,9 +1,9 @@
 # Implementation Log — SPEC-050
 
-**Spec:** [Hardening dan Kesiapan Pilot](../specs/SPEC-050-pilot-readiness.md)
-**Status:** Not started; menunggu implementasi MVP
+**Spec:** [Moderasi dan Audit](../specs/SPEC-050-moderation.md)
+**Status:** Not started; blocked pada kebijakan moderasi
 **Implementer:** belum ditetapkan
 
 ## Riwayat
 
-Belum ada implementasi atau bukti kesiapan pilot yang dicatat.
+Belum ada implementasi yang dicatat. Screenshot/mockup moderasi bukan bukti kontrol akses atau audit trail yang bekerja.

@@ -21,6 +21,7 @@ Base path usulan: `/api/v1`
 | GET | `/auth/csrf` | Publik/pengguna login | Mengambil token CSRF untuk sesi aktif |
 | GET | `/users/me` | Pengguna login | Profil pengguna saat ini |
 | PATCH | `/users/me` | Pengguna login | Memperbarui nama tampilan saja |
+| GET | `/admin/users?role=owner&status=pending_owner` | Admin | Mengembalikan akun owner pending dengan field `id`, `name`, `email`, `status` |
 | POST | `/admin/users/{userId}/approve-owner` | Admin | Mengaktifkan akun pemilik pending |
 
 Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Login/register diberi rate limit.
