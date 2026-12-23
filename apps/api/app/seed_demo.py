@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Facility, Property, PropertyPhoto, Room
+from app.db.models import Facility, Property, PropertyPhoto, Room, RoomType
 from app.main import DEFAULT_DATABASE_URL
 
 SAMPLE_PROPERTIES = (
@@ -103,28 +103,39 @@ def seed_demo() -> int:
                 facilities.append(facility)
 
             total, available = sample["rooms"]
-            session.add(
-                Property(
-                    name=sample["name"],
-                    description=sample["description"],
-                    area=sample["area"],
-                    address_text=sample["address_text"],
-                    price_amount=sample["price_amount"],
-                    price_period=sample["price_period"],
-                    currency="IDR",
-                    status="approved",
-                    is_demo=True,
-                    facilities=facilities,
-                    rooms=[
-                        Room(
-                            name="Kamar standar", quantity_total=total, quantity_available=available
-                        )
-                    ],
-                    photos=[
-                        PropertyPhoto(image_url=sample["photo_url"], alt_text=sample["photo_alt"])
-                    ],
+            property_record = Property(
+                name=sample["name"],
+                description=sample["description"],
+                area=sample["area"],
+                address_text=sample["address_text"],
+                price_amount=sample["price_amount"],
+                price_period=sample["price_period"],
+                currency="IDR",
+                status="approved",
+                is_demo=True,
+                facilities=facilities,
+            )
+            room_type = RoomType(
+                name="Kamar standar",
+                price_amount=sample["price_amount"],
+            )
+            property_record.room_types.append(room_type)
+            property_record.rooms.extend(
+                Room(
+                    property=property_record,
+                    room_type=room_type,
+                    label=f"Kamar {unit:02d}",
+                    availability_status="available" if unit <= available else "occupied",
+                )
+                for unit in range(1, total + 1)
+            )
+            property_record.photos.append(
+                PropertyPhoto(
+                    legacy_url=sample["photo_url"],
+                    alt_text=sample["photo_alt"],
                 )
             )
+            session.add(property_record)
             created += 1
         session.commit()
 

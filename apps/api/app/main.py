@@ -1,13 +1,17 @@
+import logging
 import os
+import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from math import ceil
+from pathlib import PurePath
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from sqlalchemy import Engine, create_engine, func, or_, select, text
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from sqlalchemy import Engine, and_, create_engine, func, or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.auth import (
     SESSION_COOKIE_NAME,
@@ -26,34 +30,55 @@ from app.auth import (
     verify_password,
 )
 from app.db.models import (
+    AuditEvent,
     AuthSession,
     Facility,
     Property,
     PropertyPhoto,
     Room,
+    RoomType,
     User,
     property_facilities,
 )
+from app.photo_validation import InvalidPhoto, validate_photo
 from app.schemas import (
     FacilityOut,
     FacilityPage,
     PaginationOut,
     PricePeriod,
+    PropertyCreate,
     PropertyDetail,
     PropertyPage,
     PropertySummary,
+    PropertyUpdate,
+    RoomCreate,
+    RoomTypeInput,
+    RoomTypeUpdate,
+    RoomUpdate,
 )
+from app.storage import PhotoStorage, configured_photo_storage
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://kostara:local-dev-only@127.0.0.1:5432/kostara"
+logger = logging.getLogger(__name__)
 
 
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None = None) -> FastAPI:
     database_engine = engine or create_engine(
         os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL),
         pool_pre_ping=True,
     )
     app = FastAPI(title="Kostara API", version="0.1.0")
     app.state.database_engine = database_engine
+    app.state.photo_storage = (
+        photo_storage if photo_storage is not None else configured_photo_storage()
+    )
+
+    @app.middleware("http")
+    async def private_owner_responses(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/owner/"):
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @app.get("/health", tags=["health"])
     def health() -> dict[str, object]:
@@ -86,6 +111,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             raise HTTPException(
                 status_code=422, detail="price_period is required with a price range"
             )
+        if sort in {"price_asc", "price_desc"} and price_period is None:
+            raise HTTPException(
+                status_code=422, detail="price_period is required for price sorting"
+            )
 
         conditions = [Property.status == "approved"]
         if q:
@@ -102,10 +131,13 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             conditions.append(Property.area.ilike(area_pattern, escape="\\"))
         if price_period:
             conditions.append(Property.price_period == price_period)
+        matching_type = select(RoomType.id).where(RoomType.property_id == Property.id)
         if min_price is not None:
-            conditions.append(Property.price_amount >= min_price)
+            matching_type = matching_type.where(RoomType.price_amount >= min_price)
         if max_price is not None:
-            conditions.append(Property.price_amount <= max_price)
+            matching_type = matching_type.where(RoomType.price_amount <= max_price)
+        if min_price is not None or max_price is not None:
+            conditions.append(matching_type.exists())
 
         with Session(database_engine) as session:
             selected_facilities = sorted(set(facility_ids or []))
@@ -135,10 +167,23 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             total = (
                 session.scalar(select(func.count()).select_from(Property).where(*conditions)) or 0
             )
+            matching_price = select(func.min(RoomType.price_amount)).where(
+                RoomType.property_id == Property.id
+            )
+            if min_price is not None:
+                matching_price = matching_price.where(RoomType.price_amount >= min_price)
+            if max_price is not None:
+                matching_price = matching_price.where(RoomType.price_amount <= max_price)
             ordering = {
                 "newest": (Property.updated_at.desc(), Property.id.desc()),
-                "price_asc": (Property.price_amount.asc(), Property.id.asc()),
-                "price_desc": (Property.price_amount.desc(), Property.id.desc()),
+                "price_asc": (
+                    matching_price.scalar_subquery().asc(),
+                    Property.id.asc(),
+                ),
+                "price_desc": (
+                    matching_price.scalar_subquery().desc(),
+                    Property.id.desc(),
+                ),
             }[sort]
             properties = session.scalars(
                 select(Property)
@@ -147,7 +192,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 .offset((page - 1) * limit)
                 .limit(limit)
             ).all()
-            summaries = _property_summaries(session, properties)
+            summaries = _property_summaries(session, properties, app.state.photo_storage)
 
         return PropertyPage(
             data=summaries,
@@ -160,7 +205,9 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         )
 
     @app.get("/properties/{property_id}", response_model=PropertyDetail, tags=["properties"])
-    def get_property(property_id: int) -> PropertyDetail:
+    def get_property(property_id: int, request: Request, response: Response) -> PropertyDetail:
+        response.headers["Cache-Control"] = "private, no-store"
+        user = optional_active_user(request)
         with Session(database_engine) as session:
             property_record = session.scalar(
                 select(Property).where(Property.id == property_id, Property.status == "approved")
@@ -168,26 +215,50 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             if property_record is None:
                 raise HTTPException(status_code=404, detail="Property not found")
 
-            summary = _property_summaries(session, [property_record])[0]
+            summary = _property_summaries(session, [property_record], app.state.photo_storage)[0]
             photos = session.scalars(
                 select(PropertyPhoto)
                 .where(PropertyPhoto.property_id == property_id)
                 .order_by(PropertyPhoto.sort_order, PropertyPhoto.id)
             ).all()
-            rooms = session.scalars(
-                select(Room).where(Room.property_id == property_id).order_by(Room.name, Room.id)
+            room_counts = session.execute(
+                select(
+                    RoomType.id,
+                    RoomType.name,
+                    RoomType.price_amount,
+                    func.count(Room.id).filter(Room.availability_status != "retired"),
+                    func.count(Room.id).filter(Room.availability_status == "available"),
+                )
+                .outerjoin(
+                    Room,
+                    and_(Room.room_type_id == RoomType.id, Room.property_id == property_id),
+                )
+                .where(RoomType.property_id == property_id)
+                .group_by(RoomType.id, RoomType.name)
+                .order_by(RoomType.name, RoomType.id)
             ).all()
 
             return PropertyDetail(
-                **summary.model_dump(),
-                photos=[{"url": photo.image_url, "alt": photo.alt_text} for photo in photos],
+                **(
+                    summary.model_dump()
+                    | {"address_text": property_record.address_text if user else None}
+                ),
+                photos=[
+                    {
+                        "url": app.state.photo_storage.read_url(photo.storage_key),
+                        "alt": photo.alt_text,
+                    }
+                    for photo in photos
+                    if photo.storage_key and app.state.photo_storage is not None
+                ],
                 rooms=[
                     {
-                        "name": room.name,
-                        "quantity_total": room.quantity_total,
-                        "quantity_available": room.quantity_available,
+                        "name": name,
+                        "price_amount": price_amount,
+                        "quantity_total": total,
+                        "quantity_available": available,
                     }
-                    for room in rooms
+                    for _room_type_id, name, price_amount, total, available in room_counts
                 ],
             )
 
@@ -306,6 +377,53 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             raise HTTPException(status_code=403, detail="Approved owner account required")
         return user
 
+    def owner_csrf(request: Request, user: User = Depends(approved_owner)) -> User:
+        enforce_csrf(request, request.state.csrf_token)
+        return user
+
+    def owned_property(session: Session, property_id: int, owner: User) -> Property:
+        property_record = session.scalar(
+            select(Property).where(
+                Property.id == property_id,
+                Property.owner_id == owner.id,
+            )
+        )
+        if property_record is None:
+            raise HTTPException(status_code=404, detail="Property not found")
+        return property_record
+
+    def lock_owned_property(session: Session, property_id: int, owner: User) -> Property:
+        property_record = session.scalar(
+            select(Property)
+            .where(Property.id == property_id, Property.owner_id == owner.id)
+            .with_for_update()
+        )
+        if property_record is None:
+            raise HTTPException(status_code=404, detail="Property not found")
+        return property_record
+
+    def record_change(
+        session: Session,
+        property_record: Property,
+        actor: User,
+        action: str,
+        changed_fields: list[str],
+    ) -> None:
+        session.add(
+            AuditEvent(
+                actor_id=actor.id,
+                property_id=property_record.id,
+                action=action,
+                changed_fields=sorted(set(changed_fields)),
+            )
+        )
+
+    def require_storage() -> PhotoStorage:
+        storage = app.state.photo_storage
+        if storage is None:
+            raise HTTPException(status_code=503, detail="Photo storage is not configured")
+        return storage
+
     @app.get("/auth/csrf", tags=["auth"])
     def get_csrf_token(
         request: Request, response: Response, user: User = Depends(current_user)
@@ -361,32 +479,501 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             return _user_payload(user)
 
     @app.get("/owner/properties", tags=["owner"])
-    def list_owner_properties(owner: User = Depends(approved_owner)) -> list[dict[str, object]]:
+    def list_owner_properties(
+        response: Response, owner: User = Depends(approved_owner)
+    ) -> list[dict[str, object]]:
+        response.headers["Cache-Control"] = "private, no-store"
         with Session(database_engine) as session:
             properties = session.scalars(
                 select(Property).where(Property.owner_id == owner.id).order_by(Property.id)
             ).all()
-            return [_owner_property_payload(property_record) for property_record in properties]
+            return [
+                _owner_property_payload(session, property_record) for property_record in properties
+            ]
 
     @app.get("/owner/properties/{property_id}", tags=["owner"])
     def get_owner_property(
-        property_id: int, owner: User = Depends(approved_owner)
+        property_id: int, response: Response, owner: User = Depends(approved_owner)
+    ) -> dict[str, object]:
+        response.headers["Cache-Control"] = "private, no-store"
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            return _owner_property_payload(session, property_record)
+
+    @app.post("/owner/properties", status_code=201, tags=["owner"])
+    def create_owner_property(
+        payload: PropertyCreate, owner: User = Depends(owner_csrf)
     ) -> dict[str, object]:
         with Session(database_engine) as session:
-            property_record = session.scalar(
-                select(Property).where(
-                    Property.id == property_id,
-                    Property.owner_id == owner.id,
+            property_record = Property(
+                owner_id=owner.id,
+                name=payload.name,
+                description=payload.description,
+                area=payload.area,
+                address_text=payload.address_text,
+                price_amount=min(room_type.price_amount for room_type in payload.room_types),
+                price_period=payload.price_period,
+                status="draft",
+                is_demo=False,
+            )
+            property_record.room_types = [
+                RoomType(name=room_type.name, price_amount=room_type.price_amount)
+                for room_type in payload.room_types
+            ]
+            session.add(property_record)
+            try:
+                session.flush()
+                record_change(
+                    session,
+                    property_record,
+                    owner,
+                    "property.created",
+                    ["name", "description", "area", "address_text", "price_period", "room_types"],
+                )
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Duplicate room type name") from None
+            session.refresh(property_record)
+            return _owner_property_payload(session, property_record)
+
+    @app.patch("/owner/properties/{property_id}", tags=["owner"])
+    def update_owner_property(
+        property_id: int,
+        payload: PropertyUpdate,
+        owner: User = Depends(owner_csrf),
+    ) -> dict[str, object]:
+        fields = payload.model_dump(exclude_unset=True)
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            if any(
+                value is None and field in {"name", "description", "area", "price_period"}
+                for field, value in fields.items()
+            ):
+                raise HTTPException(
+                    status_code=422, detail="Required property fields cannot be null"
+                )
+            changed_fields = [
+                field for field, value in fields.items() if getattr(property_record, field) != value
+            ]
+            for field in changed_fields:
+                setattr(property_record, field, fields[field])
+            if changed_fields:
+                _mark_content_changed(property_record)
+                record_change(
+                    session,
+                    property_record,
+                    owner,
+                    "property.updated",
+                    changed_fields,
+                )
+            session.commit()
+            session.refresh(property_record)
+            return _owner_property_payload(session, property_record)
+
+    @app.post("/owner/properties/{property_id}/archive", tags=["owner"])
+    def archive_owner_property(
+        property_id: int, owner: User = Depends(owner_csrf)
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            if property_record.status == "archived":
+                raise HTTPException(status_code=409, detail="Property is already archived")
+            property_record.status = "archived"
+            record_change(session, property_record, owner, "property.archived", ["status"])
+            session.commit()
+            return _owner_property_payload(session, property_record)
+
+    @app.post("/owner/properties/{property_id}/room-types", status_code=201, tags=["owner"])
+    def create_room_type(
+        property_id: int,
+        payload: RoomTypeInput,
+        owner: User = Depends(owner_csrf),
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            room_type = RoomType(
+                property_id=property_id,
+                name=payload.name,
+                price_amount=payload.price_amount,
+            )
+            session.add(room_type)
+            try:
+                session.flush()
+                _sync_property_price(session, property_record)
+                _mark_content_changed(property_record)
+                record_change(
+                    session,
+                    property_record,
+                    owner,
+                    "room_type.created",
+                    ["room_types", "room_types.name", "room_types.price_amount"],
+                )
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(
+                    status_code=409, detail="Room type name already exists"
+                ) from None
+            return {
+                "id": room_type.id,
+                "name": room_type.name,
+                "price_amount": room_type.price_amount,
+            }
+
+    @app.patch("/owner/properties/{property_id}/room-types/{room_type_id}", tags=["owner"])
+    def update_room_type(
+        property_id: int,
+        room_type_id: int,
+        payload: RoomTypeUpdate,
+        owner: User = Depends(owner_csrf),
+    ) -> dict[str, object]:
+        fields = payload.model_dump(exclude_unset=True)
+        if not fields:
+            raise HTTPException(status_code=422, detail="At least one field is required")
+        if any(value is None for value in fields.values()):
+            raise HTTPException(status_code=422, detail="Room type fields cannot be null")
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            room_type = session.scalar(
+                select(RoomType).where(
+                    RoomType.id == room_type_id,
+                    RoomType.property_id == property_id,
                 )
             )
-            if property_record is None:
-                raise HTTPException(status_code=404, detail="Property not found")
-            return _owner_property_payload(property_record)
+            if room_type is None:
+                raise HTTPException(status_code=404, detail="Room type not found")
+            changed_fields = [
+                field for field, value in fields.items() if getattr(room_type, field) != value
+            ]
+            for field in changed_fields:
+                setattr(room_type, field, fields[field])
+            if changed_fields:
+                _sync_property_price(session, property_record)
+                _mark_content_changed(property_record)
+                record_change(
+                    session,
+                    property_record,
+                    owner,
+                    "room_type.updated",
+                    [f"room_types.{field}" for field in changed_fields],
+                )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(
+                    status_code=409, detail="Room type name already exists"
+                ) from None
+            return {
+                "id": room_type.id,
+                "name": room_type.name,
+                "price_amount": room_type.price_amount,
+            }
+
+    @app.delete(
+        "/owner/properties/{property_id}/room-types/{room_type_id}", status_code=204, tags=["owner"]
+    )
+    def delete_room_type(
+        property_id: int,
+        room_type_id: int,
+        owner: User = Depends(owner_csrf),
+    ) -> Response:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            room_type = session.scalar(
+                select(RoomType).where(
+                    RoomType.id == room_type_id,
+                    RoomType.property_id == property_id,
+                )
+            )
+            if room_type is None:
+                raise HTTPException(status_code=404, detail="Room type not found")
+            if session.scalar(select(Room.id).where(Room.room_type_id == room_type_id).limit(1)):
+                raise HTTPException(status_code=409, detail="Room type still has rooms")
+            session.delete(room_type)
+            _sync_property_price(session, property_record, excluded_type_id=room_type_id)
+            _mark_content_changed(property_record)
+            record_change(session, property_record, owner, "room_type.deleted", ["room_types"])
+            session.commit()
+        return Response(status_code=204)
+
+    @app.post("/owner/properties/{property_id}/rooms", status_code=201, tags=["owner"])
+    def create_room(
+        property_id: int,
+        payload: RoomCreate,
+        owner: User = Depends(owner_csrf),
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            room_type = session.scalar(
+                select(RoomType).where(
+                    RoomType.id == payload.room_type_id,
+                    RoomType.property_id == property_id,
+                )
+            )
+            if room_type is None:
+                raise HTTPException(status_code=404, detail="Room type not found")
+            room = Room(
+                property_id=property_id,
+                room_type_id=room_type.id,
+                label=payload.label,
+                availability_status="available",
+            )
+            session.add(room)
+            property_record.last_availability_update_at = datetime.now(UTC)
+            record_change(
+                session,
+                property_record,
+                owner,
+                "room.created",
+                ["rooms", "rooms.label", "rooms.availability_status"],
+            )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Room label already exists") from None
+            session.refresh(room)
+            return _owner_room_payload(room)
+
+    @app.patch("/owner/properties/{property_id}/rooms/{room_id}", tags=["owner"])
+    def update_room(
+        property_id: int,
+        room_id: int,
+        payload: RoomUpdate,
+        owner: User = Depends(owner_csrf),
+    ) -> dict[str, object]:
+        fields = payload.model_dump(exclude_unset=True)
+        if not fields:
+            raise HTTPException(status_code=422, detail="At least one field is required")
+        if any(value is None for value in fields.values()):
+            raise HTTPException(status_code=422, detail="Room fields cannot be null")
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            room = session.scalar(
+                select(Room).where(Room.id == room_id, Room.property_id == property_id)
+            )
+            if room is None:
+                raise HTTPException(status_code=404, detail="Room not found")
+            if room.availability_status == "retired" and fields.get("availability_status") not in (
+                None,
+                "retired",
+            ):
+                raise HTTPException(status_code=409, detail="Retired rooms cannot be reactivated")
+            changed_fields = [
+                field for field, value in fields.items() if getattr(room, field) != value
+            ]
+            for field in changed_fields:
+                setattr(room, field, fields[field])
+            if "availability_status" in changed_fields:
+                property_record.last_availability_update_at = datetime.now(UTC)
+            if changed_fields:
+                record_change(
+                    session,
+                    property_record,
+                    owner,
+                    "room.updated",
+                    [f"rooms.{field}" for field in changed_fields],
+                )
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Room label already exists") from None
+            return _owner_room_payload(room)
+
+    @app.post("/owner/properties/{property_id}/submit-review", tags=["owner"])
+    def submit_review(property_id: int, owner: User = Depends(owner_csrf)) -> dict[str, object]:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            has_priced_type = session.scalar(
+                select(RoomType.id).where(RoomType.property_id == property_id).limit(1)
+            )
+            has_reconciled_room = session.scalar(
+                select(Room.id)
+                .where(
+                    Room.property_id == property_id,
+                    Room.availability_status.in_(("available", "occupied", "maintenance")),
+                )
+                .limit(1)
+            )
+            if (
+                not property_record.name.strip()
+                or not property_record.description.strip()
+                or not property_record.area.strip()
+            ):
+                raise HTTPException(
+                    status_code=422, detail="Name, description, and area are required"
+                )
+            if not has_priced_type or not has_reconciled_room:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Add a priced room type and at least one reconciled room before review",
+                )
+            if property_record.status not in {"draft", "rejected", "needs_revision"}:
+                raise HTTPException(
+                    status_code=409, detail="Property cannot be submitted for review"
+                )
+            property_record.status = "pending_review"
+            record_change(session, property_record, owner, "property.submitted", ["status"])
+            session.commit()
+            return _owner_property_payload(session, property_record)
+
+    @app.post("/owner/properties/{property_id}/photos", status_code=201, tags=["owner"])
+    async def upload_photo(
+        property_id: int,
+        request: Request,
+        owner: User = Depends(owner_csrf),
+        filename: str = Header(alias="X-Photo-Filename"),
+    ) -> dict[str, object]:
+        media_type = request.headers.get("content-type", "")
+        content = bytearray()
+        async for chunk in request.stream():
+            content.extend(chunk)
+            if len(content) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=413, detail="Photo exceeds the 10 MB limit")
+        if len(content) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Photo exceeds the 10 MB limit")
+        try:
+            normalized_type = validate_photo(bytes(content), media_type, filename)
+        except InvalidPhoto as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+        with Session(database_engine) as session:
+            owned_property(session, property_id, owner)
+            if (
+                session.scalar(
+                    select(func.count())
+                    .select_from(PropertyPhoto)
+                    .where(PropertyPhoto.property_id == property_id)
+                )
+                >= 10
+            ):
+                raise HTTPException(status_code=422, detail="A listing may have at most 10 photos")
+        storage = require_storage()
+        extension = PurePath(filename).suffix.lower()
+        key = f"properties/{property_id}/{uuid.uuid4().hex}{extension}"
+        try:
+            await run_in_threadpool(storage.put, key, bytes(content), normalized_type)
+        except Exception as error:
+            logger.error("Photo storage upload failed (%s)", type(error).__name__)
+            raise HTTPException(status_code=502, detail="Photo storage is unavailable") from None
+
+        try:
+            with Session(database_engine) as session:
+                property_record = lock_owned_property(session, property_id, owner)
+                if (
+                    session.scalar(
+                        select(func.count())
+                        .select_from(PropertyPhoto)
+                        .where(PropertyPhoto.property_id == property_id)
+                    )
+                    >= 10
+                ):
+                    raise HTTPException(
+                        status_code=422, detail="A listing may have at most 10 photos"
+                    )
+                photo = PropertyPhoto(
+                    property_id=property_id,
+                    storage_key=key,
+                    alt_text=request.headers.get("X-Photo-Alt", "")[:240],
+                    sort_order=session.scalar(
+                        select(func.coalesce(func.max(PropertyPhoto.sort_order), -1)).where(
+                            PropertyPhoto.property_id == property_id
+                        )
+                    )
+                    + 1,
+                )
+                session.add(photo)
+                _mark_content_changed(property_record)
+                record_change(session, property_record, owner, "photo.created", ["photos"])
+                session.commit()
+                session.refresh(photo)
+                return {
+                    "id": photo.id,
+                    "alt_text": photo.alt_text,
+                    "created_at": photo.created_at,
+                }
+        except HTTPException:
+            try:
+                await run_in_threadpool(storage.delete, key)
+            except Exception as error:
+                logger.error("Photo upload cleanup failed (%s)", type(error).__name__)
+            raise
+        except Exception as error:
+            try:
+                await run_in_threadpool(storage.delete, key)
+            except Exception as cleanup_error:
+                logger.error("Photo upload cleanup failed (%s)", type(cleanup_error).__name__)
+            logger.error("Photo metadata save failed (%s)", type(error).__name__)
+            raise HTTPException(status_code=502, detail="Photo could not be saved") from None
+
+    @app.delete(
+        "/owner/properties/{property_id}/photos/{photo_id}", status_code=204, tags=["owner"]
+    )
+    def delete_photo(
+        property_id: int,
+        photo_id: int,
+        owner: User = Depends(owner_csrf),
+    ) -> Response:
+        with Session(database_engine) as session:
+            property_record = owned_property(session, property_id, owner)
+            photo = session.scalar(
+                select(PropertyPhoto).where(
+                    PropertyPhoto.id == photo_id,
+                    PropertyPhoto.property_id == property_id,
+                )
+            )
+            if photo is None:
+                raise HTTPException(status_code=404, detail="Photo not found")
+            storage = require_storage()
+            key = photo.storage_key
+            session.delete(photo)
+            _mark_content_changed(property_record)
+            record_change(session, property_record, owner, "photo.deleted", ["photos"])
+            session.commit()
+        if key:
+            try:
+                storage.delete(key)
+            except Exception as error:
+                logger.error("Photo storage delete failed (%s)", type(error).__name__)
+        return Response(status_code=204)
 
     return app
 
 
-def _property_summaries(session: Session, properties: list[Property]) -> list[PropertySummary]:
+def optional_active_user(request: Request) -> User | None:
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not raw_token:
+        return None
+    with Session(request.app.state.database_engine) as session:
+        auth_session = session.scalar(
+            select(AuthSession).where(AuthSession.token_hash == token_hash(raw_token))
+        )
+        if auth_session is None:
+            return None
+        expires_at = auth_session.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if expires_at <= datetime.now(UTC):
+            return None
+        user = session.get(User, auth_session.user_id)
+        if user is None or user.status != "active":
+            return None
+        return User(
+            id=user.id,
+            name=user.name,
+            email=user.email,
+            role=user.role,
+            status=user.status,
+        )
+
+
+def _property_summaries(
+    session: Session,
+    properties: list[Property],
+    storage: PhotoStorage | None,
+) -> list[PropertySummary]:
     property_ids = [property_record.id for property_record in properties]
     if not property_ids:
         return []
@@ -403,15 +990,28 @@ def _property_summaries(session: Session, properties: list[Property]) -> list[Pr
 
     available_by_property = dict(
         session.execute(
-            select(Room.property_id, func.coalesce(func.sum(Room.quantity_available), 0))
-            .where(Room.property_id.in_(property_ids))
+            select(Room.property_id, func.count(Room.id))
+            .where(
+                Room.property_id.in_(property_ids),
+                Room.availability_status == "available",
+            )
             .group_by(Room.property_id)
+        ).all()
+    )
+    cheapest_by_property = dict(
+        session.execute(
+            select(RoomType.property_id, func.min(RoomType.price_amount))
+            .where(RoomType.property_id.in_(property_ids))
+            .group_by(RoomType.property_id)
         ).all()
     )
     photos_by_property: dict[int, PropertyPhoto] = {}
     photo_rows = session.scalars(
         select(PropertyPhoto)
-        .where(PropertyPhoto.property_id.in_(property_ids))
+        .where(
+            PropertyPhoto.property_id.in_(property_ids),
+            PropertyPhoto.storage_key.is_not(None),
+        )
         .order_by(PropertyPhoto.sort_order, PropertyPhoto.id)
     ).all()
     for photo in photo_rows:
@@ -426,15 +1026,22 @@ def _property_summaries(session: Session, properties: list[Property]) -> list[Pr
                 name=property_record.name,
                 description=property_record.description,
                 area=property_record.area,
-                address_text=property_record.address_text,
-                price_amount=property_record.price_amount,
+                address_text=None,
+                price_amount=cheapest_by_property.get(
+                    property_record.id, property_record.price_amount
+                ),
                 currency=property_record.currency,
                 price_period=property_record.price_period,
                 available_rooms=available_by_property.get(property_record.id, 0),
                 facilities=facilities_by_property[property_record.id],
-                photo_url=photo.image_url if photo else None,
+                photo_url=(
+                    storage.read_url(photo.storage_key)
+                    if photo and photo.storage_key and storage
+                    else None
+                ),
                 photo_alt=photo.alt_text if photo else None,
                 updated_at=property_record.updated_at,
+                last_availability_update_at=property_record.last_availability_update_at,
                 is_demo=property_record.is_demo,
             )
         )
@@ -451,15 +1058,77 @@ def _user_payload(user: User) -> dict[str, object]:
     }
 
 
-def _owner_property_payload(property_record: Property) -> dict[str, object]:
+def _mark_content_changed(property_record: Property) -> None:
+    property_record.updated_at = datetime.now(UTC)
+    if property_record.status == "approved":
+        property_record.status = "pending_review"
+
+
+def _sync_property_price(
+    session: Session, property_record: Property, excluded_type_id: int | None = None
+) -> None:
+    prices = select(func.min(RoomType.price_amount)).where(
+        RoomType.property_id == property_record.id
+    )
+    if excluded_type_id is not None:
+        prices = prices.where(RoomType.id != excluded_type_id)
+    property_record.price_amount = session.scalar(prices) or 0
+
+
+def _owner_room_payload(room: Room) -> dict[str, object]:
+    return {
+        "id": room.id,
+        "room_type_id": room.room_type_id,
+        "label": room.label,
+        "availability_status": room.availability_status,
+    }
+
+
+def _owner_property_payload(session: Session, property_record: Property) -> dict[str, object]:
+    room_types = session.scalars(
+        select(RoomType)
+        .where(RoomType.property_id == property_record.id)
+        .order_by(RoomType.name, RoomType.id)
+    ).all()
+    rooms = session.scalars(
+        select(Room).where(Room.property_id == property_record.id).order_by(Room.label, Room.id)
+    ).all()
+    rooms_by_type: dict[int, list[dict[str, object]]] = defaultdict(list)
+    for room in rooms:
+        rooms_by_type[room.room_type_id].append(_owner_room_payload(room))
+    photos = session.scalars(
+        select(PropertyPhoto)
+        .where(PropertyPhoto.property_id == property_record.id)
+        .order_by(PropertyPhoto.sort_order, PropertyPhoto.id)
+    ).all()
     return {
         "id": property_record.id,
         "owner_id": property_record.owner_id,
         "name": property_record.name,
+        "description": property_record.description,
         "area": property_record.area,
+        "address_text": property_record.address_text,
         "price_amount": property_record.price_amount,
         "price_period": property_record.price_period,
         "status": property_record.status,
+        "room_types": [
+            {
+                "id": room_type.id,
+                "name": room_type.name,
+                "price_amount": room_type.price_amount,
+                "rooms": rooms_by_type[room_type.id],
+            }
+            for room_type in room_types
+        ],
+        "photos": [
+            {
+                "id": photo.id,
+                "alt_text": photo.alt_text,
+                "created_at": photo.created_at,
+                "available_in_storage": photo.storage_key is not None,
+            }
+            for photo in photos
+        ],
     }
 
 

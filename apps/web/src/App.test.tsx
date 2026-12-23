@@ -36,7 +36,7 @@ describe("Kostara foundation page", () => {
         return { ok: true, json: async () => ({ data: [facility, parkingFacility] }) };
       }
       if (url.startsWith("/api/properties/10")) {
-        return { ok: true, json: async () => ({ ...listing, photos: [{ url: listing.photo_url, alt: listing.photo_alt }], rooms: [{ name: "Standard", quantity_total: 4, quantity_available: 2 }] }) };
+        return { ok: true, json: async () => ({ ...listing, photos: [{ url: listing.photo_url, alt: listing.photo_alt }], rooms: [{ name: "Standard", price_amount: listing.price_amount, quantity_total: 4, quantity_available: 2 }] }) };
       }
       return { ok: true, json: async () => ({ data: properties, pagination: { page: 1, limit: 12, total: properties.length, pages: properties.length ? 1 : 0 } }) };
     });
@@ -127,7 +127,7 @@ describe("Kostara foundation page", () => {
     renderApp();
     await user.click(await screen.findByRole("button", { name: "Lihat detail Rumah Rindang" }));
 
-    expect(await screen.findByRole("heading", { name: "Ketersediaan kamar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tipe dan ketersediaan kamar" })).toBeInTheDocument();
     expect(screen.getByText("2 dari 4 tersedia")).toBeInTheDocument();
   });
 
@@ -210,14 +210,14 @@ describe("Kostara foundation page", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    renderApp("/?area=Dago&sort=price_asc");
+    renderApp("/?area=Dago&sort=price_asc&price_period=month");
     expect(await screen.findByRole("heading", { name: "Kos 1" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Berikutnya/ }));
 
     expect(await screen.findByRole("heading", { name: "Kos 13" })).toBeInTheDocument();
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/properties?area=Dago&sort=price_asc&page=2",
+        "/api/properties?area=Dago&sort=price_asc&price_period=month&page=2",
         expect.any(Object),
       );
     });
@@ -290,6 +290,159 @@ describe("Kostara foundation page", () => {
     await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
 
     expect(await screen.findByText("Kos Aktif")).toBeInTheDocument();
+  });
+
+  it("marks legacy owner photos for re-upload", async () => {
+    const user = userEvent.setup();
+    const property = {
+      id: 22,
+      owner_id: 7,
+      name: "Kos Lama",
+      description: "Listing migrasi",
+      area: "Dago",
+      address_text: null,
+      price_amount: 900000,
+      price_period: "month",
+      status: "draft",
+      room_types: [{ id: 32, name: "Legacy", price_amount: 900000, rooms: [] }],
+      photos: [{ id: 52, alt_text: "Foto lama", available_in_storage: false }],
+    };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 7, name: "Owner Aktif", email: "active@example.com", role: "owner", status: "active" }) };
+      }
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-owner" }) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/owner/properties") return { ok: true, json: async () => [property] };
+      if (url === "/api/owner/properties/22") return { ok: true, json: async () => property };
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    }));
+
+    renderApp();
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+    await user.click(await screen.findByRole("button", { name: "Kelola" }));
+
+    expect(await screen.findByText(/perlu diunggah ulang/)).toBeInTheDocument();
+  });
+
+  it("creates, edits, uploads, and submits an owner listing without losing invalid input", async () => {
+    const user = userEvent.setup();
+    let property = {
+      id: 21,
+      owner_id: 7,
+      name: "Kos Baru",
+      description: "Dekat kampus",
+      area: "Dago",
+      address_text: null,
+      price_amount: 1500000,
+      price_period: "month",
+      status: "draft",
+      room_types: [{ id: 31, name: "Standard", price_amount: 1500000, rooms: [] as { id: number; room_type_id: number; label: string; availability_status: string }[] }],
+      photos: [] as { id: number; alt_text: string; available_in_storage: boolean }[],
+    };
+    let rejectCreate = true;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 7, name: "Owner Aktif", email: "active@example.com", role: "owner", status: "active" }) };
+      }
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-owner" }) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/owner/properties" && init?.method === "POST") {
+        if (rejectCreate) {
+          rejectCreate = false;
+          return { ok: false, json: async () => ({ detail: "Periksa kembali nama tipe kamar." }) };
+        }
+        const body = JSON.parse(String(init.body)) as typeof property;
+        property = { ...property, name: body.name, description: body.description, area: body.area };
+        return { ok: true, json: async () => property };
+      }
+      if (url === "/api/owner/properties/21" && init?.method === "PATCH") {
+        property = { ...property, ...JSON.parse(String(init.body)) };
+        return { ok: true, json: async () => property };
+      }
+      if (url === "/api/owner/properties") return { ok: true, json: async () => [property] };
+      if (url === "/api/owner/properties/21") return { ok: true, json: async () => property };
+      if (url.endsWith("/rooms") && init?.method === "POST") {
+        const room = { id: 41, ...JSON.parse(String(init.body)), availability_status: "available" };
+        property = { ...property, room_types: [{ ...property.room_types[0], rooms: [room] }] };
+        return { ok: true, json: async () => room };
+      }
+      if (url.endsWith("/photos") && init?.method === "POST") {
+        property = { ...property, photos: [{ id: 51, alt_text: "Kamar terang", available_in_storage: true }] };
+        return { ok: true, json: async () => property.photos[0] };
+      }
+      if (url.endsWith("/submit-review") && init?.method === "POST") {
+        property = { ...property, status: "pending_review" };
+        return { ok: true, json: async () => property };
+      }
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderApp();
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    await user.click(screen.getByRole("button", { name: "Owner Aktif" }));
+    await user.click(screen.getByRole("button", { name: "Buat listing" }));
+    await user.type(screen.getByLabelText("Nama listing"), "Kos Baru");
+    await user.type(screen.getByLabelText("Deskripsi"), "Dekat kampus");
+    await user.type(screen.getAllByLabelText("Area").at(-1)!, "Dago");
+    await user.clear(screen.getByLabelText("Harga tipe kamar (IDR)"));
+    await user.type(screen.getByLabelText("Harga tipe kamar (IDR)"), "1500000");
+    await user.click(screen.getByRole("button", { name: "Simpan listing" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Periksa kembali nama tipe kamar.");
+    expect(screen.getByLabelText("Nama listing")).toHaveValue("Kos Baru");
+    expect(screen.getByLabelText("Deskripsi")).toHaveValue("Dekat kampus");
+
+    await user.click(screen.getByRole("button", { name: "Simpan listing" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Draft listing tersimpan");
+
+    await user.clear(screen.getByLabelText("Nama listing"));
+    await user.type(screen.getByLabelText("Nama listing"), "Kos Baru Diedit");
+    await user.click(screen.getByRole("button", { name: "Simpan listing" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Perubahan listing tersimpan");
+
+    await user.selectOptions(screen.getByLabelText("Tipe kamar unit"), "31");
+    await user.type(screen.getByLabelText("Label kamar"), "A-01");
+    await user.click(screen.getByRole("button", { name: "Tambah kamar" }));
+    expect(await screen.findByText("A-01")).toBeInTheDocument();
+
+    const file = new File(["png"], "room.png", { type: "image/png" });
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () => new TextEncoder().encode("png").buffer,
+    });
+    await user.upload(screen.getByLabelText(/Unggah foto/), file);
+    expect(screen.getByRole("button", { name: "Simpan foto" })).toBeEnabled();
+    await user.type(screen.getByLabelText(/Teks alternatif/), "Kamar terang");
+    const photoForm = screen.getByRole("button", { name: "Simpan foto" }).closest("form") as HTMLFormElement;
+    expect(
+      Array.from(photoForm.elements)
+        .filter((element) => element instanceof HTMLInputElement || element instanceof HTMLSelectElement)
+        .filter((element) => !element.checkValidity())
+        .map((element) => ({
+          name: element.name,
+          type: element.type,
+          value: element.value,
+        })),
+    ).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Simpan foto" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/owner/properties/21/photos",
+      expect.objectContaining({ method: "POST" }),
+    ));
+    expect(property.photos).toHaveLength(1);
+    expect(await screen.findByText("Kamar terang")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Kirim untuk ditinjau" }));
+    expect(await screen.findByText("pending review")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/owner/properties/21/submit-review",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 
   it("logs out with the session CSRF token and returns to signed-out state", async () => {

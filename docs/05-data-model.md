@@ -23,26 +23,37 @@ Mewakili listing kos.
 - `id`.
 - `owner_id` — FK ke `users.id`; nullable hanya untuk data demo/legacy tanpa pemilik.
 - `name`, `description`.
-- `address_text`, `city/area` atau field lokasi yang disepakati.
+- `address_text` — alamat lengkap; hanya diberikan kepada akun aktif yang terautentikasi pada endpoint detail.
+- `city/area` — lokasi kasar yang aman ditampilkan publik.
 - `latitude`, `longitude` — nullable bila koordinat belum tersedia.
-- `price_amount`, `price_period`, `currency`.
+- `price_period` — satu periode bersama untuk semua tipe kamar: `day`, `week`, atau `month`.
+- `currency` — `IDR` untuk kontrak MVP.
 - `status` — draft/pending_review/approved/rejected/needs_revision/archived.
 - `verification_note` — alasan keputusan admin bila relevan.
 - `approved_by`, `approved_at`.
 - `created_at`, `updated_at`, `last_availability_update_at`.
 
-### rooms
-Mewakili kamar atau tipe kamar yang dikelola dalam satu kos.
+Harga listing publik `price_amount` diturunkan dari tipe kamar dengan harga terendah; `price_period` berasal dari properti. Filter harga mencocokkan tipe kamar yang memenuhi rentang dan menggunakan periode bersama properti. `price_amount` pada kontrak API bukan sumber harga kanonis.
+
+### room_types
+Mewakili jenis kamar pada satu properti; harga ditetapkan pada level tipe kamar.
 - `id`.
 - `property_id` — FK ke `properties.id`.
-- `name/room_type`.
-- `price_amount` — nullable bila harga hanya pada tingkat listing.
-- `capacity` — jika diperlukan.
-- `availability_status` — available/full/unavailable atau enum yang disepakati.
-- `quantity_total`, `quantity_available` — bila model menggunakan jumlah kamar agregat.
+- `name`.
+- `price_amount` — non-negatif.
 - `created_at`, `updated_at`.
 
-**Penting:** pilih satu model utama: data per kamar individual, atau jumlah kamar agregat per tipe. Hindari menyimpan dua model ketersediaan yang saling bertentangan.
+### rooms
+Satu row mewakili satu kamar fisik, bukan jumlah agregat.
+- `id`.
+- `room_type_id` — FK ke `room_types.id`.
+- `label` — unik dalam satu properti.
+- `availability_status` — `available`, `occupied`, `maintenance`, `needs_reconciliation` untuk unit hasil migrasi yang belum dikonfirmasi, atau `retired`.
+- `created_at`, `updated_at`.
+
+Jumlah ketersediaan pada API publik dihitung dari kamar berstatus `available`; `needs_reconciliation` tidak dianggap tersedia dan `retired` dikecualikan dari jumlah total. Perubahan status/retirement memperbarui `last_availability_update_at` tanpa re-review konten.
+
+Migration yang disetujui: setiap baris kamar agregat lama menjadi satu `room_type`; harga lama properti disalin ke tipe dan periodenya tetap pada properti. Migration membuat `quantity_total` unit dengan label deterministik sementara, mempertahankan `quantity_available` unit berstatus `available`, dan memberi sisa unit status `needs_reconciliation`. Jika property legacy tidak memiliki baris kamar agregat, migration membuat tipe `Legacy` dengan harga lama dan nol unit; inventaris tidak dikarang.
 
 ### facilities
 Katalog fasilitas, misalnya Wi-Fi, parkir, kamar mandi dalam.
@@ -56,18 +67,21 @@ Relasi many-to-many.
 
 ### property_photos
 Metadata foto; file sebenarnya disimpan di object storage.
-- `id`, `property_id`, `image_url`/storage reference, `alt_text`, `sort_order`.
-### Data publik awal SPEC-010
+- `id`, `property_id`, object key/reference Backblaze B2, `alt_text`, `sort_order`, `created_at`.
+- `legacy_url` hanya untuk mempertahankan referensi foto lama; tidak dikirim oleh API baru dan menandakan owner perlu mengunggah ulang ke B2.
+- Bucket tetap privat; foto listing approved dapat ditampilkan publik melalui akses baca sementara, sedangkan foto draft/pending tidak dapat dibaca publik.
+- Batas: 10 MB per foto dan 10 foto per listing; JPEG, PNG, WebP dengan validasi konten.
+
+### audit_events
+- `id`, `actor_id`, `property_id`, `action`, `changed_fields`, `created_at`.
+- Tidak menyimpan nilai lama/baru, password, token, atau credential. Retensi ditentukan pada SPEC-040.
 
 ### Data publik awal SPEC-010
-- `properties`: `id`, `name`, `description`, `area`, `address_text`, `price_amount`, `currency`, `price_period`, `status`, `is_demo`, `last_availability_update_at`, `created_at`, `updated_at`.
-- `rooms`: `property_id`, `name`, `quantity_total`, `quantity_available`; availability tidak boleh negatif dan tidak boleh melebihi total.
+
+- `properties`: `id`, `name`, `description`, `area`, derived `price_amount`, `currency`, shared `price_period`, `status`, `is_demo`, `last_availability_update_at`, `created_at`, `updated_at`; `address_text` hanya disertakan pada detail untuk akun aktif terautentikasi.
+- `room_types` menyimpan nama dan harga per tipe; `rooms` menyimpan unit fisik dan status individual. API publik tetap mengagregasi jumlah unit tersedia per tipe.
 - `facilities` dan `property_facilities` adalah katalog many-to-many; hanya fasilitas pada listing approved diekspos melalui API publik.
-- Harga menyimpan periode di setiap listing; rentang pencarian harus memilih periode yang sama.
-- `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
-- `properties`: `id`, `name`, `description`, `area`, `address_text`, `price_amount`, `currency`, `price_period`, `status`, `is_demo`, `last_availability_update_at`, `created_at`, `updated_at`.
-- `rooms`: `property_id`, `name`, `quantity_total`, `quantity_available`; availability tidak boleh negatif dan tidak boleh melebihi total.
-- Harga menyimpan periode di setiap listing; rentang pencarian harus memilih periode yang sama.
+- Periode harga disimpan per properti; harga tiap tipe kamar berbeda dalam periode yang sama.
 - `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
 
 ### listing_reviews (fitur lanjutan)
@@ -97,7 +111,8 @@ Digunakan untuk audit trail keputusan moderasi.
 ```mermaid
 erDiagram
     USERS ||--o{ PROPERTIES : owns
-    PROPERTIES ||--o{ ROOMS : contains
+    PROPERTIES ||--o{ ROOM_TYPES : offers
+    ROOM_TYPES ||--o{ ROOMS : contains
     PROPERTIES ||--o{ PROPERTY_PHOTOS : has
     PROPERTIES ||--o{ PROPERTY_FACILITIES : includes
     FACILITIES ||--o{ PROPERTY_FACILITIES : maps
@@ -105,25 +120,27 @@ erDiagram
     PROPERTIES ||--o{ LISTING_REVIEWS : receives
     PROPERTIES ||--o{ MODERATION_EVENTS : tracks
     USERS ||--o{ MODERATION_EVENTS : performs
+    USERS ||--o{ AUDIT_EVENTS : triggers
+    PROPERTIES ||--o{ AUDIT_EVENTS : records
 ```
 
 ## 3. Constraint dan indeks yang disarankan
 - Email unik jika digunakan sebagai identitas login.
 - Foreign key untuk relasi antar entitas.
 - `price_amount >= 0`; jumlah kamar tidak negatif.
+- `rooms.label` unik dalam satu properti; status kamar dibatasi pada enum yang disepakati.
 - Indeks pada `properties.status`, `owner_id`, area/lokasi, harga, dan kolom pencarian sesuai query aktual.
 - Unique constraint pada `property_facilities(property_id, facility_id)`.
 - Pencarian teks dapat menggunakan fitur database atau search service setelah kebutuhan diukur.
 - Jangan menyimpan koordinat sebagai string jika perlu pencarian spasial.
 
 ## 4. Pertanyaan desain data
-1. Harga berlaku per bulan, minggu, atau hari?
-2. Satu listing mewakili satu kos atau satu kamar?
-3. Ketersediaan dikelola per kamar individual atau jumlah agregat?
-4. Apakah fasilitas memiliki katalog global atau teks bebas?
-5. Apakah pengguna boleh memiliki lebih dari satu role?
-6. Bagaimana bukti bahwa reviewer pernah tinggal?
-7. Apakah perubahan listing yang disetujui selalu perlu verifikasi ulang?
+1. Retensi audit event diputuskan pada SPEC-040.
+2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
+3. Apakah fasilitas memiliki katalog global atau teks bebas?
+4. Apakah pengguna boleh memiliki lebih dari satu role?
+5. Bagaimana bukti bahwa reviewer pernah tinggal?
+6. Apakah perubahan listing yang disetujui selalu perlu verifikasi ulang?
 
 ## 5. Migrasi dan integritas
 - Gunakan migration yang tersimpan di version control.

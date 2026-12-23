@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Column,
@@ -11,6 +12,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -70,6 +72,9 @@ class Property(Base):
     rooms: Mapped[list["Room"]] = relationship(
         back_populates="property", cascade="all, delete-orphan"
     )
+    room_types: Mapped[list["RoomType"]] = relationship(
+        back_populates="property", cascade="all, delete-orphan"
+    )
     photos: Mapped[list["PropertyPhoto"]] = relationship(
         back_populates="property", cascade="all, delete-orphan", order_by="PropertyPhoto.sort_order"
     )
@@ -89,10 +94,59 @@ class Facility(Base):
 class Room(Base):
     __tablename__ = "rooms"
     __table_args__ = (
-        CheckConstraint("quantity_total >= 0", name="ck_rooms_quantity_total_nonnegative"),
-        CheckConstraint("quantity_available >= 0", name="ck_rooms_quantity_available_nonnegative"),
         CheckConstraint(
-            "quantity_available <= quantity_total", name="ck_rooms_quantity_available_lte_total"
+            "availability_status IN ('available', 'occupied', 'maintenance', "
+            "'needs_reconciliation', 'retired')",
+            name="ck_rooms_availability_status",
+        ),
+        UniqueConstraint("property_id", "label", name="uq_rooms_property_label"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    room_type_id: Mapped[int] = mapped_column(
+        ForeignKey("room_types.id", ondelete="RESTRICT"), index=True
+    )
+    label: Mapped[str] = mapped_column(String(100))
+    availability_status: Mapped[str] = mapped_column(String(24))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    property: Mapped[Property] = relationship(back_populates="rooms")
+    room_type: Mapped["RoomType"] = relationship(back_populates="rooms")
+
+
+class RoomType(Base):
+    __tablename__ = "room_types"
+    __table_args__ = (CheckConstraint("price_amount >= 0", name="ck_room_types_price_nonnegative"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    property_id: Mapped[int] = mapped_column(
+        ForeignKey("properties.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    price_amount: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    property: Mapped[Property] = relationship(back_populates="room_types")
+    rooms: Mapped[list[Room]] = relationship(back_populates="room_type")
+
+
+class PropertyPhoto(Base):
+    __tablename__ = "property_photos"
+    __table_args__ = (
+        Index(
+            "uq_property_photos_sort_order",
+            "property_id",
+            "sort_order",
+            unique=True,
         ),
     )
 
@@ -100,25 +154,28 @@ class Room(Base):
     property_id: Mapped[int] = mapped_column(
         ForeignKey("properties.id", ondelete="CASCADE"), index=True
     )
-    name: Mapped[str] = mapped_column(String(100))
-    quantity_total: Mapped[int] = mapped_column(Integer)
-    quantity_available: Mapped[int] = mapped_column(Integer)
-
-    property: Mapped[Property] = relationship(back_populates="rooms")
-
-
-class PropertyPhoto(Base):
-    __tablename__ = "property_photos"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    property_id: Mapped[int] = mapped_column(
-        ForeignKey("properties.id", ondelete="CASCADE"), index=True
-    )
-    image_url: Mapped[str] = mapped_column(String(500))
+    storage_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    legacy_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     alt_text: Mapped[str] = mapped_column(String(240))
     sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     property: Mapped[Property] = relationship(back_populates="photos")
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    property_id: Mapped[int] = mapped_column(
+        ForeignKey("properties.id", ondelete="RESTRICT"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(64))
+    changed_fields: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class User(Base):

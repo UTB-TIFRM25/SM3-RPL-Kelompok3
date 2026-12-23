@@ -24,12 +24,13 @@ interface PropertySummary {
   photo_url: string | null;
   photo_alt: string | null;
   updated_at: string;
+  last_availability_update_at: string | null;
   is_demo: boolean;
 }
 
 interface PropertyDetail extends PropertySummary {
   photos: { url: string; alt: string }[];
-  rooms: { name: string; quantity_total: number; quantity_available: number }[];
+  rooms: { name: string; price_amount: number; quantity_total: number; quantity_available: number }[];
 }
 
 interface PropertyPage {
@@ -47,9 +48,21 @@ interface AuthUser {
 
 interface OwnerProperty {
   id: number;
+  owner_id: number;
   name: string;
+  description: string;
   area: string;
-  status: string;
+  address_text: string | null;
+  price_amount: number;
+  price_period: PricePeriod;
+  status: "draft" | "pending_review" | "approved" | "rejected" | "needs_revision" | "archived";
+  room_types: {
+    id: number;
+    name: string;
+    price_amount: number;
+    rooms: { id: number; room_type_id: number; label: string; availability_status: string }[];
+  }[];
+  photos: { id: number; alt_text: string; available_in_storage: boolean }[];
 }
 
 const PERIOD_LABELS: Record<PricePeriod, string> = {
@@ -116,11 +129,34 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [csrfToken, setCsrfToken] = useState("");
   const [ownerProperties, setOwnerProperties] = useState<OwnerProperty[]>([]);
+  const [ownerMode, setOwnerMode] = useState<"dashboard" | "edit" | "create">("dashboard");
+  const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
+  const [ownerForm, setOwnerForm] = useState({
+    name: "",
+    description: "",
+    area: "",
+    address_text: "",
+    price_period: "month" as PricePeriod,
+    room_type_name: "Standard",
+    room_type_price: "",
+  });
+  const [newRoomTypeName, setNewRoomTypeName] = useState("");
+  const [newRoomTypePrice, setNewRoomTypePrice] = useState("");
+  const [newRoomLabel, setNewRoomLabel] = useState("");
+  const [newRoomTypeId, setNewRoomTypeId] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoAlt, setPhotoAlt] = useState("");
+  const [ownerError, setOwnerError] = useState("");
+  const [ownerNotice, setOwnerNotice] = useState("");
+  const [ownerLoading, setOwnerLoading] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const authDialogRef = useRef<HTMLDialogElement>(null);
   const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
   const selectedSort = (searchParams.get("sort") as SortOrder | null) ?? "newest";
   const currentPage = Number(searchParams.get("page") || "1");
+  const editingOwnerProperty = ownerProperties.find(
+    (property) => property.id === editingPropertyId,
+  ) ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -323,6 +359,301 @@ export default function App() {
     }
   }
 
+  async function ownerRequest<T>(
+    url: string,
+    method = "GET",
+    body?: unknown,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<T> {
+    let csrf = csrfToken;
+    if (method !== "GET" && !csrf) {
+      const csrfResponse = await fetch("/api/auth/csrf");
+      if (!csrfResponse.ok) throw new Error("Sesi pemilik tidak dapat diverifikasi.");
+      csrf = ((await csrfResponse.json()) as { csrf_token: string }).csrf_token;
+      setCsrfToken(csrf);
+    }
+    const headers: Record<string, string> = { ...extraHeaders };
+    if (method !== "GET") headers["X-CSRF-Token"] = csrf;
+    if (body && typeof body === "object" && !(body instanceof ArrayBuffer) && !(body instanceof Uint8Array)) {
+      headers["Content-Type"] = "application/json";
+    }
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body === undefined ? undefined : typeof body === "string" || body instanceof Uint8Array
+        ? body
+        : JSON.stringify(body),
+    });
+    const payload = await response.json().catch(() => null) as { detail?: unknown } | T | null;
+    if (!response.ok) {
+      const detail = payload && typeof payload === "object" && "detail" in payload
+        ? payload.detail
+        : null;
+      throw new Error(typeof detail === "string" ? detail : "Periksa kembali data lalu coba lagi.");
+    }
+    return payload as T;
+  }
+
+  function updateOwnerProperty(property: OwnerProperty) {
+    setOwnerProperties((current) => {
+      const exists = current.some((item) => item.id === property.id);
+      return exists
+        ? current.map((item) => item.id === property.id ? property : item)
+        : [...current, property].sort((a, b) => a.id - b.id);
+    });
+  }
+
+  async function refreshOwnerProperty(propertyId = editingPropertyId) {
+    if (!propertyId) return;
+    const property = await ownerRequest<OwnerProperty>(`/api/owner/properties/${propertyId}`);
+    updateOwnerProperty(property);
+  }
+
+  function beginOwnerCreate() {
+    setEditingPropertyId(null);
+    setOwnerForm({
+      name: "",
+      description: "",
+      area: "",
+      address_text: "",
+      price_period: "month",
+      room_type_name: "Standard",
+      room_type_price: "",
+    });
+    setOwnerError("");
+    setOwnerNotice("");
+    setOwnerMode("create");
+  }
+
+  function beginOwnerEdit(property: OwnerProperty) {
+    setEditingPropertyId(property.id);
+    setOwnerForm({
+      name: property.name,
+      description: property.description,
+      area: property.area,
+      address_text: property.address_text ?? "",
+      price_period: property.price_period,
+      room_type_name: "Standard",
+      room_type_price: "",
+    });
+    setOwnerError("");
+    setOwnerNotice("");
+    setOwnerMode("edit");
+  }
+
+  async function saveOwnerProperty(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOwnerLoading(true);
+    setOwnerError("");
+    setOwnerNotice("");
+    try {
+      const body = {
+        name: ownerForm.name,
+        description: ownerForm.description,
+        area: ownerForm.area,
+        address_text: ownerForm.address_text || null,
+        price_period: ownerForm.price_period,
+      };
+      if (editingPropertyId === null) {
+        const created = await ownerRequest<OwnerProperty>(
+          "/api/owner/properties",
+          "POST",
+          {
+            ...body,
+            room_types: [{
+              name: ownerForm.room_type_name,
+              price_amount: Number(ownerForm.room_type_price),
+            }],
+          },
+        );
+        setEditingPropertyId(created.id);
+        updateOwnerProperty(created);
+        setOwnerMode("edit");
+        setOwnerNotice("Draft listing tersimpan. Tambahkan kamar lalu kirim untuk ditinjau.");
+      } else {
+        const updated = await ownerRequest<OwnerProperty>(
+          `/api/owner/properties/${editingPropertyId}`,
+          "PATCH",
+          body,
+        );
+        updateOwnerProperty(updated);
+        setOwnerNotice("Perubahan listing tersimpan.");
+      }
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Listing belum dapat disimpan.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function createRoomType(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPropertyId) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    setOwnerNotice("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/room-types`,
+        "POST",
+        { name: newRoomTypeName, price_amount: Number(newRoomTypePrice) },
+      );
+      await refreshOwnerProperty();
+      setNewRoomTypeName("");
+      setNewRoomTypePrice("");
+      setOwnerNotice("Tipe kamar ditambahkan.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Tipe kamar belum dapat disimpan.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function saveRoomType(event: React.FormEvent<HTMLFormElement>, roomTypeId: number) {
+    event.preventDefault();
+    if (!editingPropertyId) return;
+    const values = new FormData(event.currentTarget);
+    setOwnerLoading(true);
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/room-types/${roomTypeId}`,
+        "PATCH",
+        {
+          name: String(values.get("name") ?? ""),
+          price_amount: Number(values.get("price_amount")),
+        },
+      );
+      await refreshOwnerProperty();
+      setOwnerNotice("Tipe kamar diperbarui.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Tipe kamar belum dapat disimpan.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function createRoom(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPropertyId) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/rooms`,
+        "POST",
+        { room_type_id: Number(newRoomTypeId), label: newRoomLabel },
+      );
+      await refreshOwnerProperty();
+      setNewRoomLabel("");
+      setOwnerNotice("Kamar ditambahkan.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Kamar belum dapat disimpan.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function changeRoomStatus(roomId: number, availabilityStatus: string) {
+    if (!editingPropertyId) return;
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/rooms/${roomId}`,
+        "PATCH",
+        { availability_status: availabilityStatus },
+      );
+      await refreshOwnerProperty();
+      setOwnerNotice("Status kamar diperbarui.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Status kamar belum dapat diubah.");
+    }
+  }
+
+  async function uploadOwnerPhoto(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPropertyId || !photoFile) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/photos`,
+        "POST",
+        new Uint8Array(await photoFile.arrayBuffer()),
+        {
+          "Content-Type": photoFile.type,
+          "X-Photo-Filename": photoFile.name,
+          "X-Photo-Alt": photoAlt,
+        },
+      );
+      await refreshOwnerProperty();
+      setPhotoFile(null);
+      setPhotoAlt("");
+      setOwnerNotice("Foto tersimpan secara privat.");
+      const input = document.getElementById("owner-photo-file") as HTMLInputElement | null;
+      if (input) input.value = "";
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Foto belum dapat diunggah.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function submitOwnerReview() {
+    if (!editingPropertyId) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    setOwnerNotice("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/submit-review`,
+        "POST",
+      );
+      await refreshOwnerProperty();
+      setOwnerNotice("Listing dikirim untuk ditinjau.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Listing belum siap dikirim.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function deleteOwnerPhoto(photoId: number) {
+    if (!editingPropertyId) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/photos/${photoId}`,
+        "DELETE",
+      );
+      await refreshOwnerProperty();
+      setOwnerNotice("Foto dihapus.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Foto belum dapat dihapus.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
+  async function archiveOwnerProperty() {
+    if (!editingPropertyId) return;
+    setOwnerLoading(true);
+    setOwnerError("");
+    try {
+      await ownerRequest(
+        `/api/owner/properties/${editingPropertyId}/archive`,
+        "POST",
+      );
+      await refreshOwnerProperty();
+      setOwnerNotice("Listing diarsipkan.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Listing belum dapat diarsipkan.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
   return (
     <div className="discovery-app">
       <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
@@ -409,7 +740,11 @@ export default function App() {
             <div className="results-controls">
               {results && <span className="result-count"><strong>{results.pagination.total}</strong> tempat</span>}
               <label className="sort-select"><span>Urutkan</span>
-                <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => params.set("sort", event.target.value))}>
+                <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => {
+                  const sort = event.target.value as SortOrder;
+                  params.set("sort", sort);
+                  if (sort !== "newest" && !params.has("price_period")) params.set("price_period", formPeriod);
+                })}>
                   <option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option>
                 </select>
               </label>
@@ -494,12 +829,136 @@ export default function App() {
               <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
             )}
             {authUser.role === "owner" && authUser.status === "active" && (
-              <div className="owner-properties">
-                <h3>Listing milikmu</h3>
-                {ownerProperties.length
-                  ? ownerProperties.map((property) => <p key={property.id}><span>{property.name}</span><strong>{property.status}</strong></p>)
-                  : <p className="auth-empty">Belum ada listing yang terhubung.</p>}
-              </div>
+              <section className="owner-workspace" aria-labelledby="owner-listings-title">
+                {ownerMode === "dashboard" ? (
+                  <>
+                    <div className="owner-workspace-heading">
+                      <h3 id="owner-listings-title">Listing milikmu</h3>
+                      <button type="button" className="text-action" onClick={beginOwnerCreate}>Buat listing <Icon name="arrow" size={15} /></button>
+                    </div>
+                    {ownerProperties.length
+                      ? ownerProperties.map((property) => (
+                        <article className="owner-listing-row" key={property.id}>
+                          <span><strong>{property.name}</strong><small>{property.area}</small></span>
+                          <span className={`owner-status owner-status-${property.status}`}>{property.status.replaceAll("_", " ")}</span>
+                          <button type="button" className="owner-edit-button" onClick={() => beginOwnerEdit(property)}>Kelola</button>
+                        </article>
+                      ))
+                      : <p className="auth-empty">Belum ada listing. Buat draft pertama untuk mulai.</p>}
+                  </>
+                ) : (
+                  <>
+                    <div className="owner-workspace-heading">
+                      <button type="button" className="text-action" onClick={() => { setOwnerMode("dashboard"); setOwnerError(""); setOwnerNotice(""); }}>← Semua listing</button>
+                      <span className="owner-status">{ownerMode === "create" ? "Draft baru" : editingOwnerProperty?.status.replaceAll("_", " ")}</span>
+                    </div>
+                    <form className="owner-form" onSubmit={(event) => void saveOwnerProperty(event)}>
+                      <label>Nama listing
+                        <input value={ownerForm.name} onChange={(event) => setOwnerForm({ ...ownerForm, name: event.target.value })} maxLength={160} required />
+                      </label>
+                      <label>Deskripsi
+                        <textarea value={ownerForm.description} onChange={(event) => setOwnerForm({ ...ownerForm, description: event.target.value })} maxLength={10000} required rows={3} />
+                      </label>
+                      <label>Area
+                        <input value={ownerForm.area} onChange={(event) => setOwnerForm({ ...ownerForm, area: event.target.value })} maxLength={120} required />
+                      </label>
+                      <label>Alamat lengkap <span className="owner-optional">(opsional)</span>
+                        <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
+                      </label>
+                      <label>Periode harga
+                        <select value={ownerForm.price_period} onChange={(event) => setOwnerForm({ ...ownerForm, price_period: event.target.value as PricePeriod })}>
+                          <option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option>
+                        </select>
+                      </label>
+                      {ownerMode === "create" && (
+                        <>
+                          <label>Tipe kamar awal
+                            <input value={ownerForm.room_type_name} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_name: event.target.value })} maxLength={100} required />
+                          </label>
+                          <label>Harga tipe kamar (IDR)
+                            <input type="number" min="0" value={ownerForm.room_type_price} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_price: event.target.value })} required />
+                          </label>
+                        </>
+                      )}
+                      {ownerError && <p className="auth-error" role="alert">{ownerError}</p>}
+                      {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
+                      <button className="auth-submit" type="submit" disabled={ownerLoading}>{ownerLoading ? "Menyimpan…" : "Simpan listing"}</button>
+                    </form>
+
+                    {ownerMode === "edit" && editingOwnerProperty && (
+                      <>
+                        <section className="owner-inventory">
+                          <h3>Tipe kamar dan inventaris</h3>
+                          {editingOwnerProperty.room_types.map((roomType) => (
+                            <article className="owner-type-card" key={roomType.id}>
+                              <form className="owner-inline-form" onSubmit={(event) => void saveRoomType(event, roomType.id)}>
+                                <label>Tipe kamar<input name="name" defaultValue={roomType.name} maxLength={100} required /></label>
+                                <label>Harga ({PERIOD_LABELS[editingOwnerProperty.price_period]})<input name="price_amount" type="number" min="0" defaultValue={roomType.price_amount} required /></label>
+                                <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Simpan tipe</button>
+                              </form>
+                              <ul className="owner-room-list">
+                                {roomType.rooms.map((room) => (
+                                  <li key={room.id}>
+                                    <span>{room.label}</span>
+                                    <select aria-label={`Status ${room.label}`} value={room.availability_status} onChange={(event) => void changeRoomStatus(room.id, event.target.value)}>
+                                      <option value="available">Tersedia</option><option value="occupied">Terisi</option><option value="maintenance">Perawatan</option><option value="needs_reconciliation">Perlu diperiksa</option><option value="retired">Pensiun</option>
+                                    </select>
+                                  </li>
+                                ))}
+                              </ul>
+                            </article>
+                          ))}
+                          <form className="owner-inline-form" onSubmit={(event) => void createRoomType(event)}>
+                            <label>Tipe kamar baru<input value={newRoomTypeName} onChange={(event) => setNewRoomTypeName(event.target.value)} maxLength={100} required /></label>
+                            <label>Harga (IDR)<input type="number" min="0" value={newRoomTypePrice} onChange={(event) => setNewRoomTypePrice(event.target.value)} required /></label>
+                            <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah tipe</button>
+                          </form>
+                          <form className="owner-inline-form" onSubmit={(event) => void createRoom(event)}>
+                            <label>Tipe kamar unit
+                              <select value={newRoomTypeId} onChange={(event) => setNewRoomTypeId(event.target.value)} required>
+                                <option value="">Pilih tipe</option>
+                                {editingOwnerProperty.room_types.map((roomType) => <option value={roomType.id} key={roomType.id}>{roomType.name}</option>)}
+                              </select>
+                            </label>
+                            <label>Label kamar<input value={newRoomLabel} onChange={(event) => setNewRoomLabel(event.target.value)} maxLength={100} required /></label>
+                            <button type="submit" className="owner-edit-button" disabled={ownerLoading}>Tambah kamar</button>
+                          </form>
+                        </section>
+
+                        <section className="owner-inventory">
+                          <h3>Foto <span className="owner-optional">({editingOwnerProperty.photos.length}/10)</span></h3>
+                          <p className="owner-privacy-note">Foto draft disimpan privat dan hanya dapat ditampilkan setelah listing disetujui.</p>
+                          {editingOwnerProperty.photos.map((photo) => (
+                            <p className="owner-photo-row" key={photo.id}>
+                              <span>{photo.alt_text || "Foto listing"}{!photo.available_in_storage && <small> · perlu diunggah ulang</small>}</span>
+                              <button type="button" className="owner-edit-button" onClick={() => void deleteOwnerPhoto(photo.id)} disabled={ownerLoading}>Hapus</button>
+                            </p>
+                          ))}
+                          {editingOwnerProperty.photos.length < 10 && (
+                            <form className="owner-form" onSubmit={(event) => void uploadOwnerPhoto(event)}>
+                              <label>Unggah foto (JPEG, PNG, WebP · maks. 10 MB)
+                                <input id="owner-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
+                              </label>
+                              <label>Teks alternatif <span className="owner-optional">(opsional)</span>
+                                <input value={photoAlt} onChange={(event) => setPhotoAlt(event.target.value)} maxLength={240} />
+                              </label>
+                              <button type="submit" className="owner-edit-button" disabled={ownerLoading || !photoFile}>Simpan foto</button>
+                            </form>
+                          )}
+                        </section>
+                        {["draft", "rejected", "needs_revision"].includes(editingOwnerProperty.status) && (
+                          <button type="button" className="auth-submit" onClick={() => void submitOwnerReview()} disabled={ownerLoading}>Kirim untuk ditinjau</button>
+                        )}
+                        {editingOwnerProperty.status !== "archived" && (
+                          <button type="button" className="owner-archive-button" onClick={() => void archiveOwnerProperty()} disabled={ownerLoading}>Arsipkan listing</button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+                {ownerError && ownerMode === "dashboard" && <p className="auth-error" role="alert">{ownerError}</p>}
+                {ownerNotice && ownerMode === "dashboard" && <p className="auth-notice" role="status">{ownerNotice}</p>}
+              </section>
             )}
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
@@ -560,11 +1019,15 @@ export default function App() {
           <div className="dialog-content">
             <p className="section-overline"><Icon name="pin" size={14} /> {selectedProperty.area}</p>
             <h2 id="detail-title">{selectedProperty.name}</h2>
+            {selectedProperty.address_text && <p className="dialog-address"><strong>Alamat lengkap</strong>{selectedProperty.address_text}</p>}
             <p className="dialog-description">{selectedProperty.description}</p>
             <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>/ {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
             <div className="dialog-facilities">{selectedProperty.facilities.map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</div>
-            <div className="room-list"><h3>Ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}</span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
-            <p className="availability-note">Ketersediaan dapat berubah. Konfirmasikan langsung dengan pemilik.</p>
+            <div className="room-list"><h3>Tipe dan ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}<small>{formatPrice(room.price_amount, selectedProperty.currency)} / {PERIOD_LABELS[selectedProperty.price_period]}</small></span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
+            <p className="availability-note">
+              {selectedProperty.last_availability_update_at && <>Ketersediaan diperbarui {formatUpdatedAt(selectedProperty.last_availability_update_at)}. </>}
+              Ketersediaan dapat berubah. Konfirmasikan langsung dengan pemilik.
+            </p>
           </div>
         </>}
       </dialog>

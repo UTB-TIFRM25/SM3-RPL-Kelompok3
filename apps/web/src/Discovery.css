@@ -1118,6 +1118,19 @@ summary:focus-visible {
   line-height: 1.65;
 }
 
+.dialog-address {
+  display: grid;
+  gap: 3px;
+  margin: 12px 0;
+  color: #52665a;
+  font-size: 12px;
+}
+
+.dialog-address strong {
+  color: var(--green);
+  font-size: 10px;
+}
+
 .dialog-price {
   margin: 0;
   color: var(--green);
@@ -1153,6 +1166,16 @@ summary:focus-visible {
 
 .room-list p + p {
   border-top: 1px solid #edf0eb;
+}
+
+.room-list p span {
+  display: grid;
+  gap: 3px;
+}
+
+.room-list small {
+  color: #78857c;
+  font-size: 10px;
 }
 
 .room-list strong {
@@ -1351,6 +1374,193 @@ summary:focus-visible {
 .owner-properties .auth-empty {
   display: block;
   color: var(--muted);
+}
+
+.owner-workspace {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.owner-workspace-heading,
+.owner-listing-row,
+.owner-photo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.owner-workspace-heading h3,
+.owner-inventory h3 {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Manrope", sans-serif;
+  font-size: 15px;
+}
+
+.owner-listing-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.owner-listing-row > span:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.owner-listing-row small,
+.owner-photo-row small,
+.owner-optional {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.owner-status {
+  color: #64736a;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.owner-status-approved {
+  color: #33764a;
+}
+
+.owner-status-pending_review {
+  color: #9c6722;
+}
+
+.owner-edit-button,
+.owner-archive-button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd6cb;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.owner-edit-button:disabled,
+.owner-archive-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.owner-form,
+.owner-inline-form {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.owner-form > label,
+.owner-inline-form > label {
+  display: grid;
+  gap: 6px;
+  color: #52665a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.owner-form input:not([type="file"]),
+.owner-form textarea,
+.owner-form select,
+.owner-inline-form input,
+.owner-inline-form select,
+.owner-room-list select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fbfcf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.owner-form textarea {
+  resize: vertical;
+}
+
+.owner-form input:focus-visible,
+.owner-form textarea:focus-visible,
+.owner-form select:focus-visible,
+.owner-inline-form input:focus-visible,
+.owner-inline-form select:focus-visible,
+.owner-room-list select:focus-visible,
+.owner-edit-button:focus-visible,
+.owner-archive-button:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.owner-inline-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+
+.owner-inline-form .owner-edit-button {
+  grid-column: 1 / -1;
+}
+
+.owner-inventory {
+  margin: 22px 0;
+}
+
+.owner-type-card {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.owner-room-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.owner-room-list li {
+  display: grid;
+  grid-template-columns: 1fr minmax(130px, 0.8fr);
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid #edf0ea;
+  color: #52665a;
+  font-size: 11px;
+}
+
+.owner-room-list select {
+  min-height: 34px;
+}
+
+.owner-privacy-note {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.owner-photo-row {
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: #52665a;
+  font-size: 11px;
+}
+
+.owner-archive-button {
+  width: 100%;
+  margin-top: 12px;
+  border-color: #e2c9c1;
+  color: #9d4533;
 }
 
 @keyframes rise-in {
