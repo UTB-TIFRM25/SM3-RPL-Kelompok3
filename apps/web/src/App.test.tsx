@@ -128,7 +128,7 @@ describe("Kostara foundation page", () => {
     mockApi();
 
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Lihat detail Rumah Rindang" }));
+    await user.click(await screen.findByRole("button", { name: "Rumah Rindang" }));
 
     expect(await screen.findByRole("heading", { name: "Tipe dan ketersediaan kamar" })).toBeInTheDocument();
     expect(screen.getByText("2 dari 4 tersedia")).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("Kostara foundation page", () => {
     mockApi();
 
     renderApp();
-    await user.click(await screen.findByRole("button", { name: "Lihat detail Rumah Rindang" }));
+    await user.click(await screen.findByRole("button", { name: "Rumah Rindang" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("open");
 
@@ -154,7 +154,7 @@ describe("Kostara foundation page", () => {
 
     renderApp();
 
-    expect(await screen.findByRole("heading", { name: "Belum ketemu ruang yang cocok." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Belum ketemu kos yang cocok" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reset pencarian" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/properties", expect.any(Object));
   });
@@ -253,10 +253,15 @@ describe("Kostara foundation page", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     renderApp();
-    await user.click(screen.getAllByRole("button", { name: /Punya kos/ })[0]);
+    await user.click(screen.getByRole("button", { name: "Pasang listing" }));
     await user.type(screen.getByLabelText("Nama"), "Pemilik Baru");
     await user.type(screen.getByLabelText("Email"), "owner@example.com");
-    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    expect(screen.getByRole("radio", { name: /Memasang kos/ })).toBeChecked();
+    await user.type(screen.getByLabelText("Password"), "valid");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Minimal 12 karakter, kurang 7 lagi.");
+    await user.type(screen.getByLabelText("Password"), "-password-123");
+    await user.click(screen.getByRole("button", { name: "Lihat kata sandi" }));
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
     await user.click(screen.getByRole("button", { name: "Buat akun" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Akun berhasil dibuat");
@@ -599,15 +604,19 @@ describe("Kostara foundation page", () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
+      if (String(input) === "/api/auth/login") return { ok: false, status: 401, json: async () => ({ detail: "Email or password is incorrect" }) };
       return { ok: true, json: async () => [] };
     });
     vi.stubGlobal("fetch", fetchMock);
 
     renderApp("/admin");
 
-    expect(await screen.findByRole("heading", { name: "Masuk untuk melanjutkan." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Masuk untuk melanjutkan" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Email"), "owner@example.com");
+    await user.type(screen.getByLabelText("Password"), "salah");
     await user.click(screen.getByRole("button", { name: "Masuk" }));
-    expect(await screen.findByRole("dialog")).toHaveAttribute("open");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Email atau password salah.");
     expect(fetchMock).not.toHaveBeenCalledWith(
       "/api/admin/users?role=owner&status=pending_owner",
       expect.anything(),
@@ -641,7 +650,7 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getByLabelText("Password"), "valid-password-123");
     await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
 
-    expect(await screen.findByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cari kos, lihat sisa kamarnya" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Masuk untuk melanjutkan." })).not.toBeInTheDocument();
   });
 

@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-010
 
 **Spec:** [Penemuan Kos Publik](../specs/SPEC-010-public-discovery.md)
-**Status:** Verified
+**Status:** Implemented — v1.3 menunggu review klien; v1.2 Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -70,3 +70,12 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Validasi container/CI:** API dan web Docker images berhasil dibangun; runtime `DATABASE_URL`, `PORT`, dan `API_UPSTREAM` dioverride tanpa rebuild; Compose migration dan API proxy health sukses; klien mengonfirmasi dua workflow GitHub Actions publish/build berhasil dengan DockerHub username `rakhafr`.
 - **Risiko, gap, atau known issue:** host deployment `192.168.1.19` terakhir dilihat memakai bundle sebelum penambahan Escape fallback dan penyesuaian kontras terakhir; image local terkini sudah dibangun dan diuji. Pull/recreate final image tetap diperlukan agar host menampilkan refinement terakhir.
 - **Langkah berikutnya:** SPEC-010 selesai diverifikasi; setelah image final dipublikasikan, host dapat diperbarui tanpa perubahan acceptance criteria.
+
+### 2026-12-23 — Desain ulang halaman awal (amendment v1.3)
+
+- **Perubahan:** hero, panel pencarian, kartu listing, dialog detail, bagian cara kerja, ajakan pemilik, dan footer didesain ulang. Judul kartu menjadi tombol yang mencakup seluruh kartu agar isi kartu terbaca pembaca layar.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}`.
+- **Keputusan:** memakai frontend-design dan prinsip tasteskill. Halaman ini alat pencarian, sehingga ketentuan jumlah bagian untuk landing page dan generator gaya tasteskill tidak dipakai.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran. Dashboard pemilik ikut diperiksa ulang karena memakai komponen yang sama.
+- **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Foto asli dari penyimpanan belum dicoba pada desain baru; pemeriksaan memakai gambar pengganti.
+- **Status:** Implemented; menunggu review klien.

@@ -98,7 +98,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "key" | "refresh" | "check" | "home" | "back"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -113,15 +113,12 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" 
 
   if (name === "search") return <svg {...common}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
   if (name === "pin") return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
-  if (name === "heart") return <svg {...common}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>;
-  if (name === "arrow") return <svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
   if (name === "close") return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
   if (name === "key") return <svg {...common}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16 7l3 3" /></svg>;
   if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
   if (name === "home") return <svg {...common}><path d="M4 21V9l8-6 8 6v12M2 21h20M10 21v-6h4v6" /></svg>;
   if (name === "back") return <svg {...common}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
-  if (name === "check") return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
-  return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>;
+  return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 }
 
 function initials(name: string) {
@@ -191,7 +188,7 @@ const ROOM_ORDER = [6, 13, 3, 10, 0, 9, 12, 4, 7, 11, 1, 14, 5, 8, 2];
 
 // One window per room, ground floor first.
 // shortcut: draws the first 20 rooms, the legend carries the full count; add floors if larger kos need them.
-function KosFacade({ rooms }: { rooms: string[] }) {
+function KosFacade({ rooms, tight = false }: { rooms: string[]; tight?: boolean }) {
   if (!rooms.length) {
     return (
       <svg className="kos-facade" viewBox="0 0 540 180" aria-hidden="true">
@@ -208,7 +205,7 @@ function KosFacade({ rooms }: { rooms: string[] }) {
   const left = (540 - width) / 2;
   const height = 68 + 56 * floors;
   return (
-    <svg className="kos-facade" viewBox={`0 0 540 ${height}`} aria-hidden="true">
+    <svg className="kos-facade" viewBox={tight ? `${left - 10} 0 ${width + 20} ${height}` : `0 0 540 ${height}`} aria-hidden="true">
       <path fill="#e57d62" transform={`translate(${left + width - 76})`} d="M0 14h46v5h-3v29H3V19H0z" />
       <path stroke="#6f9482" strokeWidth="3" d={`M${left + width - 69} 48v14M${left + width - 37} 48v14`} />
       {columns > 2 && (
@@ -228,7 +225,7 @@ function KosFacade({ rooms }: { rooms: string[] }) {
           <g key={room}>
             <path fill="#173c31" d={`M${x} ${y}h24v45H${x}z`} />
             <circle cx={x + 19} cy={y + 24} r="1.6" fill="#d9e98b" />
-            <rect className={`kos-window is-${status}`} x={x + 32} y={y + 4} width="40" height="24" rx="1.5" />
+            <rect className={`kos-window is-${status}`} x={x + 32} y={y + 4} width="40" height="24" rx="1.5" style={{ "--room": room } as React.CSSProperties} />
             <path stroke="#2f6652" strokeWidth="2.5" d={`M${x + 52} ${y + 4}v24`} />
           </g>
         );
@@ -243,6 +240,25 @@ function KosFacade({ rooms }: { rooms: string[] }) {
     </svg>
   );
 }
+
+// Decorative rooms for the public pages: "1" is lit.
+const decorativeRooms = (pattern: string) => [...pattern].map((lit) => lit === "1" ? "occupied" : "available");
+const STREET = [decorativeRooms("011010"), decorativeRooms("01101100101011001010")];
+const OWNER_BAND_ROOMS = decorativeRooms("1101011011");
+
+function KosStreet() {
+  return (
+    <div className="kos-street" aria-hidden="true">
+      {STREET.map((rooms) => <KosFacade key={rooms.length} rooms={rooms} tight />)}
+    </div>
+  );
+}
+
+const AUTH_ERRORS: Record<string, string> = {
+  "Email or password is incorrect": "Email atau password salah.",
+  "Email already registered": "Email ini sudah terdaftar. Masuk atau gunakan email lain.",
+  "Too many attempts. Try again later.": "Terlalu banyak percobaan. Coba lagi nanti.",
+};
 
 export default function App() {
   const location = useLocation();
@@ -267,6 +283,7 @@ export default function App() {
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authSuccess, setAuthSuccess] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
@@ -513,6 +530,7 @@ export default function App() {
     setAuthRole(role);
     setAuthError("");
     setAuthSuccess("");
+    setShowPassword(false);
     authDialogRef.current?.showModal();
   }
 
@@ -657,7 +675,7 @@ export default function App() {
         | { user?: AuthUser; csrf_token?: string; detail?: string }
         | null;
       if (!response.ok) {
-        setAuthError(typeof payload?.detail === "string" ? payload.detail : "Akun belum dapat diproses.");
+        setAuthError(AUTH_ERRORS[String(payload?.detail)] ?? "Akun belum dapat diproses. Periksa datamu lalu coba lagi.");
         return;
       }
       if (authMode === "register") {
@@ -674,6 +692,7 @@ export default function App() {
       setAuthUser(user);
       setCsrfToken(payload?.csrf_token ?? "");
       setAuthPassword("");
+      setShowPassword(false);
       authDialogRef.current?.close();
       if (user?.role === "owner" && user.status === "active") {
         await loadOwnerProperties();
@@ -1040,6 +1059,46 @@ export default function App() {
     } finally {
       setOwnerLoading(false);
     }
+  }
+
+  function renderAuthForm(heading: "h1" | "h2") {
+    const Heading = heading;
+    const isLogin = authMode === "login";
+    return (
+      <div className="auth-content">
+        <Heading id="auth-title">{!isLogin ? "Buat akun Kostara" : heading === "h1" ? "Masuk untuk melanjutkan" : "Masuk ke Kostara"}</Heading>
+        <div className="owner-tabs auth-tabs" role="tablist" aria-label="Mode akun">
+          <button type="button" role="tab" aria-selected={isLogin} onClick={() => { setAuthMode("login"); setAuthError(""); setAuthSuccess(""); }}>Masuk</button>
+          <button type="button" role="tab" aria-selected={!isLogin} onClick={() => { setAuthMode("register"); setAuthError(""); setAuthSuccess(""); }}>Daftar</button>
+        </div>
+        <form className="auth-form" onSubmit={submitAuth}>
+          {!isLogin && (
+            <>
+              <fieldset className="auth-roles">
+                <legend>Saya ingin</legend>
+                <label><input type="radio" name="auth-role" value="seeker" checked={authRole === "seeker"} onChange={() => setAuthRole("seeker")} /><span>Mencari kos<small>Akun langsung aktif</small></span></label>
+                <label><input type="radio" name="auth-role" value="owner" checked={authRole === "owner"} onChange={() => setAuthRole("owner")} /><span>Memasang kos<small>Perlu disetujui admin</small></span></label>
+              </fieldset>
+              <label>Nama
+                <input value={authName} onChange={(event) => setAuthName(event.target.value)} minLength={1} maxLength={120} required autoComplete="name" />
+              </label>
+            </>
+          )}
+          <label>Email
+            <input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} maxLength={254} required autoComplete="email" />
+          </label>
+          <div className="auth-password">
+            <label htmlFor="auth-password">Password</label>
+            <input id="auth-password" type={showPassword ? "text" : "password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} minLength={isLogin ? 1 : 12} maxLength={128} required autoComplete={isLogin ? "current-password" : "new-password"} aria-describedby={isLogin ? undefined : "auth-password-hint"} />
+            <button type="button" aria-pressed={showPassword} aria-label="Lihat kata sandi" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "Tutup" : "Lihat"}</button>
+            {!isLogin && <p id="auth-password-hint">Minimal 12 karakter{authPassword.length > 0 && authPassword.length < 12 ? `, kurang ${12 - authPassword.length} lagi` : ""}.</p>}
+          </div>
+          {authSuccess && <p className="auth-notice" role="status">{authSuccess}</p>}
+          {authError && <p className="auth-error" role="alert">{authError}</p>}
+          <button type="submit" className="auth-submit" disabled={authLoading}>{authLoading ? "Memproses…" : isLogin ? "Masuk" : "Buat akun"}</button>
+        </form>
+      </div>
+    );
   }
 
   function renderShell({ user, role, nav, title, className = "", children }: {
@@ -1524,66 +1583,53 @@ export default function App() {
       <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
       <header className="site-header">
         <div className="header-inner">
-          <Link className="brand" to="/" aria-label="Kostara, beranda">
+          <Link className="brand" to="/">
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
           </Link>
           <nav className="main-nav" aria-label="Navigasi utama">
-            <a className="nav-active" href="#listing-results">Jelajahi kos</a>
+            <a href="#listing-results">Jelajahi kos</a>
             <a href="#cara-kerja">Cara kerja</a>
           </nav>
           <div className="header-actions">
             {authUser
-              ? <button type="button" className="auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
-              : <button type="button" className="auth-link" onClick={() => openAuth("login")}>Masuk</button>}
-            {authUser?.role === "owner" && <Link className="owner-link" to="/owner">Dashboard pemilik <Icon name="arrow" size={16} /></Link>}
-            {authUser?.role === "admin" && <Link className="owner-link" to="/admin">Dashboard admin <Icon name="arrow" size={16} /></Link>}
-            {!authUser && <button type="button" className="owner-link" onClick={() => openAuth("register", "owner")}>Punya kos? <span>Pasang listing</span><Icon name="arrow" size={16} /></button>}
-            {authUser?.role === "seeker" && <button type="button" className="owner-link" onClick={() => openAuth("login")}>Punya kos? <span>Kelola akun</span><Icon name="arrow" size={16} /></button>}
+              ? <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
+              : <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>Masuk</button>}
+            {authUser?.role === "owner" && <Link className="dash-button dash-button-primary" to="/owner">Dashboard pemilik</Link>}
+            {authUser?.role === "admin" && <Link className="dash-button dash-button-primary" to="/admin">Dashboard admin</Link>}
+            {!authUser && <button type="button" className="dash-button dash-button-outline" onClick={() => openAuth("register", "owner")}>Pasang listing</button>}
           </div>
         </div>
       </header>
 
       <main>
         <section className="hero-section" aria-labelledby="hero-title">
-          <div className="hero-backdrop" role="img" aria-label="Interior hunian terang dengan tanaman dan furnitur hangat" />
-          <div className="hero-shade" />
-          <div className="hero-content">
-            <p className="hero-kicker"><Icon name="spark" size={15} /> Tempat baru, cerita baru</p>
-            <h1 id="hero-title">Cari ruang<br /><em>untuk tumbuh.</em></h1>
-            <p className="hero-description">Temukan kos yang cocok dengan ritmemu. Bandingkan area, harga, dan fasilitas dalam satu pencarian.</p>
-            <div className="hero-note"><span className="note-mark">K</span><span>Informasi lebih jelas.<br /><strong>Pilihan terasa lebih dekat.</strong></span></div>
-          </div>
-          <div className="hero-index" aria-hidden="true"><span>01</span><i /> RUANG TEMUKANMU</div>
-        </section>
-
-        <section className="search-section" aria-label="Cari dan filter kos">
-          <form className="search-panel" onSubmit={applySearch}>
-            <div className="search-panel-heading">
-              <span className="search-step">01 / 03</span>
-              <strong>Mulai dari yang kamu cari</strong>
+          <div className="hero-inner">
+            <div className="hero-content">
+              <h1 id="hero-title">Cari kos, lihat sisa kamarnya</h1>
+              <p>Bandingkan harga, area, dan fasilitas, lalu cek berapa kamar yang masih kosong.</p>
             </div>
+            <KosStreet />
+          </div>
+          <form className="search-panel" aria-label="Cari dan filter kos" onSubmit={applySearch}>
             <div className="search-fields">
-              <label className="search-field search-field-keyword">
-                <span><Icon name="search" size={16} /> Kata kunci</span>
+              <label className="search-field">Kata kunci
                 <input value={formQuery} onChange={(event) => setFormQuery(event.target.value)} placeholder="Nama kos atau fasilitas" maxLength={100} />
               </label>
-              <label className="search-field search-field-area">
-                <span><Icon name="pin" size={16} /> Area</span>
+              <label className="search-field">Area
                 <input value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Kecamatan atau kawasan" maxLength={120} />
               </label>
-              <div className="search-field search-field-price">
-                <label htmlFor="min-price"><span>Harga mulai</span></label>
+              <div className="search-field">
+                <label htmlFor="min-price">Harga mulai</label>
                 <div className="price-inputs">
-                  <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Min" />
-                  <span aria-hidden="true">—</span>
-                  <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Maks" />
+                  <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Terendah" />
+                  <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Tertinggi" />
                   <select aria-label="Periode harga" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value as PricePeriod)}>
-                    <option value="day">/ hari</option><option value="week">/ minggu</option><option value="month">/ bulan</option>
+                    <option value="day">per hari</option><option value="week">per minggu</option><option value="month">per bulan</option>
                   </select>
                 </div>
               </div>
-              <button className="search-submit" type="submit"><Icon name="search" size={18} /><span>Cari kos</span></button>
+              <button className="dash-button dash-button-primary search-submit" type="submit"><Icon name="search" size={18} /> Cari kos</button>
             </div>
             <details className="facility-filter">
               <summary><span>Fasilitas pilihan</span><span className="facility-count">{selectedFacilityIds.length ? `${selectedFacilityIds.length} dipilih` : "Tambah filter"}</span></summary>
@@ -1601,97 +1647,100 @@ export default function App() {
 
         <section className="results-section" id="listing-results" aria-labelledby="results-title">
           <div className="results-topline">
-            <div>
-              <p className="section-overline">PILIHAN YANG TERSEDIA</p>
-              <h2 id="results-title">Temukan yang terasa pas<span>.</span></h2>
-            </div>
-            <div className="results-controls">
-              {results && <span className="result-count"><strong>{results.pagination.total}</strong> tempat</span>}
-              <label className="sort-select"><span>Urutkan</span>
-                <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => {
-                  const sort = event.target.value as SortOrder;
-                  params.set("sort", sort);
-                  if (sort !== "newest" && !params.has("price_period")) params.set("price_period", formPeriod);
-                })}>
-                  <option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option>
-                </select>
-              </label>
-            </div>
+            <h2 id="results-title">Pilihan kos{results && <span>{results.pagination.total} tempat</span>}</h2>
+            <label className="sort-select">Urutkan
+              <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => {
+                const sort = event.target.value as SortOrder;
+                params.set("sort", sort);
+                if (sort !== "newest" && !params.has("price_period")) params.set("price_period", formPeriod);
+              })}>
+                <option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option>
+              </select>
+            </label>
           </div>
 
           {apiState === "error" && (
-            <div className="state-panel state-error" role="alert">
-              <span className="state-index">!</span><div><h3>Pencarian belum tersambung</h3><p>Daftar kos tidak dapat dimuat sekarang. Coba lagi sebentar lagi.</p></div>
-              <button type="button" className="text-action" onClick={retrySearch}>Coba lagi <Icon name="arrow" size={16} /></button>
+            <div className="state-panel" role="alert">
+              <div><h3>Pencarian belum tersambung</h3><p>Daftar kos tidak dapat dimuat sekarang. Coba lagi sebentar lagi.</p></div>
+              <button type="button" className="dash-button dash-button-primary" onClick={retrySearch}>Coba lagi</button>
             </div>
           )}
 
           {apiState === "loading" && <div className="property-grid" aria-label="Memuat hasil pencarian">{[1, 2, 3].map((item) => <div className="property-skeleton" key={item}><span /><div><i /><i /><i /></div></div>)}</div>}
 
           {apiState === "ready" && results?.data.length === 0 && (
-            <div className="state-panel state-empty">
-              <span className="empty-illustration" aria-hidden="true"><Icon name="search" size={30} /></span>
-              <div><p className="section-overline">BELUM ADA HASIL</p><h3>Belum ketemu ruang yang cocok.</h3><p>Coba longgarkan area, harga, atau fasilitas pilihanmu.</p></div>
-              <button type="button" className="text-action" onClick={resetSearch}>Reset pencarian <Icon name="arrow" size={16} /></button>
+            <div className="state-panel">
+              <div><h3>Belum ketemu kos yang cocok</h3><p>Coba longgarkan area, harga, atau fasilitas pilihanmu.</p></div>
+              <button type="button" className="dash-button dash-button-primary" onClick={resetSearch}>Reset pencarian</button>
             </div>
           )}
 
           {apiState === "ready" && results && results.data.length > 0 && (
             <>
               <div className="property-grid">
-                {results.data.map((property, index) => (
-                  <article className="property-card" key={property.id} style={{ "--card-order": index } as React.CSSProperties}>
-                    <button className="property-open" type="button" onClick={() => void openDetails(property)} aria-label={`Lihat detail ${property.name}`}>
-                      <span className="property-image-wrap">
-                        {property.photo_url ? <img src={property.photo_url} alt={property.photo_alt ?? `Foto ${property.name}`} loading="lazy" /> : <span className="photo-fallback"><Icon name="spark" size={28} /></span>}
-                        {property.is_demo && <span className="demo-badge">Contoh data</span>}
-                        <span className="photo-arrow"><Icon name="arrow" size={17} /></span>
+                {results.data.map((property) => (
+                  <article className="property-card" key={property.id}>
+                    <span className="property-image-wrap">
+                      {property.photo_url
+                        ? <img src={property.photo_url} alt={property.photo_alt ?? `Foto ${property.name}`} loading="lazy" />
+                        : <span className="photo-fallback"><span>Belum ada foto</span><KosFacade rooms={property.available_rooms ? Array<string>(property.available_rooms).fill("available") : ["occupied", "occupied", "occupied"]} /></span>}
+                      {property.is_demo && <span className="demo-badge">Contoh data</span>}
+                    </span>
+                    <span className="property-copy">
+                      <span className="property-area"><Icon name="pin" size={16} />{property.area}</span>
+                      <h3 className="property-name"><button className="property-open" type="button" onClick={() => void openDetails(property)}>{property.name}</button></h3>
+                      <span className="property-price">{formatPrice(property.price_amount, property.currency)}<small> per {PERIOD_LABELS[property.price_period]}</small></span>
+                      <span className="property-description">{property.description}</span>
+                      <span className="property-facilities">{property.facilities.slice(0, 3).map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</span>
+                      <span className="property-bottom">
+                        <strong className={property.available_rooms ? "" : "is-full"}>{property.available_rooms ? `${property.available_rooms} kamar kosong` : "Tidak ada kamar kosong"}</strong>
+                        <span>Diperbarui {formatUpdatedAt(property.updated_at)}</span>
                       </span>
-                      <span className="property-copy">
-                        <span className="property-meta"><span className="property-area"><Icon name="pin" size={14} />{property.area}</span><span>Diperbarui {formatUpdatedAt(property.updated_at)}</span></span>
-                        <h3 className="property-name">{property.name}</h3>
-                        <span className="property-description">{property.description}</span>
-                        <span className="property-facilities">{property.facilities.slice(0, 3).map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</span>
-                        <span className="property-bottom"><span className="property-price">{formatPrice(property.price_amount, property.currency)}<small> / {PERIOD_LABELS[property.price_period]}</small></span><span className="room-availability">{property.available_rooms ? `${property.available_rooms} kamar` : "Hubungi pemilik"}</span></span>
-                      </span>
-                    </button>
+                    </span>
                   </article>
                 ))}
               </div>
               {results.pagination.pages > 1 && <nav className="pagination" aria-label="Halaman hasil">
-                <button type="button" disabled={currentPage <= 1} onClick={() => updateParams((params) => params.set("page", String(currentPage - 1)), false)}>Sebelumnya</button>
+                <button type="button" className="dash-button dash-button-outline" disabled={currentPage <= 1} onClick={() => updateParams((params) => params.set("page", String(currentPage - 1)), false)}>Sebelumnya</button>
                 <span>Halaman <strong>{results.pagination.page}</strong> dari {results.pagination.pages}</span>
-                <button type="button" disabled={currentPage >= results.pagination.pages} onClick={() => updateParams((params) => params.set("page", String(currentPage + 1)), false)}>Berikutnya <Icon name="arrow" size={15} /></button>
+                <button type="button" className="dash-button dash-button-outline" disabled={currentPage >= results.pagination.pages} onClick={() => updateParams((params) => params.set("page", String(currentPage + 1)), false)}>Berikutnya</button>
               </nav>}
             </>
           )}
         </section>
 
-        <section className="trust-band" id="cara-kerja" aria-label="Cara Kostara membantu">
-          <div className="trust-number">K / 01</div><div><p className="section-overline">PILIH DENGAN LEBIH TENANG</p><h2>Info jelas, langkah terasa ringan.</h2></div>
-          <p>Listing yang tampil di Kostara melewati proses pemeriksaan. Status ketersediaan tetap perlu dikonfirmasi langsung kepada pemilik.</p>
+        <section className="how-section" id="cara-kerja" aria-labelledby="how-title">
+          <h2 id="how-title">Dari mencari sampai memilih</h2>
+          <ol>
+            <li><h3>Saring</h3><p>Isi area, rentang harga, dan fasilitas yang kamu butuhkan.</p></li>
+            <li><h3>Bandingkan</h3><p>Buka listing untuk melihat foto, tipe kamar, dan jumlah kamar yang masih kosong.</p></li>
+            <li><h3>Pastikan</h3><p>Listing tampil setelah disetujui admin, tetapi ketersediaan bisa berubah. Konfirmasikan ke pemilik sebelum memutuskan.</p></li>
+          </ol>
         </section>
 
-        <section className="owner-band" id="untuk-pemilik">
-          <div><p className="section-overline">UNTUK PEMILIK KOS</p><h2>Ruang baik layak<br />ditemukan.</h2></div>
-          <p>Kelola informasi kos dan jangkau calon penghuni melalui listing yang lebih terstruktur.</p>
-          <button type="button" className="owner-cta" onClick={() => {
-            if (authUser?.role === "owner") navigate("/owner");
-            else if (authUser?.role === "admin") navigate("/admin");
-            else if (authUser) openAuth("login");
-            else openAuth("register", "owner");
-          }}>Saya pemilik kos <Icon name="arrow" size={17} /></button>
+        <section className="owner-band" id="untuk-pemilik" aria-labelledby="owner-band-title">
+          <div>
+            <h2 id="owner-band-title">Punya kos? Pantau kamarnya dari satu tempat</h2>
+            <p>Catat kamar yang terisi dan kosong, unggah foto, lalu kirim listing untuk ditinjau admin.</p>
+            <button type="button" className="dash-button owner-cta" onClick={() => {
+              if (authUser?.role === "owner") navigate("/owner");
+              else if (authUser?.role === "admin") navigate("/admin");
+              else if (authUser) openAuth("login");
+              else openAuth("register", "owner");
+            }}>Saya pemilik kos</button>
+          </div>
+          <KosFacade rooms={OWNER_BAND_ROOMS} />
         </section>
       </main>
 
-      <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+      <footer className="site-footer"><Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Cari kos dan kelola kamarnya.</span><span>© Kostara</span></footer>
       </>
       ) : isAdminRoute && authUser?.role === "admin" ? renderAdminDashboard(authUser)
         : isOwnerRoute && authUser?.role === "owner" ? renderOwnerWorkspace(authUser) : (
         <>
           <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
           <header className="portal-header">
-            <Link className="brand" to="/" aria-label="Kostara, beranda">
+            <Link className="brand" to="/">
               <span className="brand-mark" aria-hidden="true">K</span>
               <span>Kostara<span className="brand-period">.</span></span>
             </Link>
@@ -1704,21 +1753,17 @@ export default function App() {
           <main className="portal-page" id="portal-content">
             {authRestoreState === "loading" ? (
               <p className="portal-state" role="status">Memeriksa sesi...</p>
-            ) : authRestoreState === "error" ? (
-              <section className="portal-panel">
-                <p className="auth-error" role="alert">Sesi belum dapat diperiksa. Coba masuk kembali.</p>
-                <button type="button" className="auth-submit" onClick={() => openAuth("login")}>Masuk</button>
-              </section>
             ) : !authUser ? (
-              <section className="portal-panel">
-                <p className="section-overline">AREA TERLINDUNGI</p>
-                <h1>Masuk untuk melanjutkan.</h1>
-                <p className="portal-intro">Gunakan akun Kostara yang sama untuk membuka dashboard.</p>
-                <button type="button" className="auth-submit" onClick={() => openAuth("login")}>Masuk</button>
+              <section className="auth-gate" aria-labelledby="auth-title">
+                <div>
+                  {authRestoreState === "error" && <p className="auth-error" role="alert">Sesi belum dapat diperiksa. Coba masuk kembali.</p>}
+                  {renderAuthForm("h1")}
+                </div>
+                <div className="auth-scene"><KosStreet /></div>
               </section>
             ) : <p className="portal-state" role="status">Mengarahkan ke ruang kerja akun...</p>}
           </main>
-          <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
+          <footer className="site-footer"><Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Cari kos dan kelola kamarnya.</span><span>© Kostara</span></footer>
         </>
       )}
 
@@ -1731,7 +1776,6 @@ export default function App() {
         <button type="button" className="dialog-close auth-close" aria-label="Tutup akun" onClick={() => authDialogRef.current?.close()}><Icon name="close" /></button>
         {authUser ? (
           <div className="auth-content">
-            <p className="section-overline">AKUN KOSTARA</p>
             <h2 id="auth-title">Halo, {authUser.name}.</h2>
             <p className="auth-account">{authUser.email} · {authUser.role === "owner" ? "Pemilik" : authUser.role === "admin" ? "Admin" : "Pencari"}</p>
             {authUser.role === "owner" && authUser.status === "pending_owner" && (
@@ -1749,39 +1793,7 @@ export default function App() {
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
           </div>
-        ) : (
-          <div className="auth-content">
-            <p className="section-overline">{authMode === "login" ? "LANJUTKAN PERJALANAN" : "BUAT AKUN"}</p>
-            <h2 id="auth-title">{authMode === "login" ? "Masuk ke Kostara." : "Mulai di Kostara."}</h2>
-            <div className="auth-tabs" role="tablist" aria-label="Mode akun">
-              <button type="button" role="tab" aria-selected={authMode === "login"} onClick={() => { setAuthMode("login"); setAuthError(""); setAuthSuccess(""); }}>Masuk</button>
-              <button type="button" role="tab" aria-selected={authMode === "register"} onClick={() => { setAuthMode("register"); setAuthError(""); setAuthSuccess(""); }}>Daftar</button>
-            </div>
-            <form className="auth-form" onSubmit={submitAuth}>
-              {authMode === "register" && (
-                <label>Nama
-                  <input value={authName} onChange={(event) => setAuthName(event.target.value)} minLength={1} maxLength={120} required autoComplete="name" />
-                </label>
-              )}
-              <label>Email
-                <input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} maxLength={254} required autoComplete="email" />
-              </label>
-              <label>Password
-                <input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} minLength={authMode === "register" ? 12 : 1} maxLength={128} required autoComplete={authMode === "login" ? "current-password" : "new-password"} />
-              </label>
-              {authMode === "register" && (
-                <fieldset className="auth-roles">
-                  <legend>Daftar sebagai</legend>
-                  <label><input type="radio" name="auth-role" value="seeker" checked={authRole === "seeker"} onChange={() => setAuthRole("seeker")} /> Pencari</label>
-                  <label><input type="radio" name="auth-role" value="owner" checked={authRole === "owner"} onChange={() => setAuthRole("owner")} /> Pemilik</label>
-                </fieldset>
-              )}
-              {authSuccess && <p className="auth-notice" role="status">{authSuccess}</p>}
-              {authError && <p className="auth-error" role="alert">{authError}</p>}
-              <button type="submit" className="auth-submit" disabled={authLoading}>{authLoading ? "Memproses…" : authMode === "login" ? "Masuk" : "Buat akun"}</button>
-            </form>
-          </div>
-        )}
+        ) : isDiscoveryRoute && renderAuthForm("h2")}
       </dialog>
 
       <dialog
@@ -1795,7 +1807,7 @@ export default function App() {
         aria-labelledby="detail-title"
       >
         {detailState === "loading" && <div className="dialog-state" role="status">Memuat detail kos…</div>}
-        {detailState === "error" && <div className="dialog-state" role="alert"><h2>Detail belum tersedia</h2><p>Coba buka kembali listing ini.</p><button className="text-action" type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>}
+        {detailState === "error" && <div className="dialog-state" role="alert"><h2>Detail belum tersedia</h2><p>Coba buka kembali listing ini.</p><button className="dash-button dash-button-outline" type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>}
         {selectedProperty && <>
           <div className="dialog-photo">
             {selectedProperty.photos[0] && <img src={selectedProperty.photos[0].url} alt={selectedProperty.photos[0].alt} />}
@@ -1803,13 +1815,13 @@ export default function App() {
             <button type="button" className="dialog-close" aria-label="Tutup detail" onClick={() => dialogRef.current?.close()}><Icon name="close" /></button>
           </div>
           <div className="dialog-content">
-            <p className="section-overline"><Icon name="pin" size={14} /> {selectedProperty.area}</p>
+            <p className="property-area"><Icon name="pin" size={16} /> {selectedProperty.area}</p>
             <h2 id="detail-title">{selectedProperty.name}</h2>
             {selectedProperty.address_text && <p className="dialog-address"><strong>Alamat lengkap</strong>{selectedProperty.address_text}</p>}
             <p className="dialog-description">{selectedProperty.description}</p>
-            <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>/ {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
+            <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>per {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
             <div className="dialog-facilities">{selectedProperty.facilities.map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</div>
-            <div className="room-list"><h3>Tipe dan ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}<small>{formatPrice(room.price_amount, selectedProperty.currency)} / {PERIOD_LABELS[selectedProperty.price_period]}</small></span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
+            <div className="room-list"><h3>Tipe dan ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}<small>{formatPrice(room.price_amount, selectedProperty.currency)} per {PERIOD_LABELS[selectedProperty.price_period]}</small></span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
             <p className="availability-note">
               {selectedProperty.last_availability_update_at && <>Ketersediaan diperbarui {formatUpdatedAt(selectedProperty.last_availability_update_at)}. </>}
               Ketersediaan dapat berubah. Konfirmasikan langsung dengan pemilik.

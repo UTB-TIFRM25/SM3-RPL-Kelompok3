@@ -1,6 +1,6 @@
 # SPEC-020 — Akun dan Kontrol Akses
 
-**Status:** Verified
+**Status:** Implemented — amendment v1.5 (form login) menunggu review klien; v1.4 Verified
 **Fase:** 3 — Akun dan akses
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-001–003, FR-01, Architecture Overview, Data Model, API Outline
@@ -59,6 +59,15 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 - SPEC-030 telah di-merge; UI auth, operasi owner tulis, dan verifikasi ownership lintas-owner sudah tersedia dan diuji.
 - Keputusan autentikasi dan kebijakan owner/admin telah diputuskan pada DEC-004. API, UI, dan uji akses lintas-owner tersedia; verifikasi email ditunda untuk MVP.
 
+## Amendment v1.5 — form masuk dan daftar
+
+Diminta klien pada 2026-12-23. Tidak mengubah API, sesi, atau aturan password.
+
+- [x] Pengunjung tanpa sesi di `/owner` dan `/admin` langsung melihat form masuk; di halaman awal form tetap berupa pop-up.
+- [x] Pilihan peran berada di atas form pendaftaran dan menjelaskan bahwa akun pemilik perlu disetujui admin.
+- [x] Syarat password minimal 12 karakter terlihat sebelum dikirim, dan password dapat ditampilkan.
+- [x] Pesan gagal masuk, email terdaftar, dan terlalu banyak percobaan ditampilkan dalam bahasa Indonesia.
+
 ## Risiko dan batasan
 
 - Review keamanan formal auth/read access ditambah verifikasi write-side ownership tercatat di implementation log. Rate limiter tetap in-memory per proses dan perlu penguatan sebelum deployment multi-replica.
@@ -74,3 +83,4 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 | 1.2 | 2026-12-17 | UI register/login/logout, pemulihan sesi owner, tampilan status pending owner, dan cleanup sesi kedaluwarsa ditambahkan; hasil tes akhir masih menunggu review | Implementer |
 | 1.3 | 2026-12-23 | Menutup kriteria akses lintas-owner menggunakan bukti API SPEC-030 yang telah merge, menguji kontrol read/write dan nested resources, serta menandai spec Verified. | Analyst/QA |
 | 1.4 | 2026-12-23 | Mendokumentasikan status rejected dan perubahan email saat pengajuan ulang sesuai DEC-010; implementasi dan bukti validasi berada di log SPEC-040. | Klien |
+| 1.5 | 2026-12-23 | Desain ulang form masuk/daftar dan form langsung pada halaman terlindungi. | Klien (permintaan); hasil menunggu review |

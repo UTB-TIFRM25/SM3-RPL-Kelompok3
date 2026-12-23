@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-020
 
 **Spec:** [Akun dan Kontrol Akses](../specs/SPEC-020-identity-access.md)
-**Status:** Verified
+**Status:** Implemented — v1.5 menunggu review klien; v1.4 Verified
 **Implementer:** GitHub Copilot
 
 ## Riwayat
@@ -53,3 +53,11 @@
 - **Validasi:** `cd apps/api && uv run ruff check app tests migrations && uv run pytest -q` — Ruff lulus; 57 tes lulus (3 warning deprecation Alembic). `cd apps/web && npm test -- --run && npm run build` — 14 tes lulus dan build lulus. `cd apps/web && npm run test:e2e` — 2 browser E2E lulus.
 - **Batasan/risiko:** API suite dijalankan pada worktree SPEC-030 dengan test seeder lokal tambahan; SPEC-020/SPEC-030 merged code termasuk dalam suite. Tidak ada koneksi ke PostgreSQL produksi atau klien pada verifikasi ini. Rate limiter tetap in-memory per proses dan perlu penguatan sebelum deployment multi-replica.
 - **Status:** seluruh acceptance criteria SPEC-020 memiliki bukti; review dan validasi selesai. SPEC-020 `Verified`.
+
+### 2026-12-23 — Desain ulang form masuk dan daftar (amendment v1.5)
+
+- **Perubahan:** form masuk tampil langsung di `/owner` dan `/admin`, pilihan peran dipindah ke atas, syarat password dan tombol lihat password ditambahkan, serta pesan error autentikasi diterjemahkan di web.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}` dan `apps/web/e2e/role-dashboards.spec.ts`; dikerjakan pada branch `spec/SPEC-010-home-login-redesign`.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran. Dashboard pemilik ikut diperiksa ulang karena memakai komponen yang sama.
+- **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Lupa password belum tersedia.
+- **Status:** Implemented; menunggu review klien.
