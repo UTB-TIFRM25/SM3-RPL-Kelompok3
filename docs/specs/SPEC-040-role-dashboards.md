@@ -100,6 +100,14 @@ Amendment v0.7 disetujui klien pada 2026-12-23. Dashboard role dan approval yang
 ### Keputusan yang masih menunggu klien
 - Tidak ada. Acceptance criteria amendment v0.7 siap diimplementasikan pada branch SPEC-040.
 
+## Amendment v1.1 — tata letak dashboard admin
+
+Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
+
+- [x] `/admin` memakai sidebar menu di kiri, headbar (judul halaman, akun, keluar), dan konten selebar sisa halaman; pada layar ≤800px sidebar menjadi menu di atas.
+- [x] Menu berisi fungsi yang sudah ada: "Persetujuan owner" (dengan jumlah pending) dan "Jelajahi kos". Menu moderasi ditambahkan bersama SPEC-050.
+- [x] "Jelajahi kos" dari dashboard owner/admin membuka discovery dan pencarian tetap dapat dipakai; login dan kunjungan langsung ke `/` tetap mengarah ke dashboard role.
+
 ## Risiko dan batasan
 
 - Route guard frontend hanya meningkatkan UX; semua data dan aksi tetap harus dilindungi server-side.
@@ -120,3 +128,4 @@ Amendment v0.7 disetujui klien pada 2026-12-23. Dashboard role dan approval yang
 | 0.8 | 2026-12-23 | Amendment v0.7 siap diimplementasikan; acceptance criteria tambahan menjadi scope aktif SPEC-040. | Klien |
 | 0.9 | 2026-12-23 | Klien memilih satu aksi atomik untuk mengubah nama/email dan mengirim ulang, tanpa menyimpan snapshot profil sementara. | Klien |
 | 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |
+| 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |

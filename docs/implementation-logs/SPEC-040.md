@@ -46,3 +46,11 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 59 tes lulus, 3 warning deprecation Alembic `path_separator`. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus; `npm run test:e2e` — 4 tes lulus (termasuk reject/resubmit dan layout); `git diff --check` — lulus.
 - **Batasan/risiko:** Tes API dan browser memakai SQLite terisolasi, bukan PostgreSQL live. Migration belum dijalankan pada server Kostara, sehingga deploy membutuhkan image terbaru dan upgrade database. Review visual manual pada perangkat nyata tidak dilakukan.
 - **Status:** SPEC-040 `Verified` berdasarkan bukti tes dan review QA sebelumnya; perubahan amendment telah melewati validasi ulang di atas.
+
+### 2026-12-23 — Tata letak dashboard admin (amendment v1.1)
+
+- **Perubahan:** `/admin` kini memakai sidebar menu, headbar, dan konten selebar halaman; menu menampilkan jumlah owner pending. Link "Jelajahi kos" pada dashboard owner/admin sebelumnya selalu dialihkan kembali ke dashboard; kini membuka discovery.
+- **Area/file:** `apps/web/src/{App.tsx,App.test.tsx,Discovery.css}` dan spec SPEC-040.
+- **Validasi:** `npm test` — 21 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228 (bukan versi bawaan Playwright terpasang). Screenshot 1366px, 900px, dan 390px dengan data tiruan: tidak ada overflow horizontal.
+- **Batasan/risiko:** Belum di-deploy dan belum diuji pada perangkat nyata. Dashboard owner masih memakai tata letak lama. axe masih melaporkan `label-content-name-mismatch` pada logo, sama seperti halaman lain.
+- **Status:** Implemented; menunggu review klien.
