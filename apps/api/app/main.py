@@ -19,6 +19,8 @@ from app.auth import (
     LoginRequest,
     ProfileUpdate,
     RegisterRequest,
+    RejectOwnerRequest,
+    ResubmitOwnerRequest,
     cookie_is_secure,
     enforce_csrf,
     enforce_rate_limit,
@@ -360,6 +362,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 email=user.email,
                 role=user.role,
                 status=user.status,
+                rejection_reason=user.rejection_reason,
             )
 
     def csrf_user(request: Request, user: User = Depends(current_user)) -> User:
@@ -380,7 +383,18 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             raise HTTPException(status_code=403, detail="Approved owner account required")
         return user
 
+    def rejected_owner(user: User = Depends(current_user)) -> User:
+        if user.role != "owner" or user.status != "rejected":
+            raise HTTPException(status_code=403, detail="Rejected owner account required")
+        return user
+
     def owner_csrf(request: Request, user: User = Depends(approved_owner)) -> User:
+        enforce_csrf(request, request.state.csrf_token)
+        return user
+
+    def rejected_owner_csrf(
+        request: Request, user: User = Depends(rejected_owner)
+    ) -> User:
         enforce_csrf(request, request.state.csrf_token)
         return user
 
@@ -464,6 +478,11 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             persisted = session.get(User, user.id)
             if persisted is None:
                 raise HTTPException(status_code=401, detail="Authentication required")
+            if persisted.role == "owner" and persisted.status == "rejected":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Update your profile through the owner resubmission form",
+                )
             persisted.name = payload.name
             session.commit()
             session.refresh(persisted)
@@ -490,16 +509,101 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             ]
 
     @app.post("/admin/users/{user_id}/approve-owner", tags=["auth"])
-    def approve_owner(user_id: int, admin: User = Depends(admin_csrf)) -> dict[str, object]:
+    def approve_owner(
+        user_id: int, response: Response, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
         del admin
+        response.headers["Cache-Control"] = "private, no-store"
         with Session(database_engine) as session:
-            user = session.get(User, user_id)
-            if user is None or user.role != "owner" or user.status != "pending_owner":
+            user = session.scalar(
+                select(User)
+                .where(
+                    User.id == user_id,
+                    User.role == "owner",
+                    User.status == "pending_owner",
+                )
+                .with_for_update()
+            )
+            if user is None:
                 raise HTTPException(status_code=404, detail="Pending owner not found")
             user.status = "active"
             session.commit()
             session.refresh(user)
             return _user_payload(user)
+
+    @app.post("/admin/users/{user_id}/reject-owner", tags=["auth"])
+    def reject_owner(
+        user_id: int,
+        payload: RejectOwnerRequest,
+        response: Response,
+        admin: User = Depends(admin_csrf),
+    ) -> dict[str, object]:
+        del admin
+        response.headers["Cache-Control"] = "private, no-store"
+        with Session(database_engine) as session:
+            user = session.scalar(
+                select(User)
+                .where(
+                    User.id == user_id,
+                    User.role == "owner",
+                    User.status == "pending_owner",
+                )
+                .with_for_update()
+            )
+            if user is None:
+                raise HTTPException(status_code=404, detail="Pending owner not found")
+            user.status = "rejected"
+            user.rejection_reason = payload.reason
+            session.commit()
+            session.refresh(user)
+            return _user_payload(user)
+
+    @app.post("/owner/account/resubmit", tags=["owner"])
+    def resubmit_owner_account(
+        payload: ResubmitOwnerRequest,
+        owner: User = Depends(rejected_owner_csrf),
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            persisted = session.scalar(
+                select(User)
+                .where(
+                    User.id == owner.id,
+                    User.role == "owner",
+                    User.status == "rejected",
+                )
+                .with_for_update()
+            )
+            if persisted is None:
+                raise HTTPException(status_code=409, detail="Owner account is no longer rejected")
+            email_changed = payload.email != persisted.email
+            if payload.name == persisted.name and not email_changed:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Change your name or email before resubmitting",
+                )
+            if email_changed:
+                if not payload.current_password or not verify_password(
+                    payload.current_password, persisted.password_hash
+                ):
+                    raise HTTPException(status_code=403, detail="Current password is incorrect")
+                if session.scalar(
+                    select(User.id).where(
+                        User.email == payload.email,
+                        User.id != persisted.id,
+                    )
+                ) is not None:
+                    raise HTTPException(status_code=409, detail="Email already registered")
+            persisted.name = payload.name
+            persisted.email = payload.email
+            persisted.status = "pending_owner"
+            persisted.rejection_reason = None
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Email already registered") from None
+            session.refresh(persisted)
+            return _user_payload(persisted)
 
     @app.get("/owner/properties", tags=["owner"])
     def list_owner_properties(
@@ -1072,13 +1176,16 @@ def _property_summaries(
 
 
 def _user_payload(user: User) -> dict[str, object]:
-    return {
+    payload: dict[str, object] = {
         "id": user.id,
         "name": user.name,
         "email": user.email,
         "role": user.role,
         "status": user.status,
     }
+    if user.role == "owner" and user.status == "rejected":
+        payload["rejection_reason"] = user.rejection_reason
+    return payload
 
 
 def _mark_content_changed(property_record: Property) -> None:

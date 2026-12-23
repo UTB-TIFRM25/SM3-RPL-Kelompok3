@@ -183,7 +183,7 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("role IN ('seeker', 'owner', 'admin')", name="ck_users_role"),
         CheckConstraint(
-            "status IN ('active', 'pending_owner', 'disabled', 'locked')",
+            "status IN ('active', 'pending_owner', 'rejected', 'disabled', 'locked')",
             name="ck_users_status",
         ),
     )
@@ -194,6 +194,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(512))
     role: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(24), default="active", server_default="active")
+    rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

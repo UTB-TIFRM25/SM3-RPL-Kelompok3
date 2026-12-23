@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.auth import SESSION_COOKIE_NAME, hash_password
+from app.auth import _RATE_BUCKETS, _RATE_LOCK, SESSION_COOKIE_NAME, hash_password
 from app.bootstrap_admin import bootstrap_admin
 from app.db.base import Base
 from app.db.models import AuthSession, Property, User
@@ -31,6 +31,8 @@ def auth_engine():
 @pytest.fixture
 async def auth_client(auth_engine, monkeypatch) -> AsyncIterator[httpx.AsyncClient]:
     monkeypatch.setenv("KOSTARA_ENV", "development")
+    with _RATE_LOCK:
+        _RATE_BUCKETS.clear()
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=create_app(auth_engine)),
         base_url="http://test",
@@ -130,6 +132,7 @@ async def test_anonymous_owner_pending_and_wrong_role_are_denied(auth_client) ->
     anonymous_admin_users = await auth_client.get(
         "/admin/users?role=owner&status=pending_owner"
     )
+    anonymous_reject = await auth_client.post("/admin/users/1/reject-owner", json={})
     await register(auth_client, "seeker@example.com")
     seeker_login = await login(auth_client, "seeker@example.com")
     seeker_admin_users = await auth_client.get(
@@ -149,13 +152,20 @@ async def test_anonymous_owner_pending_and_wrong_role_are_denied(auth_client) ->
         "/admin/users/1/approve-owner",
         headers={"X-CSRF-Token": "irrelevant"},
     )
+    non_admin_reject = await auth_client.post(
+        "/admin/users/1/reject-owner",
+        json={},
+        headers={"X-CSRF-Token": "irrelevant"},
+    )
 
     assert anonymous.status_code == 401
     assert anonymous_admin_users.status_code == 401
+    assert anonymous_reject.status_code == 401
     assert seeker_admin_users.status_code == 403
     assert pending_owner.status_code == 403
     assert pending_owner_admin_users.status_code == 403
     assert non_admin.status_code == 403
+    assert non_admin_reject.status_code == 403
 
 
 @pytest.mark.anyio
@@ -248,6 +258,7 @@ async def test_owner_access_is_scoped_and_admin_can_approve_owner(auth_client, a
 
     assert approved.status_code == 200
     assert approved.json()["status"] == "active"
+    assert approved.headers["cache-control"] == "private, no-store"
     assert pending_queue.status_code == 200
     assert pending_queue.headers["cache-control"] == "private, no-store"
     assert pending_queue.json() == [
@@ -260,6 +271,165 @@ async def test_owner_access_is_scoped_and_admin_can_approve_owner(auth_client, a
     ]
     assert pending_queue_after_approval.status_code == 200
     assert pending_queue_after_approval.json() == []
+
+
+@pytest.mark.anyio
+async def test_admin_rejects_owner_and_owner_resubmits_profile_atomically(
+    auth_client, auth_engine
+) -> None:
+    await register(auth_client, "pending-owner@example.com", role="owner")
+    await register(auth_client, "already-used@example.com")
+    with Session(auth_engine) as session:
+        pending = session.scalar(select(User).where(User.email == "pending-owner@example.com"))
+        assert pending is not None
+        pending_id = pending.id
+        session.add(
+            User(
+                name="Admin",
+                email="reject-admin@example.com",
+                password_hash=hash_password("valid-password-123"),
+                role="admin",
+                status="active",
+            )
+        )
+        session.commit()
+
+    admin_login = await login(auth_client, "reject-admin@example.com")
+    csrf_token = admin_login.json()["csrf_token"]
+    blocked_rejection = await auth_client.post(
+        f"/admin/users/{pending_id}/reject-owner",
+        json={},
+    )
+    rejected = await auth_client.post(
+        f"/admin/users/{pending_id}/reject-owner",
+        json={"reason": "Please update your account details."},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    queue_after_rejection = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
+
+    assert blocked_rejection.status_code == 403
+    assert rejected.status_code == 200
+    assert rejected.headers["cache-control"] == "private, no-store"
+    assert rejected.json()["status"] == "rejected"
+    assert rejected.json()["rejection_reason"] == "Please update your account details."
+    assert queue_after_rejection.json() == []
+
+    await auth_client.post("/auth/logout", headers={"X-CSRF-Token": csrf_token})
+    owner_login = await login(auth_client, "pending-owner@example.com")
+    owner_csrf = owner_login.json()["csrf_token"]
+    profile = await auth_client.get("/users/me")
+    denied_listings = await auth_client.get("/owner/properties")
+    blocked_profile_patch = await auth_client.patch(
+        "/users/me",
+        json={"name": "Changed Outside Resubmit"},
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    unchanged = await auth_client.post(
+        "/owner/account/resubmit",
+        json={"name": "Test Account", "email": "pending-owner@example.com"},
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    blocked_resubmission = await auth_client.post(
+        "/owner/account/resubmit",
+        json={"name": "Updated Owner", "email": "pending-owner@example.com"},
+    )
+    wrong_password = await auth_client.post(
+        "/owner/account/resubmit",
+        json={
+            "name": "Changed Name",
+            "email": "new-owner@example.com",
+            "current_password": "wrong-password",
+        },
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    duplicate_email = await auth_client.post(
+        "/owner/account/resubmit",
+        json={
+            "name": "Changed Name",
+            "email": "already-used@example.com",
+            "current_password": "valid-password-123",
+        },
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    assert profile.status_code == 200
+    assert profile.json()["status"] == "rejected"
+    assert profile.json()["rejection_reason"] == "Please update your account details."
+    assert denied_listings.status_code == 403
+    assert blocked_profile_patch.status_code == 409
+    assert unchanged.status_code == 422
+    assert blocked_resubmission.status_code == 403
+    assert wrong_password.status_code == 403
+    assert duplicate_email.status_code == 409
+    assert (await auth_client.get("/users/me")).json()["email"] == "pending-owner@example.com"
+
+    resubmitted = await auth_client.post(
+        "/owner/account/resubmit",
+        json={
+            "name": "Updated Owner",
+            "email": "updated-owner@example.com",
+            "current_password": "valid-password-123",
+        },
+        headers={"X-CSRF-Token": owner_csrf},
+    )
+    assert resubmitted.status_code == 200
+    assert resubmitted.json()["status"] == "pending_owner"
+    assert resubmitted.json()["name"] == "Updated Owner"
+    assert resubmitted.json()["email"] == "updated-owner@example.com"
+    assert "rejection_reason" not in resubmitted.json()
+
+    await auth_client.post("/auth/logout", headers={"X-CSRF-Token": owner_csrf})
+    await login(auth_client, "reject-admin@example.com")
+    queue_after_resubmission = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
+    assert queue_after_resubmission.json() == [
+        {
+            "id": pending_id,
+            "name": "Updated Owner",
+            "email": "updated-owner@example.com",
+            "status": "pending_owner",
+        }
+    ]
+
+
+@pytest.mark.anyio
+async def test_owner_rejection_reason_is_optional_and_limited(auth_client, auth_engine) -> None:
+    await register(auth_client, "optional-reason-owner@example.com", role="owner")
+    with Session(auth_engine) as session:
+        session.add(
+            User(
+                name="Admin",
+                email="optional-reason-admin@example.com",
+                password_hash=hash_password("valid-password-123"),
+                role="admin",
+                status="active",
+            )
+        )
+        session.commit()
+        owner = session.scalar(
+            select(User).where(User.email == "optional-reason-owner@example.com")
+        )
+        assert owner is not None
+        owner_id = owner.id
+
+    admin_login = await login(auth_client, "optional-reason-admin@example.com")
+    csrf = admin_login.json()["csrf_token"]
+    too_long = await auth_client.post(
+        f"/admin/users/{owner_id}/reject-owner",
+        json={"reason": "x" * 501},
+        headers={"X-CSRF-Token": csrf},
+    )
+    rejected = await auth_client.post(
+        f"/admin/users/{owner_id}/reject-owner",
+        json={},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert too_long.status_code == 422
+    assert rejected.status_code == 200
+    assert rejected.json()["rejection_reason"] is None
 
 
 @pytest.mark.anyio

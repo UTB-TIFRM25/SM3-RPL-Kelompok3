@@ -30,6 +30,15 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Persetujuan owner" })).toBeVisible();
   await expect(page.getByText("spec040-pending-owner-e2e@example.com")).toBeVisible();
+  await page.getByRole("button", { name: "E2E Admin" }).click();
+  const accountDialog = page.getByRole("dialog");
+  const dashboardLink = await accountDialog.getByRole("link", { name: "Buka dashboard admin" }).boundingBox();
+  const logoutButton = await accountDialog.getByRole("button", { name: "Keluar" }).boundingBox();
+  expect(dashboardLink).not.toBeNull();
+  expect(logoutButton).not.toBeNull();
+  expect(logoutButton!.width).toBeCloseTo(dashboardLink!.width, 0);
+  expect(logoutButton!.y).toBeGreaterThanOrEqual(dashboardLink!.y + dashboardLink!.height + 8);
+  await accountDialog.getByRole("button", { name: "Tutup akun" }).click();
   await page.getByRole("link", { name: "Jelajahi kos" }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "E2E Admin" })).toBeFocused();
@@ -39,7 +48,10 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Persetujuan owner" })).toBeVisible();
   await expect(page.getByText("spec040-pending-owner-e2e@example.com")).toBeVisible();
-  const approveButton = page.getByRole("button", { name: "Setujui" });
+  const pendingOwnerRow = page.locator(".pending-owner-list li").filter({
+    hasText: "spec040-pending-owner-e2e@example.com",
+  });
+  const approveButton = pendingOwnerRow.getByRole("button", { name: "Setujui" });
   await approveButton.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("E2E Pending Owner disetujui dan kini aktif.")).toBeVisible();
@@ -54,4 +66,42 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/owner$/);
   await expect(page.getByRole("heading", { name: "Halo, E2E Pending Owner." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buat listing" })).toBeVisible();
+});
+
+test("admin can reject an owner who edits the profile and resubmits", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  await page.getByRole("main").getByRole("button", { name: "Masuk" }).click();
+  await login(page, "spec040-admin-e2e@example.com", "spec040-e2e-admin-password");
+
+  const ownerEmail = "spec040-resubmit-owner-e2e@example.com";
+  const pendingOwnerRow = page.locator(".pending-owner-list li").filter({ hasText: ownerEmail });
+  await pendingOwnerRow
+    .getByLabel("Alasan penolakan (opsional)")
+    .fill("Silakan perbarui email akun.");
+  await pendingOwnerRow.getByRole("button", { name: "Tolak" }).click();
+  await expect(page.getByText("E2E Resubmit Owner ditolak. Owner dapat memperbaiki akun dan mengirim ulang.")).toBeVisible();
+  await expect(page.getByText(ownerEmail)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await page.locator(".site-header .auth-link").click();
+  await login(page, ownerEmail, "spec040-resubmit-e2e-owner-password");
+  await expect(page).toHaveURL(/\/owner$/);
+  await expect(page.getByRole("alert")).toContainText("Silakan perbarui email akun.");
+  const resubmitButton = page.getByRole("button", { name: "Kirim ulang pengajuan" });
+  await expect(resubmitButton).toBeDisabled();
+
+  await page.getByLabel("Nama").fill("E2E Resubmit Owner Updated");
+  await page.getByLabel("Email").fill("spec040-resubmitted-owner-e2e@example.com");
+  await page.getByLabel(/Password saat ini/).fill("spec040-resubmit-e2e-owner-password");
+  await resubmitButton.click();
+  await expect(page.getByText("Pengajuan ulang berhasil dikirim. Admin akan meninjau akun kembali.")).toBeVisible();
+  await expect(page.getByText("Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await page.locator(".site-header .auth-link").click();
+  await login(page, "spec040-admin-e2e@example.com", "spec040-e2e-admin-password");
+  await expect(page.getByText("spec040-resubmitted-owner-e2e@example.com")).toBeVisible();
 });
