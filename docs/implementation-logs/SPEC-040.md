@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Implemented — review pending
+**Status:** Verified
 **Implementer:** Copilot
 
 ## Riwayat
@@ -17,3 +17,10 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 57 tes lulus, 3 warning deprecation Alembic `path_separator`. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus. `npm run test:e2e` — 3 browser test lulus, termasuk owner aktif setelah reload dan alur owner pending → admin approve → owner aktif pada viewport 390px dengan navigasi keyboard. `git diff --check` — lulus.
 - **Batasan/risiko:** API suite memakai SQLite, bukan PostgreSQL live. Layout diuji lewat browser viewport 390px; review manual visual pada desktop/perangkat nyata belum dilakukan. `npm ci` melaporkan dua advisori high; tidak ditelusuri dalam scope ini. Warning Alembic tidak terkait perubahan SPEC-040.
 - **Status/berikutnya:** Seluruh acceptance criteria memiliki bukti tes; implementasi `Implemented`, bukan `Verified`. Menunggu review kode/QA sebelum status Verified.
+
+### 2026-12-23 — Verifikasi dan review QA
+
+- **Review:** Menelusuri perubahan UI routing/session, owner workspace, dashboard admin, endpoint antrean/approval, kontrol akses server, response fields/cache headers, dan fixture E2E terisolasi. Tidak ditemukan bug blocker/critical atau perubahan yang menyimpang dari scope.
+- **Validasi ulang:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 57 tes lulus dengan 3 warning deprecation Alembic. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus. `npm run test:e2e` — 3 tes browser lulus. `git diff --check` — lulus.
+- **Batasan yang belum diperiksa:** Tes API menggunakan SQLite, bukan PostgreSQL live. Tidak dilakukan review visual manual pada desktop/perangkat nyata; browser test mencakup viewport default desktop, viewport 390px, dan keyboard. Dua advisori high dari `npm ci` yang tercatat sebelumnya tidak dianalisis karena di luar scope verifikasi SPEC-040.
+- **Status:** Acceptance criteria dan bukti validasi diperiksa; SPEC-040 ditetapkan `Verified`.

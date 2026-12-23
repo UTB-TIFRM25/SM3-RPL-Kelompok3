@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Implemented — review pending
+**Status:** Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23
@@ -84,3 +84,4 @@ Pengguna memakai satu form login dan sesi yang sama. Setelah autentikasi, seeker
 | 0.2 | 2026-12-23 | Scope, acceptance criteria, route role, dan endpoint daftar owner pending disetujui; implementasi ditahan sampai SPEC-020 dan SPEC-030 selesai serta merge. | Klien |
 | 0.3 | 2026-12-23 | SPEC-020 dan SPEC-030 telah Verified dan merge; dependency gate selesai tanpa perubahan scope, SPEC-040 siap diimplementasikan. | Analyst/QA |
 | 0.4 | 2026-12-23 | Implementasi dashboard role dan antrean persetujuan owner selesai; semua acceptance criteria memiliki bukti tes, menunggu review sebelum Verified. | Analyst/QA |
+| 0.5 | 2026-12-23 | Review implementasi dan validasi ulang lulus; SPEC-040 Verified. Batasan pengujian dicatat di implementation log. | QA |
