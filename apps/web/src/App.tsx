@@ -1580,17 +1580,17 @@ export default function App() {
     <div className="discovery-app">
       {isDiscoveryRoute ? (
       <>
-      <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
+      {/* Focus directly: a hash navigation would drop the browse state and redirect owners to their dashboard. */}
+      <a className="skip-link" href="#listing-results" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("listing-results")?.focus();
+      }}>Langsung ke hasil pencarian</a>
       <header className="site-header">
         <div className="header-inner">
-          <Link className="brand" to="/">
+          <Link className="brand" to="/" state={location.state}>
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
           </Link>
-          <nav className="main-nav" aria-label="Navigasi utama">
-            <a href="#listing-results">Jelajahi kos</a>
-            <a href="#cara-kerja">Cara kerja</a>
-          </nav>
           <div className="header-actions">
             {authUser
               ? <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
@@ -1645,7 +1645,7 @@ export default function App() {
           </form>
         </section>
 
-        <section className="results-section" id="listing-results" aria-labelledby="results-title">
+        <section className="results-section" id="listing-results" tabIndex={-1} aria-labelledby="results-title">
           <div className="results-topline">
             <h2 id="results-title">Pilihan kos{results && <span>{results.pagination.total} tempat</span>}</h2>
             <label className="sort-select">Urutkan

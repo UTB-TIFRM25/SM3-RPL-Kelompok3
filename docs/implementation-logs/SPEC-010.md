@@ -79,3 +79,11 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran. Dashboard pemilik ikut diperiksa ulang karena memakai komponen yang sama.
 - **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Foto asli dari penyimpanan belum dicoba pada desain baru; pemeriksaan memakai gambar pengganti.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Perbaikan navigasi header (amendment v1.3)
+
+- **Masalah:** owner/admin yang menjelajahi halaman awal dipindahkan ke dashboard saat memakai tautan "Jelajahi kos", "Cara kerja", logo, atau tautan lompat, karena penanda jelajah hilang pada navigasi tersebut.
+- **Perubahan:** dua tautan header dihapus atas masukan klien; logo mempertahankan penanda jelajah dan tautan lompat memindahkan fokus langsung ke hasil pencarian.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}` dan `apps/web/e2e/role-dashboards.spec.ts`.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus, termasuk logo dan tautan lompat saat login sebagai owner. Pada 1366, 390, dan 320px tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Status:** Implemented; menunggu review klien.

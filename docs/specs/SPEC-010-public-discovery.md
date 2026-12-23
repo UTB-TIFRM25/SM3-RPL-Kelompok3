@@ -79,6 +79,7 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 - [x] Hero memakai ilustrasi deretan kos dan panel pencarian langsung di bawahnya; foto umum dari pihak ketiga tidak lagi dipakai.
 - [x] Kartu listing menampilkan harga dan jumlah kamar kosong; listing tanpa foto memakai ilustrasi dengan keterangan "Belum ada foto".
 - [x] Penjelasan cara kerja dan ajakan untuk pemilik kos hanya menyebut fitur yang tersedia.
+- [x] Header hanya berisi logo, akun, dan tombol dashboard atau "Pasang listing"; logo dan tautan lompat tidak memindahkan owner/admin yang sedang menjelajah ke dashboard.
 - [x] Teks minimal 13px, termasuk di ponsel; tidak ada overflow pada lebar 1366, 900, 390, dan 320px.
 
 ## Risiko dan batasan

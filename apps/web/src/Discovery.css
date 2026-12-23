@@ -132,27 +132,6 @@ summary:focus-visible {
   color: var(--coral);
 }
 
-.main-nav {
-  display: flex;
-  gap: 4px;
-}
-
-.main-nav a {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 12px;
-  border-radius: 8px;
-  color: var(--green);
-  font-size: 15px;
-  font-weight: 600;
-  transition: background 150ms ease;
-}
-
-.main-nav a:hover {
-  background: var(--paper-deep);
-}
-
 .header-actions {
   display: flex;
   align-items: center;
@@ -2330,10 +2309,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 800px) {
-  .main-nav {
-    display: none;
-  }
-
   .hero-inner,
   .auth-gate {
     grid-template-columns: minmax(0, 1fr);
