@@ -57,6 +57,7 @@ interface OwnerProperty {
   price_amount: number;
   price_period: PricePeriod;
   status: "draft" | "pending_review" | "approved" | "rejected" | "needs_revision" | "archived";
+  facilities: Facility[];
   room_types: {
     id: number;
     name: string;
@@ -165,7 +166,11 @@ export default function App() {
     price_period: "month" as PricePeriod,
     room_type_name: "Standard",
     room_type_price: "",
+    facility_ids: [] as number[],
   });
+  const [facilityCatalog, setFacilityCatalog] = useState<Facility[]>([]);
+  const [facilityCatalogState, setFacilityCatalogState] = useState<"loading" | "ready" | "error">("loading");
+  const [facilityCatalogReloadKey, setFacilityCatalogReloadKey] = useState(0);
   const [newRoomTypeName, setNewRoomTypeName] = useState("");
   const [newRoomTypePrice, setNewRoomTypePrice] = useState("");
   const [newRoomLabel, setNewRoomLabel] = useState("");
@@ -267,6 +272,25 @@ export default function App() {
     void restoreSession();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!isOwnerRoute || authUser?.role !== "owner" || authUser.status !== "active") return;
+    const controller = new AbortController();
+    setFacilityCatalogState("loading");
+    fetch("/api/owner/facilities", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Facility catalog request failed");
+        return response.json() as Promise<{ data: Facility[] }>;
+      })
+      .then((body) => {
+        setFacilityCatalog(body.data);
+        setFacilityCatalogState("ready");
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setFacilityCatalogState("error");
+      });
+    return () => controller.abort();
+  }, [authUser?.id, authUser?.role, authUser?.status, facilityCatalogReloadKey, isOwnerRoute]);
 
   useEffect(() => {
     if (authUser?.role === "owner" && authUser.status === "rejected") {
@@ -625,6 +649,7 @@ export default function App() {
       price_period: "month",
       room_type_name: "Standard",
       room_type_price: "",
+      facility_ids: [],
     });
     setOwnerError("");
     setOwnerNotice("");
@@ -641,6 +666,7 @@ export default function App() {
       price_period: property.price_period,
       room_type_name: "Standard",
       room_type_price: "",
+      facility_ids: property.facilities.map((facility) => facility.id),
     });
     setOwnerError("");
     setOwnerNotice("");
@@ -659,6 +685,7 @@ export default function App() {
         area: ownerForm.area,
         address_text: ownerForm.address_text || null,
         price_period: ownerForm.price_period,
+        facility_ids: ownerForm.facility_ids,
       };
       if (editingPropertyId === null) {
         const created = await ownerRequest<OwnerProperty>(
@@ -992,6 +1019,31 @@ export default function App() {
                       <option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option>
                     </select>
                   </label>
+                  <fieldset className="owner-facilities">
+                    <legend>Fasilitas <span className="owner-optional">(pilih minimal satu sebelum dikirim untuk ditinjau)</span></legend>
+                    {facilityCatalogState === "loading" ? <p role="status">Memuat fasilitas...</p>
+                      : facilityCatalogState === "error" ? (
+                        <p role="alert">Daftar fasilitas belum dapat dimuat. <button type="button" className="text-action" onClick={() => setFacilityCatalogReloadKey((key) => key + 1)}>Coba lagi</button></p>
+                      ) : (
+                        <div className="facility-options">
+                          {facilityCatalog.map((facility) => (
+                            <label key={facility.id} className="facility-option">
+                              <input
+                                type="checkbox"
+                                checked={ownerForm.facility_ids.includes(facility.id)}
+                                onChange={(event) => setOwnerForm({
+                                  ...ownerForm,
+                                  facility_ids: event.target.checked
+                                    ? [...ownerForm.facility_ids, facility.id]
+                                    : ownerForm.facility_ids.filter((id) => id !== facility.id),
+                                })}
+                              />
+                              <span className="custom-check" aria-hidden="true" />{facility.name}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                  </fieldset>
                   {ownerMode === "create" && (
                     <>
                       <label>Tipe kamar awal

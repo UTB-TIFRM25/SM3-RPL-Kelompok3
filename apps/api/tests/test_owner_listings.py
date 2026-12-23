@@ -15,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.auth import _RATE_BUCKETS, hash_password
 from app.db.base import Base
-from app.db.models import AuditEvent, AuthSession, Property, PropertyPhoto, User
+from app.db.models import AuditEvent, AuthSession, Facility, Property, PropertyPhoto, User
 from app.main import create_app
 from app.photo_validation import MAX_PHOTO_BYTES, InvalidPhoto, validate_photo
 from app.storage import B2PhotoStorage
@@ -52,6 +52,7 @@ def owner_environment(monkeypatch) -> tuple[object, object, MemoryStorage]:
     )
     Base.metadata.create_all(engine)
     with Session(engine) as session:
+        session.add_all([Facility(id=1, name="Wi-Fi"), Facility(id=2, name="Parkir")])
         session.add_all(
             [
                 User(
@@ -103,6 +104,7 @@ def property_payload(name: str = "Rumah A") -> dict[str, object]:
         "address_text": "Jalan privat 12, Bandung",
         "price_period": "month",
         "room_types": [{"name": "Standard", "price_amount": 1250000}],
+        "facility_ids": [1],
     }
 
 
@@ -354,6 +356,60 @@ async def test_owner_crud_is_scoped_and_inventory_does_not_trigger_review(
         cross_room.status_code,
         cross_type.status_code,
     ] == [404, 404, 404, 404]
+
+
+@pytest.mark.anyio
+async def test_owner_facilities_are_required_for_review_and_trigger_re_review(
+    owner_client, owner_environment
+) -> None:
+    engine, _app, _storage = owner_environment
+    assert (await owner_client.get("/owner/facilities")).status_code == 401
+    headers = {"X-CSRF-Token": await login(owner_client, "owner-a@example.com")}
+    catalog = await owner_client.get("/owner/facilities")
+    assert [item["name"] for item in catalog.json()["data"]] == ["Parkir", "Wi-Fi"]
+
+    unknown = await owner_client.post(
+        "/owner/properties", json={**property_payload(), "facility_ids": [1, 99]}, headers=headers
+    )
+    assert unknown.status_code == 422
+    created = await owner_client.post(
+        "/owner/properties", json={**property_payload(), "facility_ids": []}, headers=headers
+    )
+    assert created.status_code == 201
+    url = f"/owner/properties/{created.json()['id']}"
+    await owner_client.post(
+        f"{url}/rooms",
+        json={"room_type_id": created.json()["room_types"][0]["id"], "label": "A-01"},
+        headers=headers,
+    )
+    without_facility = await owner_client.post(f"{url}/submit-review", headers=headers)
+    assert without_facility.status_code == 422
+    assert "facility" in without_facility.json()["detail"]
+
+    for invalid in (None, [99]):
+        response = await owner_client.patch(url, json={"facility_ids": invalid}, headers=headers)
+        assert response.status_code == 422
+    selected = await owner_client.patch(url, json={"facility_ids": [2, 1, 1]}, headers=headers)
+    assert [item["name"] for item in selected.json()["facilities"]] == ["Parkir", "Wi-Fi"]
+    assert (await owner_client.post(f"{url}/submit-review", headers=headers)).status_code == 200
+
+    with Session(engine) as session:
+        session.get(Property, created.json()["id"]).status = "approved"
+        session.commit()
+    unchanged = await owner_client.patch(url, json={"facility_ids": [1, 2]}, headers=headers)
+    assert unchanged.json()["status"] == "approved"
+    filtered = await owner_client.get("/properties", params={"facility_ids": 2})
+    assert [item["id"] for item in filtered.json()["data"]] == [created.json()["id"]]
+    cleared = await owner_client.patch(
+        url, json={"name": "Tidak tersimpan", "facility_ids": []}, headers=headers
+    )
+    assert cleared.status_code == 422
+    assert (await owner_client.get(url)).json()["name"] == "Rumah A"
+    changed = await owner_client.patch(url, json={"facility_ids": [1]}, headers=headers)
+    assert changed.json()["status"] == "pending_review"
+    with Session(engine) as session:
+        event = session.scalar(select(AuditEvent).order_by(AuditEvent.id.desc()))
+        assert event.changed_fields == ["facilities"]
 
 
 @pytest.mark.anyio

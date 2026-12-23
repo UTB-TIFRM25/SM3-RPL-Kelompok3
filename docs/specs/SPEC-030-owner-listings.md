@@ -1,6 +1,6 @@
 # SPEC-030 — Pengelolaan Listing Pemilik
 
-**Status:** Verified
+**Status:** Implemented — amendment v1.0 (fasilitas) menunggu review klien; baseline v0.9 Verified
 **Fase:** 4 — Pengelolaan listing pemilik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-008–011, KOS-020 (sebagian), Data Model, API Outline
@@ -89,9 +89,19 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 - Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-050; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik. Retensi audit ditetapkan pada SPEC-050.
 - Verifikasi kode memakai mock provider/client. Pada deployment uji 2026-12-23, upload dan hapus satu foto PNG berhasil; pembacaan lewat URL sementara belum diuji live karena belum ada listing pemilik yang approved.
 
+## Amendment v1.0 — fasilitas listing
+
+Disetujui klien pada 2026-12-23 (DEC-011).
+
+- [x] Katalog fasilitas berupa daftar tetap yang diisi migration `0006_facility_catalog`: Wi-Fi, Parkir, Furnished, Kamar mandi dalam, AC, Dapur bersama, Laundry, Air panas, CCTV, dan Akses 24 jam. Nama yang sudah ada tidak digandakan.
+- [x] Pemilik aktif dapat membaca seluruh katalog dan memilih fasilitas saat membuat atau mengubah listing; ID yang tidak dikenal ditolak.
+- [x] Listing tanpa fasilitas dapat disimpan sebagai draft, tetapi tidak dapat dikirim untuk ditinjau. Listing pending/approved tidak dapat dikosongkan fasilitasnya. Foto tetap opsional.
+- [x] Perubahan fasilitas pada listing approved memicu review ulang dan tercatat sebagai `facilities` pada audit event; menyimpan pilihan yang sama tidak memicu review.
+- [x] Form menampilkan loading, error dengan coba lagi, dan mempertahankan pilihan saat penyimpanan gagal.
+
 ## Risiko dan batasan
 
-- Pemilik belum dapat mengisi fasilitas listing; ini tidak tercakup acceptance criteria SPEC-030 dan dicatat sebagai celah pada roadmap.
+- Listing pemilik yang dibuat sebelum amendment v1.0 belum memiliki fasilitas; pemilik perlu memilihnya sebelum mengirim ulang untuk ditinjau.
 - Jangan menerima ekstensi saja sebagai validasi file; pertimbangkan malware scanning jika threat model/provider menuntutnya.
 - Ketersediaan stale harus menunjukkan waktu pembaruan dan tidak menjanjikan reservasi.
 - Migrasi `0004_owner_listings` tidak dapat di-downgrade dengan aman karena bentuk data fisik dan audit tidak dapat direkonstruksi tanpa kehilangan informasi; pemulihan memerlukan backup atau migrasi forward.
@@ -109,3 +119,4 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 | 0.7 | 2026-12-23 | Memperluas seeder development-only untuk role `seeker` dan `owner`, keduanya berstatus active; role admin tetap menggunakan `bootstrap_admin`. | Klien |
 | 0.8 | 2026-12-23 | Review seeder dan validasi selesai; seluruh acceptance criteria terpenuhi dan SPEC-030 ditandai Verified. | Analyst/QA |
 | 0.9 | 2026-12-23 | Penyelarasan dokumen tanpa perubahan perilaku: rujukan moderasi dan retensi audit diperbarui ke SPEC-050 sesuai penomoran DEC-009 (baris 0.5 memakai nomor lama), serta celah fasilitas dan hasil uji upload live dicatat. | Penyelarasan dokumen |
+| 1.0 | 2026-12-23 | Menambahkan input fasilitas dari katalog tetap dan mewajibkan minimal satu fasilitas sebelum submit review. | Klien (scope); implementasi menunggu review |

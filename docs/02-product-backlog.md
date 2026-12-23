@@ -14,7 +14,7 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
 | KOS-001–003 | SPEC-020, SPEC-040 | Selesai |
 | KOS-004–007 | SPEC-010 | Selesai |
 | KOS-008 | SPEC-030, SPEC-040 | Selesai |
-| KOS-009 | SPEC-030 | Selesai sesuai SPEC-030; input fasilitas oleh pemilik belum ada |
+| KOS-009 | SPEC-030 | Selesai; input fasilitas ditambahkan pada amendment v1.0 |
 | KOS-010–011 | SPEC-030 | Selesai |
 | KOS-012–013 | SPEC-050 | Belum; `Blocked` pada kebijakan moderasi |
 | KOS-014–018 | SPEC-070 | Ditunda |

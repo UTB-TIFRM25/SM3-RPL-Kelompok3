@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-030
 
 **Spec:** [Pengelolaan Listing Pemilik](../specs/SPEC-030-owner-listings.md)
-**Status:** Verified — SPEC-030 v0.8 acceptance criteria pass
+**Status:** Implemented — v1.0 menunggu review klien; v0.9 Verified
 **Implementer:** Copilot
 
 ## Riwayat
@@ -103,3 +103,12 @@
 - **Review:** Tinjauan memeriksa guard environment/database, pemilihan role, prompt password, pembuatan akun, duplikat, error handling, dan test; tidak ditemukan blocker.
 - **Batasan/risiko:** Validasi menggunakan test SQLite terisolasi dan tidak menghubungkan atau menulis ke PostgreSQL klien. Tiga warning Alembic tidak terkait dengan perubahan ini.
 - **Status:** seluruh acceptance criteria SPEC-030 v0.8 memiliki bukti; review dan validasi selesai. SPEC-030 `Verified`.
+
+### 2026-12-23 — Input fasilitas oleh pemilik (amendment v1.0)
+
+- **Perubahan:** menambahkan migration `0006_facility_catalog`, endpoint `GET /owner/facilities`, field `facility_ids` pada create/update listing, dan syarat minimal satu fasilitas untuk submit review. Form pemilik menampilkan pilihan fasilitas.
+- **Area/file:** `apps/api/app/{main.py,schemas.py}`, `apps/api/migrations/versions/0006_facility_catalog.py`, `apps/web/src/{App.tsx,Discovery.css}`, tes API, web, dan E2E.
+- **Keputusan:** DEC-011. Tampilan mengikuti komponen filter fasilitas yang sudah ada; prinsip yang relevan dari tasteskill dan frontend-design dipakai (tepi sejajar, area sentuh 44px, respons hover). Gate tasteskill tidak dijalankan karena ditujukan untuk landing page.
+- **Validasi:** `uv run ruff check .` — lulus; `uv run pytest -q` — 60 tes lulus, 3 warning deprecation Alembic; `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228.
+- **Batasan/risiko:** migration diuji pada SQLite, belum pada PostgreSQL lokal karena Docker tidak tersedia; CI menjalankannya pada PostgreSQL 17. Deploy membutuhkan image `api` dan `web` baru serta `alembic upgrade head`.
+- **Status:** Implemented; menunggu review klien.
