@@ -1,9 +1,9 @@
 # Implementation Log — SPEC-060
 
-**Spec:** [Fitur Lanjutan](../specs/SPEC-060-later-features.md)
-**Status:** Deferred
+**Spec:** [Hardening dan Kesiapan Pilot](../specs/SPEC-060-pilot-readiness.md)
+**Status:** Not started; menunggu implementasi MVP
 **Implementer:** belum ditetapkan
 
 ## Riwayat
 
-Belum ada implementasi yang dicatat. Buat spec terpisah dan dapatkan persetujuan klien sebelum mengubah status dari `Deferred`.
+Belum ada implementasi atau bukti kesiapan pilot yang dicatat.

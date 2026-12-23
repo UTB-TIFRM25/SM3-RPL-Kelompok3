@@ -1,7 +1,7 @@
-# SPEC-060 — Fitur Lanjutan
+# SPEC-070 — Fitur Lanjutan
 
 **Status:** Deferred — jangan mulai sebelum keputusan produk/provider dan prioritas disetujui
-**Fase:** 7 — Fitur lanjutan
+**Fase:** 8 — Fitur lanjutan
 **Tanggal diperbarui:** 2026-12-10
 **Sumber:** KOS-014–018, API Outline, Product Backlog
 
@@ -24,7 +24,7 @@ Mengelompokkan peta/jarak, komunikasi, dan ulasan sebagai pilihan setelah MVP, m
 
 ## Dependensi dan pertanyaan terbuka
 
-- Fase MVP dan SPEC-050 tidak harus selesai untuk discovery; tetapi fitur tidak boleh mengganggu scope pilot yang disepakati.
+- Fase MVP dan SPEC-060 tidak harus selesai untuk discovery; tetapi fitur tidak boleh mengganggu scope pilot yang disepakati.
 - KOS-014–018 tetap pada status prioritas P1; roadmap tidak menjanjikan tanggal delivery.
 
 ## Riwayat perubahan spec

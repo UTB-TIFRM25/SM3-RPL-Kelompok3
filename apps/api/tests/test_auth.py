@@ -127,16 +127,34 @@ async def test_session_cookie_csrf_and_logout_revoke_session(auth_client, auth_e
 @pytest.mark.anyio
 async def test_anonymous_owner_pending_and_wrong_role_are_denied(auth_client) -> None:
     anonymous = await auth_client.get("/owner/properties")
+    anonymous_admin_users = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
+    await register(auth_client, "seeker@example.com")
+    seeker_login = await login(auth_client, "seeker@example.com")
+    seeker_admin_users = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
+    await auth_client.post(
+        "/auth/logout",
+        headers={"X-CSRF-Token": seeker_login.json()["csrf_token"]},
+    )
     await register(auth_client, "pending@example.com", role="owner")
     await login(auth_client, "pending@example.com")
     pending_owner = await auth_client.get("/owner/properties")
+    pending_owner_admin_users = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
     non_admin = await auth_client.post(
         "/admin/users/1/approve-owner",
         headers={"X-CSRF-Token": "irrelevant"},
     )
 
     assert anonymous.status_code == 401
+    assert anonymous_admin_users.status_code == 401
+    assert seeker_admin_users.status_code == 403
     assert pending_owner.status_code == 403
+    assert pending_owner_admin_users.status_code == 403
     assert non_admin.status_code == 403
 
 
@@ -202,6 +220,9 @@ async def test_owner_access_is_scoped_and_admin_can_approve_owner(auth_client, a
     own = await auth_client.get(f"/owner/properties/{property_a_id}")
     other = await auth_client.get(f"/owner/properties/{property_b_id}")
     own_list = await auth_client.get("/owner/properties")
+    owner_admin_users = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
     denied_approval = await auth_client.post(
         f"/admin/users/{pending_id}/approve-owner",
         headers={"X-CSRF-Token": csrf_token},
@@ -211,16 +232,34 @@ async def test_owner_access_is_scoped_and_admin_can_approve_owner(auth_client, a
     assert own.json()["owner_id"] == owner_a_id
     assert other.status_code == 404
     assert own_list.json()[0]["id"] == property_a_id
+    assert owner_admin_users.status_code == 403
     assert denied_approval.status_code == 403
 
     await auth_client.post("/auth/logout", headers={"X-CSRF-Token": csrf_token})
     admin_login = await login(auth_client, "admin-user@example.com")
+    pending_queue = await auth_client.get("/admin/users?role=owner&status=pending_owner")
     approved = await auth_client.post(
         f"/admin/users/{pending_id}/approve-owner",
         headers={"X-CSRF-Token": admin_login.json()["csrf_token"]},
     )
+    pending_queue_after_approval = await auth_client.get(
+        "/admin/users?role=owner&status=pending_owner"
+    )
+
     assert approved.status_code == 200
     assert approved.json()["status"] == "active"
+    assert pending_queue.status_code == 200
+    assert pending_queue.headers["cache-control"] == "private, no-store"
+    assert pending_queue.json() == [
+        {
+            "id": pending_id,
+            "name": "Pending Owner",
+            "email": "pending-owner@example.com",
+            "status": "pending_owner",
+        }
+    ]
+    assert pending_queue_after_approval.status_code == 200
+    assert pending_queue_after_approval.json() == []
 
 
 @pytest.mark.anyio

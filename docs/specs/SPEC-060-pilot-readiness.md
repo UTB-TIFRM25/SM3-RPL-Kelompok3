@@ -1,7 +1,7 @@
-# SPEC-050 — Hardening dan Kesiapan Pilot
+# SPEC-060 — Hardening dan Kesiapan Pilot
 
 **Status:** Proposed; kriteria operasional final mengikuti hosting yang dipilih
-**Fase:** 6 — Hardening dan pilot
+**Fase:** 7 — Hardening dan pilot
 **Tanggal diperbarui:** 2026-12-10
 **Sumber:** KOS-019, KOS-021–022, Quality Plan, Architecture Overview
 
@@ -37,11 +37,11 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 ## Rencana validasi
 
 - Jalankan quality checklist dan seluruh smoke tests; security regression; browser checks; restore drill; UAT dengan role yang mewakili pengguna.
-- Catat versi/build, environment, perintah, hasil, tanggal, dan penanggung jawab di log SPEC-050.
+- Catat versi/build, environment, perintah, hasil, tanggal, dan penanggung jawab di log SPEC-060.
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-000, SPEC-010, SPEC-020, SPEC-030, SPEC-040.
+- SPEC-000, SPEC-010, SPEC-020, SPEC-030, SPEC-040, SPEC-050.
 - Hosting, target performa, RPO/RTO, contact operator, kebijakan retensi, dan kriteria pilot disetujui sebelum go/no-go.
 
 ## Risiko dan batasan

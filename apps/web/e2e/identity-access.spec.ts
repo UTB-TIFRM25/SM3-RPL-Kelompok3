@@ -17,6 +17,12 @@ test("user registers, logs in, and logs out", async ({ page }) => {
 
   await dialog.getByLabel("Password").fill(password);
   await dialog.getByRole("button", { name: "Masuk" }).last().click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "E2E Seeker" })).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "E2E Seeker" })).toBeVisible();
+  await page.getByRole("button", { name: "E2E Seeker" }).click();
   await expect(dialog.getByRole("heading", { name: "Halo, E2E Seeker." })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Keluar" }).click();

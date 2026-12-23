@@ -1,7 +1,7 @@
-# SPEC-040 — Moderasi dan Audit
+# SPEC-050 — Moderasi dan Audit
 
 **Status:** Blocked — checklist dan transisi keputusan perlu persetujuan produk
-**Fase:** 5 — Moderasi admin
+**Fase:** 6 — Moderasi admin
 **Tanggal diperbarui:** 2026-12-10
 **Sumber:** KOS-012–013, KOS-020, FR-08/12, Data Model, API Outline
 
@@ -52,7 +52,7 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-020 dan SPEC-030.
+- SPEC-020, SPEC-030, dan SPEC-040 untuk dashboard admin.
 - Klien menetapkan checklist admin, alasan yang tampil ke pemilik, re-review setelah edit, status final, dan siapa yang dapat membatalkan keputusan.
 
 ## Risiko dan batasan
