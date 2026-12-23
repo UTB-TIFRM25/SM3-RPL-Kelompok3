@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Verified
+**Status:** Implemented — amendment v1.3 (desain dashboard admin) menunggu review klien; v1.2 Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23
@@ -109,6 +109,15 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 - [x] Tiap akun pending hanya menampilkan tombol "Setujui" dan "Tolak"; "Tolak" membuka pop-up untuk mengisi alasan (tetap opsional) dan akun baru ditolak setelah dikonfirmasi. "Batal" atau Escape menutup pop-up tanpa menolak; jika gagal, pop-up dan isian tetap ada beserta pesan error.
 - [x] "Jelajahi kos" dari dashboard owner/admin membuka discovery dan pencarian tetap dapat dipakai; login dan kunjungan langsung ke `/` tetap mengarah ke dashboard role.
 
+## Amendment v1.3 — desain dashboard admin
+
+Diminta klien pada 2026-12-23; pilihan desain diserahkan kepada implementer. Tidak mengubah API, data, atau hak akses.
+
+- [x] Banner menampilkan jumlah pemilik yang menunggu beserta ilustrasi rumah kos; satu jendela menyala untuk tiap pengajuan (hingga 15) dan padam setelah pengajuan diputuskan.
+- [x] Antrean, tombol "Muat ulang", dan penjelasan akibat tiap keputusan tersedia pada satu halaman; loading, error, dan kondisi kosong tetap dibedakan.
+- [x] Pop-up penolakan menampilkan nama dan email akun yang akan ditolak.
+- [x] Tata letak tidak overflow pada lebar 1366, 900, 390, dan 320px; animasi mengikuti preferensi reduced motion.
+
 ## Risiko dan batasan
 
 - Route guard frontend hanya meningkatkan UX; semua data dan aksi tetap harus dilindungi server-side.
@@ -131,3 +140,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 | 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |
 | 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; alasan penolakan diisi lewat pop-up; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |
 | 1.2 | 2026-12-23 | Klien menerima amendment v1.1, termasuk perbaikan link "Jelajahi kos"; seluruh acceptance criteria memiliki bukti tes dan SPEC-040 ditandai Verified. | Klien |
+| 1.3 | 2026-12-23 | Desain ulang visual dashboard admin: banner rumah kos, antrean, panduan keputusan, sidebar terang, dan pop-up penolakan. | Klien (permintaan); hasil menunggu review |

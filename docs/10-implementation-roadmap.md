@@ -43,7 +43,8 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 
 | Fase | Spec | Status |
 |---|---|---|
-| 1–5 | SPEC-000, 010, 020, 040 | `Verified` |
+| 1–3 | SPEC-000, 010, 020 | `Verified` |
+| 5 | SPEC-040 | `Implemented`: v1.2 `Verified`; amendment v1.3 (desain admin) menunggu review |
 | 4 | SPEC-030 | `Implemented`: v0.9 `Verified`; amendment v1.0 (fasilitas) menunggu review |
 | 6 | SPEC-050 | Kebijakan diputuskan (DEC-012); menunggu amendment SPEC-030 merge |
 | 7 | SPEC-060 | `Proposed` |

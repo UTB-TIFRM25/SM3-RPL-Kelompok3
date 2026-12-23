@@ -98,7 +98,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" | "close" | "spark"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" | "close" | "spark" | "key" | "refresh" | "check"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -116,7 +116,50 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "heart" | "arrow" 
   if (name === "heart") return <svg {...common}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg>;
   if (name === "arrow") return <svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
   if (name === "close") return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+  if (name === "key") return <svg {...common}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16 7l3 3" /></svg>;
+  if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
+  if (name === "check") return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
   return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>;
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
+// Scattered so the lit rooms look lived in rather than filling row by row.
+const ROOM_ORDER = [6, 13, 3, 10, 0, 9, 12, 4, 7, 11, 1, 14, 5, 8, 2];
+
+function KosFacade({ lit }: { lit: number }) {
+  return (
+    <svg className="kos-facade" viewBox="0 0 540 236" aria-hidden="true">
+      <path fill="#e57d62" d="M424 14h46v5h-3v29h-40V19h-3z" />
+      <path stroke="#6f9482" strokeWidth="3" d="M431 48v14M463 48v14M84 62V32M196 62V32M84 36h112" />
+      <path fill="#d9e98b" d="M98 36h22v20H98z" />
+      <path fill="#c8d8ce" d="M130 36h16v15h-16z" />
+      <path fill="#e57d62" d="M156 36h26v12h-26z" />
+      <path fill="#2f6652" d="M40 62h460v174H40z" />
+      <path fill="#3d7862" d="M30 58h480v9H30z" />
+      {ROOM_ORDER.map((_, room) => {
+        const x = 54 + (room % 5) * 88;
+        const y = 75 + Math.floor(room / 5) * 56;
+        return (
+          <g key={room}>
+            <path fill="#173c31" d={`M${x} ${y}h24v45H${x}z`} />
+            <circle cx={x + 19} cy={y + 24} r="1.6" fill="#d9e98b" />
+            <rect className={ROOM_ORDER.indexOf(room) < lit ? "kos-window is-lit" : "kos-window"} x={x + 32} y={y + 4} width="40" height="24" rx="1.5" />
+            <path stroke="#2f6652" strokeWidth="2.5" d={`M${x + 52} ${y + 4}v24`} />
+          </g>
+        );
+      })}
+      {[120, 176].map((y) => (
+        <g key={y}>
+          <path fill="#3d7862" d={`M30 ${y}h480v6H30z`} />
+          <path stroke="#6f9482" strokeWidth="2" d={`M40 ${y - 14}h460`} />
+          <path stroke="#6f9482" strokeWidth="14" strokeDasharray="1.5 9.5" d={`M40 ${y - 7}h460`} />
+        </g>
+      ))}
+    </svg>
+  );
 }
 
 export default function App() {
@@ -1139,17 +1182,19 @@ export default function App() {
   }
 
   function renderAdminDashboard(admin: AuthUser) {
+    const waiting = pendingOwners.length;
     return (
       <div className="admin-shell">
         <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
         <aside className="admin-sidebar">
-          <Link className="brand" to="/admin" aria-label="Kostara, dashboard admin">
+          <Link className="brand" to="/admin">
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
+            <span className="admin-role">Admin</span>
           </Link>
           <nav aria-label="Menu admin">
             <NavLink to="/admin">
-              Persetujuan owner
+              <Icon name="key" /> Persetujuan owner
               {pendingOwners.length > 0 && <span className="admin-menu-count" aria-label={`${pendingOwners.length} menunggu`}>{pendingOwners.length}</span>}
             </NavLink>
           </nav>
@@ -1158,51 +1203,95 @@ export default function App() {
           <h1 id="admin-portal-title">Persetujuan owner</h1>
           <div className="admin-account">
             <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
-            <button type="button" onClick={() => openAuth("login")}>{admin.name}</button>
+            <button type="button" onClick={() => openAuth("login")}><span className="admin-avatar" aria-hidden="true">{initials(admin.name)}</span>{admin.name}</button>
             <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
           </div>
         </header>
         <main className="admin-content" id="portal-content" aria-labelledby="admin-portal-title">
-          <p className="portal-intro">Tinjau akun pemilik yang menunggu akses untuk mengelola listing.</p>
+          <section className="admin-hero" aria-labelledby="admin-hero-title">
+            <div className="admin-hero-copy">
+              <h2 id="admin-hero-title">
+                {adminListState === "error" ? "Antrean belum terbaca"
+                  : adminListState !== "ready" ? "Memeriksa antrean"
+                    : waiting === 0 ? "Semua pengajuan sudah ditinjau"
+                      : `${waiting} pemilik menunggu keputusanmu`}
+              </h2>
+              {adminListState === "ready" && (
+                <p>
+                  {waiting === 0 ? "Jendela akan menyala lagi saat ada pemilik baru yang mendaftar."
+                    : waiting <= ROOM_ORDER.length ? "Satu jendela menyala untuk setiap pemilik yang menunggu akses mengelola listing."
+                      : "Mereka baru bisa mengelola listing setelah akunnya disetujui."}
+                </p>
+              )}
+            </div>
+            <KosFacade lit={adminListState === "ready" ? waiting : 0} />
+          </section>
           {adminNotice && <p className="auth-notice" role="status">{adminNotice}</p>}
           {adminError && !rejectingOwner && <p className="auth-error" role="alert">{adminError}</p>}
-          {adminListState === "loading" || adminListState === "idle" ? (
-            <p className="portal-state" role="status">Memuat antrean owner...</p>
-          ) : adminListState === "error" ? (
-            <button type="button" className="text-action" onClick={() => setAdminReloadKey((key) => key + 1)}>Coba muat ulang <Icon name="arrow" size={16} /></button>
-          ) : pendingOwners.length === 0 ? (
-            <p className="portal-state" role="status">Tidak ada owner yang menunggu persetujuan.</p>
-          ) : (
-            <ul className="pending-owner-list">
-              {pendingOwners.map((owner) => (
-                <li key={owner.id}>
-                  <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
-                  <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
-                  <div className="pending-owner-actions">
-                    <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
-                      {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
-                    </button>
-                    <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => openRejectDialog(owner)}>
-                      Tolak
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="admin-columns">
+            <section className="admin-queue" aria-labelledby="admin-queue-title">
+              <div className="admin-queue-heading">
+                <h2 id="admin-queue-title">Antrean pengajuan</h2>
+                <button type="button" className="admin-button" disabled={adminListState === "loading" || adminActionId !== null} onClick={() => { setAdminNotice(""); setAdminReloadKey((key) => key + 1); }}>
+                  <Icon name="refresh" size={16} /> Muat ulang
+                </button>
+              </div>
+              {adminListState === "loading" || adminListState === "idle" ? (
+                <p className="admin-empty" role="status">Memuat antrean owner...</p>
+              ) : adminListState === "error" ? (
+                <p className="admin-empty">Periksa koneksi, lalu tekan Muat ulang.</p>
+              ) : waiting === 0 ? (
+                <p className="admin-empty" role="status"><strong>Tidak ada owner yang menunggu persetujuan.</strong> Pengajuan baru dan pengajuan ulang akan muncul di sini.</p>
+              ) : (
+                <ul className="pending-owner-list">
+                  {pendingOwners.map((owner) => (
+                    <li key={owner.id}>
+                      <span className="owner-door" aria-hidden="true">{initials(owner.name)}</span>
+                      <span className="owner-identity"><strong>{owner.name}</strong><small>{owner.email}</small></span>
+                      <div className="pending-owner-actions">
+                        <button type="button" className="admin-button admin-button-reject" disabled={adminActionId !== null} onClick={() => openRejectDialog(owner)}>
+                          Tolak
+                        </button>
+                        <button type="button" className="admin-button admin-button-primary" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
+                          {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <aside className="admin-guide" aria-labelledby="admin-guide-title">
+              <h2 id="admin-guide-title">Setelah kamu memutuskan</h2>
+              <dl>
+                <div>
+                  <dt><Icon name="check" /> Disetujui</dt>
+                  <dd>Akun langsung aktif. Pemilik dapat membuat listing dan mengirimnya untuk ditinjau.</dd>
+                </div>
+                <div>
+                  <dt className="is-reject"><Icon name="close" /> Ditolak</dt>
+                  <dd>Pemilik melihat alasanmu, memperbaiki nama atau email, lalu dapat mengajukan lagi.</dd>
+                </div>
+              </dl>
+            </aside>
+          </div>
         </main>
         <dialog className="auth-dialog" ref={rejectDialogRef} aria-labelledby="reject-title" onClose={() => setRejectingOwner(null)}>
           {rejectingOwner && (
             <form className="auth-content" onSubmit={(event) => { event.preventDefault(); void rejectPendingOwner(rejectingOwner); }}>
-              <h2 id="reject-title">Tolak {rejectingOwner.name}?</h2>
+              <h2 id="reject-title">Tolak pengajuan ini?</h2>
+              <div className="reject-owner">
+                <span className="owner-door" aria-hidden="true">{initials(rejectingOwner.name)}</span>
+                <span className="owner-identity"><strong>{rejectingOwner.name}</strong><small>{rejectingOwner.email}</small></span>
+              </div>
               <label className="pending-owner-reason">Alasan penolakan (opsional)
                 <textarea autoFocus value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} maxLength={500} rows={4} />
               </label>
               <p className="reject-hint">Alasan akan terlihat oleh pemilik akun.</p>
               {adminError && <p className="auth-error" role="alert">{adminError}</p>}
               <div className="pending-owner-actions">
-                <button type="button" className="owner-edit-button" onClick={() => rejectDialogRef.current?.close()}>Batal</button>
-                <button type="submit" className="owner-reject-button" disabled={adminActionId !== null}>{adminActionId !== null ? "Menolak..." : "Tolak akun"}</button>
+                <button type="button" className="admin-button" onClick={() => rejectDialogRef.current?.close()}>Batal</button>
+                <button type="submit" className="admin-button admin-button-danger" disabled={adminActionId !== null}>{adminActionId !== null ? "Menolak..." : "Tolak akun"}</button>
               </div>
             </form>
           )}

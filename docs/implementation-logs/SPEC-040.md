@@ -1,8 +1,8 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Verified
-**Implementer:** Copilot; Claude Code (v1.1)
+**Status:** Implemented — v1.3 menunggu review klien; v1.2 Verified
+**Implementer:** Copilot; Claude Code (v1.1, v1.3)
 
 ## Riwayat
 
@@ -80,3 +80,12 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Review:** klien meninjau dashboard admin pada deployment uji (bundle dengan sidebar dan pop-up penolakan) dan menyatakan tidak ada masalah.
 - **Batasan:** E2E memakai SQLite terisolasi, bukan PostgreSQL. Perapian tombol "Masuk" belum di-deploy saat entri ini ditulis.
 - **Status:** SPEC-040 v1.1 `Verified`.
+
+### 2026-12-23 — Desain ulang dashboard admin (amendment v1.3)
+
+- **Perubahan:** banner rumah kos dengan jendela menyala sesuai jumlah pengajuan, antrean dan tombol keputusan yang lebih jelas, panduan akibat keputusan, tombol "Muat ulang", sidebar terang, serta identitas akun pada pop-up penolakan. Tidak ada perubahan API.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx,test-setup.ts}`.
+- **Keputusan:** memakai panduan frontend-design dan prinsip tasteskill yang relevan. Komponen dan gate tasteskill tidak dipakai karena ditujukan untuk halaman pemasaran. Ilustrasi berupa SVG di kode, tanpa dependensi atau aset baru.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Dengan data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran, termasuk pada pop-up dan kondisi kosong.
+- **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Dashboard owner masih memakai desain lama.
+- **Status:** Implemented; menunggu review klien.
