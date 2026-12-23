@@ -1,8 +1,10 @@
-# Model Data Awal
+# Model Data
 
-Model ini adalah rancangan konseptual untuk diskusi. Nama tabel, tipe kolom, normalisasi, dan constraint final mengikuti stack yang dipilih.
+Diselaraskan dengan migration `0005_owner_rejection` pada 2026-12-23. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
 
-## 1. Entitas utama
+## 1. Entitas
+
+### 1.1 Sudah ada di database
 
 ### users
 Mewakili akun pencari, pemilik, atau admin.
@@ -25,13 +27,12 @@ Mewakili listing kos.
 - `owner_id` — FK ke `users.id`; nullable hanya untuk data demo/legacy tanpa pemilik.
 - `name`, `description`.
 - `address_text` — alamat lengkap; hanya diberikan kepada akun aktif yang terautentikasi pada endpoint detail.
-- `city/area` — lokasi kasar yang aman ditampilkan publik.
-- `latitude`, `longitude` — nullable bila koordinat belum tersedia.
+- `area` — lokasi kasar yang aman ditampilkan publik.
+- `price_amount` — salinan harga tipe termurah, disinkronkan API saat tipe kamar berubah; bukan sumber harga kanonis.
 - `price_period` — satu periode bersama untuk semua tipe kamar: `day`, `week`, atau `month`.
 - `currency` — `IDR` untuk kontrak MVP.
 - `status` — draft/pending_review/approved/rejected/needs_revision/archived.
-- `verification_note` — alasan keputusan admin bila relevan.
-- `approved_by`, `approved_at`.
+- `is_demo` — penanda data contoh.
 - `created_at`, `updated_at`, `last_availability_update_at`.
 
 Harga listing publik `price_amount` diturunkan dari tipe kamar dengan harga terendah; `price_period` berasal dari properti. Filter harga mencocokkan tipe kamar yang memenuhi rentang dan menggunakan periode bersama properti. `price_amount` pada kontrak API bukan sumber harga kanonis.
@@ -47,6 +48,7 @@ Mewakili jenis kamar pada satu properti; harga ditetapkan pada level tipe kamar.
 ### rooms
 Satu row mewakili satu kamar fisik, bukan jumlah agregat.
 - `id`.
+- `property_id` — FK ke `properties.id`.
 - `room_type_id` — FK ke `room_types.id`.
 - `label` — unik dalam satu properti.
 - `availability_status` — `available`, `occupied`, `maintenance`, `needs_reconciliation` untuk unit hasil migrasi yang belum dikonfirmasi, atau `retired`.
@@ -58,7 +60,8 @@ Migration yang disetujui: setiap baris kamar agregat lama menjadi satu `room_typ
 
 ### facilities
 Katalog fasilitas, misalnya Wi-Fi, parkir, kamar mandi dalam.
-- `id`, `name`, `description` (opsional).
+- `id`, `name` (unik).
+- Saat ini hanya terisi oleh seed demo; pemilik belum dapat memilih fasilitas untuk listing.
 
 ### property_facilities
 Relasi many-to-many.
@@ -68,7 +71,7 @@ Relasi many-to-many.
 
 ### property_photos
 Metadata foto; file sebenarnya disimpan di object storage.
-- `id`, `property_id`, object key/reference Backblaze B2, `alt_text`, `sort_order`, `created_at`.
+- `id`, `property_id`, `storage_key` (object key Backblaze B2), `alt_text`, `sort_order`, `created_at`.
 - `legacy_url` hanya untuk mempertahankan referensi foto lama; tidak dikirim oleh API baru dan menandakan owner perlu mengunggah ulang ke B2.
 - Bucket tetap privat; foto listing approved dapat ditampilkan publik melalui akses baca sementara, sedangkan foto draft/pending tidak dapat dibaca publik.
 - Batas: 10 MB per foto dan 10 foto per listing; JPEG, PNG, WebP dengan validasi konten.
@@ -85,6 +88,10 @@ Metadata foto; file sebenarnya disimpan di object storage.
 - Periode harga disimpan per properti; harga tiap tipe kamar berbeda dalam periode yang sama.
 - `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
 
+### 1.2 Belum ada di database (rancangan)
+
+Koordinat (`latitude`, `longitude`) untuk peta juga belum ada pada `properties`.
+
 ### listing_reviews (fitur lanjutan)
 - `id`, `property_id`, `reviewer_id`.
 - `rating`, `review_text`.
@@ -99,19 +106,23 @@ Perlu aturan kelayakan reviewer dan constraint untuk mencegah ulasan duplikat.
 
 Chat internal menambah kebutuhan otorisasi, anti-spam, retensi, pelaporan, dan notifikasi. Jika bukan kebutuhan MVP, mulai dari kanal kontak yang disepakati.
 
-### moderation_events
+### moderation_events (SPEC-050)
 - `id`, `property_id`, `admin_id`.
 - `action` — approved/rejected/needs_revision.
 - `reason`.
 - `created_at`.
 
-Digunakan untuk audit trail keputusan moderasi.
+Rancangan audit trail keputusan moderasi. SPEC-050 perlu memutuskan antara tabel ini atau perluasan `audit_events`, yang saat ini tidak menyimpan status lama/baru maupun alasan.
 
 ## 2. Relasi konseptual
 
+`LISTING_REVIEWS` dan `MODERATION_EVENTS` belum ada di database.
+
 ```mermaid
 erDiagram
+    USERS ||--o{ AUTH_SESSIONS : has
     USERS ||--o{ PROPERTIES : owns
+    PROPERTIES ||--o{ ROOMS : contains
     PROPERTIES ||--o{ ROOM_TYPES : offers
     ROOM_TYPES ||--o{ ROOMS : contains
     PROPERTIES ||--o{ PROPERTY_PHOTOS : has
@@ -138,10 +149,10 @@ erDiagram
 ## 4. Pertanyaan desain data
 1. Retensi audit event diputuskan pada SPEC-050.
 2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
-3. Apakah fasilitas memiliki katalog global atau teks bebas?
-4. Apakah pengguna boleh memiliki lebih dari satu role?
+3. Fasilitas memakai katalog global (`facilities`). Siapa yang mengelola isi katalog belum diputuskan.
+4. Implementasi saat ini: satu akun memiliki satu role.
 5. Bagaimana bukti bahwa reviewer pernah tinggal?
-6. Apakah perubahan listing yang disetujui selalu perlu verifikasi ulang?
+6. [Diputuskan DEC-005/006] Edit konten, harga, foto, atau tipe memerlukan review ulang; perubahan inventaris kamar tidak.
 
 ## 5. Migrasi dan integritas
 - Gunakan migration yang tersimpan di version control.

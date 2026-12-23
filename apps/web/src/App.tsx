@@ -148,7 +148,8 @@ export default function App() {
   const [ownerProperties, setOwnerProperties] = useState<OwnerProperty[]>([]);
   const [ownerListState, setOwnerListState] = useState<"loading" | "ready" | "error">("loading");
   const [pendingOwners, setPendingOwners] = useState<PendingOwner[]>([]);
-  const [pendingOwnerRejectionReasons, setPendingOwnerRejectionReasons] = useState<Record<number, string>>({});
+  const [rejectingOwner, setRejectingOwner] = useState<PendingOwner | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [adminListState, setAdminListState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [adminReloadKey, setAdminReloadKey] = useState(0);
   const [adminActionId, setAdminActionId] = useState<number | null>(null);
@@ -177,6 +178,7 @@ export default function App() {
   const [rejectedOwnerForm, setRejectedOwnerForm] = useState({ name: "", email: "", currentPassword: "" });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const authDialogRef = useRef<HTMLDialogElement>(null);
+  const rejectDialogRef = useRef<HTMLDialogElement>(null);
   const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
   const selectedSort = (searchParams.get("sort") as SortOrder | null) ?? "newest";
   const currentPage = Number(searchParams.get("page") || "1");
@@ -445,6 +447,14 @@ export default function App() {
     }
   }
 
+  function openRejectDialog(owner: PendingOwner) {
+    setRejectingOwner(owner);
+    setRejectionReason("");
+    setAdminError("");
+    setAdminNotice("");
+    rejectDialogRef.current?.showModal();
+  }
+
   async function rejectPendingOwner(owner: PendingOwner) {
     setAdminActionId(owner.id);
     setAdminError("");
@@ -464,18 +474,14 @@ export default function App() {
           "X-CSRF-Token": csrf,
         },
         body: JSON.stringify({
-          reason: pendingOwnerRejectionReasons[owner.id]?.trim() || null,
+          reason: rejectionReason.trim() || null,
         }),
       });
       if (!response.ok) throw new Error("Owner rejection failed");
       const rejected = await response.json() as AuthUser;
       if (rejected.status !== "rejected") throw new Error("Owner rejection did not reject account");
       setPendingOwners((users) => users.filter((user) => user.id !== owner.id));
-      setPendingOwnerRejectionReasons((reasons) => {
-        const next = { ...reasons };
-        delete next[owner.id];
-        return next;
-      });
+      rejectDialogRef.current?.close();
       setAdminNotice(`${rejected.name} ditolak. Owner dapat memperbaiki akun dan mengirim ulang.`);
     } catch {
       setAdminError("Akun owner belum dapat ditolak. Periksa antrean lalu coba lagi.");
@@ -1094,12 +1100,12 @@ export default function App() {
               Persetujuan owner
               {pendingOwners.length > 0 && <span className="admin-menu-count" aria-label={`${pendingOwners.length} menunggu`}>{pendingOwners.length}</span>}
             </NavLink>
-            <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
           </nav>
         </aside>
         <header className="admin-headbar">
           <h1 id="admin-portal-title">Persetujuan owner</h1>
           <div className="admin-account">
+            <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
             <button type="button" onClick={() => openAuth("login")}>{admin.name}</button>
             <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
           </div>
@@ -1107,7 +1113,7 @@ export default function App() {
         <main className="admin-content" id="portal-content" aria-labelledby="admin-portal-title">
           <p className="portal-intro">Tinjau akun pemilik yang menunggu akses untuk mengelola listing.</p>
           {adminNotice && <p className="auth-notice" role="status">{adminNotice}</p>}
-          {adminError && <p className="auth-error" role="alert">{adminError}</p>}
+          {adminError && !rejectingOwner && <p className="auth-error" role="alert">{adminError}</p>}
           {adminListState === "loading" || adminListState === "idle" ? (
             <p className="portal-state" role="status">Memuat antrean owner...</p>
           ) : adminListState === "error" ? (
@@ -1120,23 +1126,12 @@ export default function App() {
                 <li key={owner.id}>
                   <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
                   <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
-                  <label className="pending-owner-reason">Alasan penolakan (opsional)
-                    <textarea
-                      value={pendingOwnerRejectionReasons[owner.id] ?? ""}
-                      onChange={(event) => setPendingOwnerRejectionReasons((reasons) => ({
-                        ...reasons,
-                        [owner.id]: event.target.value,
-                      }))}
-                      maxLength={500}
-                      rows={2}
-                    />
-                  </label>
                   <div className="pending-owner-actions">
                     <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
                       {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
                     </button>
-                    <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => void rejectPendingOwner(owner)}>
-                      {adminActionId === owner.id ? "Memproses..." : "Tolak"}
+                    <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => openRejectDialog(owner)}>
+                      Tolak
                     </button>
                   </div>
                 </li>
@@ -1144,6 +1139,22 @@ export default function App() {
             </ul>
           )}
         </main>
+        <dialog className="auth-dialog" ref={rejectDialogRef} aria-labelledby="reject-title" onClose={() => setRejectingOwner(null)}>
+          {rejectingOwner && (
+            <form className="auth-content" onSubmit={(event) => { event.preventDefault(); void rejectPendingOwner(rejectingOwner); }}>
+              <h2 id="reject-title">Tolak {rejectingOwner.name}?</h2>
+              <label className="pending-owner-reason">Alasan penolakan (opsional)
+                <textarea autoFocus value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} maxLength={500} rows={4} />
+              </label>
+              <p className="reject-hint">Alasan akan terlihat oleh pemilik akun.</p>
+              {adminError && <p className="auth-error" role="alert">{adminError}</p>}
+              <div className="pending-owner-actions">
+                <button type="button" className="owner-edit-button" onClick={() => rejectDialogRef.current?.close()}>Batal</button>
+                <button type="submit" className="owner-reject-button" disabled={adminActionId !== null}>{adminActionId !== null ? "Menolak..." : "Tolak akun"}</button>
+              </div>
+            </form>
+          )}
+        </dialog>
       </div>
     );
   }

@@ -1,15 +1,15 @@
-# Outline API Awal
+# Outline API
 
-Dokumen ini adalah daftar kontrak endpoint untuk diskusi. Ini **bukan** spesifikasi final; nama endpoint, autentikasi, payload, pagination, dan format error perlu diselaraskan dengan framework dan model data.
+Diselaraskan dengan implementasi pada 2026-12-23. Skema OpenAPI yang dihasilkan aplikasi tersedia di `/openapi.json` pada API. Endpoint yang belum diimplementasikan ditandai pada bagian 5 dan 6.
 
-Base path usulan: `/api/v1`
+Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx (atau proxy Vite) melepas prefix `/api` sebelum meneruskan ke API.
 
 ## 1. Konvensi
-- JSON untuk request/response kecuali upload file.
-- Gunakan HTTP status yang sesuai: `200`, `201`, `204`, `400`, `401`, `403`, `404`, `409`, `422`, `429`, `500`.
-- Format error konsisten, misalnya `code`, `message`, `details`, `request_id`.
+- JSON untuk request/response kecuali upload foto, yang mengirim isi file mentah dengan header `Content-Type`, `X-Photo-Filename`, dan `X-Photo-Alt` (opsional).
+- Gunakan HTTP status yang sesuai: `200`, `201`, `204`, `401`, `403`, `404`, `409`, `413`, `422`, `429`, `502`, `503`.
+- Error memakai format bawaan FastAPI: `detail` berupa teks, atau daftar kesalahan field pada `422` validasi. Pesan masih berbahasa Inggris dan belum memiliki `request_id`.
 - Endpoint privat harus memeriksa autentikasi, role, dan ownership.
-- Pagination memakai konvensi yang dipilih tim (`page/limit` atau cursor).
+- Pagination memakai `page`/`limit`.
 - Filter hanya menerima parameter yang didukung; validasi batas harga dan input.
 
 ## 2. Akun
@@ -18,7 +18,7 @@ Base path usulan: `/api/v1`
 | POST | `/auth/register` | Publik | Membuat akun seeker atau owner pending; role admin dilarang |
 | POST | `/auth/login` | Publik | Membuat sesi cookie server-side |
 | POST | `/auth/logout` | Pengguna login | Menghapus sesi aktif dan cookie |
-| GET | `/auth/csrf` | Publik/pengguna login | Mengambil token CSRF untuk sesi aktif |
+| GET | `/auth/csrf` | Pengguna login | Mengambil token CSRF untuk sesi aktif |
 | GET | `/users/me` | Pengguna login | Profil pengguna saat ini |
 | PATCH | `/users/me` | Pengguna login | Memperbarui nama; owner rejected harus memakai endpoint pengajuan ulang |
 | GET | `/admin/users?role=owner&status=pending_owner` | Admin | Mengembalikan akun owner pending dengan field `id`, `name`, `email`, `status` |
@@ -28,8 +28,6 @@ Base path usulan: `/api/v1`
 
 Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Login/register diberi rate limit.
 
-Jika menggunakan penyedia identitas eksternal, endpoint register/login lokal mungkin tidak diperlukan.
-
 ## 3. Pencarian dan listing publik
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
@@ -37,7 +35,7 @@ Jika menggunakan penyedia identitas eksternal, endpoint register/login lokal mun
 | GET | `/properties/{propertyId}` | Publik; alamat lengkap hanya akun `active` login | Detail listing approved; alamat lengkap hanya untuk sesi akun aktif, dengan `Cache-Control: private, no-store` |
 | GET | `/facilities` | Publik | Katalog fasilitas filter |
 
-Parameter pencarian usulan:
+Parameter pencarian:
 - `q`: kata kunci.
 - `min_price`, `max_price`: rentang harga; listing cocok bila setidaknya satu tipe kamar memiliki harga yang masuk rentang.
 - `price_period`: `day`, `week`, atau `month`; satu periode berlaku untuk seluruh tipe kamar properti, dan wajib dengan rentang harga.
@@ -58,22 +56,29 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
 | GET | `/owner/properties` | Pemilik disetujui | Listing milik sendiri |
-| GET | `/owner/properties/{propertyId}` | Pemilik disetujui pemilik tersebut | Membaca listing privat milik sendiri; probe ownership SPEC-020 |
+| GET | `/owner/properties/{propertyId}` | Pemilik listing | Membaca listing privat milik sendiri; probe ownership SPEC-020 |
 | POST | `/owner/properties` | Pemilik disetujui | Membuat listing |
-| PATCH | `/owner/properties/{propertyId}` | Pemilik pemilik tersebut | Mengubah listing |
+| PATCH | `/owner/properties/{propertyId}` | Pemilik listing | Mengubah listing |
+| POST | `/owner/properties/{propertyId}/archive` | Pemilik listing | Mengarsipkan listing; belum ada endpoint untuk mengembalikannya |
 | POST | `/owner/properties/{propertyId}/room-types` | Pemilik listing | Membuat tipe kamar dan menetapkan harga; periode mengikuti properti |
 | PATCH | `/owner/properties/{propertyId}/room-types/{roomTypeId}` | Pemilik listing | Mengubah tipe kamar |
+| DELETE | `/owner/properties/{propertyId}/room-types/{roomTypeId}` | Pemilik listing | Menghapus tipe kamar yang tidak memiliki kamar |
 | POST | `/owner/properties/{propertyId}/rooms` | Pemilik listing | Menambah satu kamar fisik pada tipe kamar |
 | PATCH | `/owner/properties/{propertyId}/rooms/{roomId}` | Pemilik listing | Mengubah label/status kamar |
-| POST | `/owner/properties/{propertyId}/photos` | Pemilik pemilik tersebut | Mengunggah foto |
-| DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik pemilik tersebut | Menghapus foto |
-| POST | `/owner/properties/{propertyId}/submit-review` | Pemilik pemilik tersebut | Mengirim listing untuk verifikasi |
+| POST | `/owner/properties/{propertyId}/photos` | Pemilik listing | Mengunggah foto |
+| DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik listing | Menghapus foto |
+| POST | `/owner/properties/{propertyId}/submit-review` | Pemilik listing | Mengirim listing untuk verifikasi |
 
-Server harus memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar dimiliki pengguna. Semua mutasi memakai CSRF + same-origin. Upload dibatasi 10 MB per foto, 10 foto per listing, dan format JPEG/PNG/WebP yang kontennya valid. Object disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto approved menerima URL baca sementara. Foto legacy yang masih berupa URL eksternal tidak disajikan oleh API baru; owner mengunggah ulang ke B2.
+Payload create/update listing belum menerima fasilitas, sehingga listing buatan pemilik tidak memiliki fasilitas.
+
+Server memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar dimiliki pengguna. Semua mutasi memakai CSRF + same-origin. Upload dibatasi 10 MB per foto, 10 foto per listing, dan format JPEG/PNG/WebP yang kontennya valid. Object disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto approved menerima URL baca sementara. Foto legacy yang masih berupa URL eksternal tidak disajikan oleh API baru; owner mengunggah ulang ke B2.
 
 Edit konten/harga/foto/tipe pada listing approved mengubah status menjadi `pending_review` dan menyembunyikan listing dari endpoint publik sampai disetujui ulang. Perubahan status kamar atau pensiun unit tidak memicu review; perubahan tersebut memperbarui `last_availability_update_at`. Status `retired` mengecualikan kamar dari jumlah total dan tersedia.
 
-## 5. Admin dan moderasi
+## 5. Moderasi admin — belum diimplementasikan
+
+Rancangan untuk SPEC-050. Endpoint admin yang sudah ada (persetujuan akun pemilik) tercantum pada bagian 2.
+
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
 | GET | `/admin/properties?status=pending_review` | Admin | Antrean moderasi |
@@ -83,7 +88,7 @@ Edit konten/harga/foto/tipe pada listing approved mengubah status menjadi `pendi
 
 Semua keputusan harus mencatat aktor, waktu, status sebelumnya/baru, dan alasan bila relevan.
 
-## 6. Fitur lanjutan
+## 6. Fitur lanjutan — belum diimplementasikan
 ### Lokasi
 - `GET /properties/{propertyId}/location`
 - Integrasi peta/geocoding bergantung pada provider yang dipilih dan aturan biaya/privasi.
@@ -102,35 +107,35 @@ Setiap operasi wajib memastikan pengguna adalah anggota percakapan. Perlu pembat
 - `PATCH /reviews/{reviewId}` jika edit diizinkan.
 - `POST /reviews/{reviewId}/report` jika pelaporan diimplementasikan.
 
-## 7. Contoh respons daftar (ilustratif)
+## 7. Contoh respons daftar
+
 ```json
 {
   "data": [
     {
-      "id": "property-id",
-      "name": "Kos Melati",
-      "price": {
-        "amount": 1200000,
-        "currency": "IDR",
-        "period": "month"
-      },
-      "area": "Area contoh",
-      "availableRooms": 2,
-      "thumbnailUrl": "https://storage.example/photo.jpg"
+      "id": 1,
+      "name": "Paviliun Dago Rindang",
+      "description": "Kamar terang dengan area bersama yang teduh.",
+      "area": "Dago, Coblong",
+      "address_text": null,
+      "price_amount": 1450000,
+      "currency": "IDR",
+      "price_period": "month",
+      "available_rooms": 2,
+      "facilities": [{ "id": 1, "name": "Wi-Fi" }],
+      "photo_url": null,
+      "photo_alt": null,
+      "updated_at": "2026-12-16T14:09:29.893218Z",
+      "last_availability_update_at": null,
+      "is_demo": true
     }
   ],
-  "pagination": {
-    "page": 1,
-    "limit": 20,
-    "total": 1
-  }
+  "pagination": { "page": 1, "limit": 12, "total": 1, "pages": 1 }
 }
 ```
 
 ## 8. Hal yang perlu diputuskan
-- Format error baku.
-- Pagination dan sorting.
-- Batas request dan upload.
-- Apakah API publik boleh diakses tanpa login.
+- Format error baku, termasuk `request_id` dan bahasa pesan.
+- Apakah endpoint perlu prefix versi sebelum pilot.
 - Apakah kontak pemilik berupa data publik, link eksternal, atau chat internal.
-- Apakah endpoint admin menggunakan role internal atau identity provider.
+- Payload keputusan moderasi dan respons conflict (SPEC-050).

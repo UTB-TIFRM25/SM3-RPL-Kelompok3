@@ -76,10 +76,16 @@ test("admin can reject an owner who edits the profile and resubmits", async ({ p
 
   const ownerEmail = "spec040-resubmit-owner-e2e@example.com";
   const pendingOwnerRow = page.locator(".pending-owner-list li").filter({ hasText: ownerEmail });
-  await pendingOwnerRow
-    .getByLabel("Alasan penolakan (opsional)")
-    .fill("Silakan perbarui email akun.");
+  await expect(page.getByLabel("Alasan penolakan (opsional)")).toHaveCount(0);
   await pendingOwnerRow.getByRole("button", { name: "Tolak" }).click();
+  const rejectDialog = page.getByRole("dialog");
+  await expect(rejectDialog.getByLabel("Alasan penolakan (opsional)")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rejectDialog).toHaveCount(0);
+  await expect(pendingOwnerRow).toBeVisible();
+  await pendingOwnerRow.getByRole("button", { name: "Tolak" }).click();
+  await rejectDialog.getByLabel("Alasan penolakan (opsional)").fill("Silakan perbarui email akun.");
+  await rejectDialog.getByRole("button", { name: "Tolak akun" }).click();
   await expect(page.getByText("E2E Resubmit Owner ditolak. Owner dapat memperbaiki akun dan mengirim ulang.")).toBeVisible();
   await expect(page.getByText(ownerEmail)).toHaveCount(0);
 

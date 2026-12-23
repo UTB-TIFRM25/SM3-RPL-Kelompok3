@@ -13,7 +13,7 @@
 - Properti legacy tanpa baris kamar agregat mendapat tipe `Legacy` dengan harga lama dan tanpa unit buatan; unit tersedia tetap nol sampai owner menambahkan inventaris.
 - Foto legacy yang tersimpan sebagai URL eksternal tidak diambil otomatis ke B2 dan tidak dikirim oleh API baru; metadata URL lama dipertahankan dan owner diminta mengunggah ulang.
 - Alamat lengkap hanya dapat dilihat oleh akun aktif yang sudah login pada endpoint detail; daftar hanya menampilkan area dan response personal memakai `Cache-Control: private, no-store`.
-- Edit konten, harga, foto, dan tipe kamar pada listing approved memerlukan review ulang; selama menunggu review, listing tidak tampil publik. Approval dan penayangan kembali setelah approval berada pada SPEC-040. Perubahan inventaris unit tidak memicu review ulang.
+- Edit konten, harga, foto, dan tipe kamar pada listing approved memerlukan review ulang; selama menunggu review, listing tidak tampil publik. Approval dan penayangan kembali setelah approval berada pada SPEC-050. Perubahan inventaris unit tidak memicu review ulang.
 - Foto disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto listing approved dapat dibaca lewat URL sementara tanpa mengekspos credential.
 - Batas upload per foto 10 MB, maksimal 10 foto per listing; format JPEG, PNG, WebP.
 - Audit event menyimpan aktor, listing, aksi, waktu, dan nama field yang berubah; tidak menyimpan nilai lama/baru atau rahasia.
@@ -21,7 +21,7 @@
 - Kamar yang tidak lagi dipakai diberi status `retired`; row dan audit tetap ada tetapi tidak dihitung pada ketersediaan.
 - Migrasi memakai label deterministik sementara, menyalin harga/periode properti lama ke tipe kamar hasil impor, mempertahankan jumlah tersedia, dan menandai unit lain `needs_reconciliation`.
 - Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif yang sudah direkonsiliasi (`available`, `occupied`, atau `maintenance`). Alamat lengkap dan foto opsional.
-- Retensi audit event ditetapkan pada SPEC-040.
+- Retensi audit event ditetapkan pada SPEC-050.
 
 ## Tujuan
 
@@ -86,11 +86,12 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-000 dan SPEC-020.
-- Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-040; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik. Retensi audit ditetapkan pada SPEC-040.
-- Integrasi B2 live tidak diuji; verifikasi kode memakai mock provider/client untuk memastikan object privat dan URL baca sementara. Pengujian layanan live tetap menjadi validasi deployment.
+- Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-050; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik. Retensi audit ditetapkan pada SPEC-050.
+- Verifikasi kode memakai mock provider/client. Pada deployment uji 2026-12-23, upload dan hapus satu foto PNG berhasil; pembacaan lewat URL sementara belum diuji live karena belum ada listing pemilik yang approved.
 
 ## Risiko dan batasan
 
+- Pemilik belum dapat mengisi fasilitas listing; ini tidak tercakup acceptance criteria SPEC-030 dan dicatat sebagai celah pada roadmap.
 - Jangan menerima ekstensi saja sebagai validasi file; pertimbangkan malware scanning jika threat model/provider menuntutnya.
 - Ketersediaan stale harus menunjukkan waktu pembaruan dan tidak menjanjikan reservasi.
 - Migrasi `0004_owner_listings` tidak dapat di-downgrade dengan aman karena bentuk data fisik dan audit tidak dapat direkonstruksi tanpa kehilangan informasi; pemulihan memerlukan backup atau migrasi forward.
@@ -107,3 +108,4 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 | 0.6 | 2026-12-23 | Menambahkan CLI seeder owner aktif yang dijalankan manual hanya untuk development dan database lokal; nama/email lewat argumen dan password diminta secara tersembunyi. | Klien |
 | 0.7 | 2026-12-23 | Memperluas seeder development-only untuk role `seeker` dan `owner`, keduanya berstatus active; role admin tetap menggunakan `bootstrap_admin`. | Klien |
 | 0.8 | 2026-12-23 | Review seeder dan validasi selesai; seluruh acceptance criteria terpenuhi dan SPEC-030 ditandai Verified. | Analyst/QA |
+| 0.9 | 2026-12-23 | Penyelarasan dokumen tanpa perubahan perilaku: rujukan moderasi dan retensi audit diperbarui ke SPEC-050 sesuai penomoran DEC-009 (baris 0.5 memakai nomor lama), serta celah fasilitas dan hasil uji upload live dicatat. | Penyelarasan dokumen |

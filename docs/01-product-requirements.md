@@ -1,7 +1,8 @@
 # Product Requirements Document (PRD)
 ## Aplikasi Kostara
 
-- **Status:** Draft untuk validasi
+- **Status:** Acuan produk; sebagian kebutuhan sudah diimplementasikan (lihat bagian 7.1)
+- **Diperbarui:** 2026-12-23
 - **Versi:** 0.1
 - **Pemilik produk:** belum ditetapkan
 - **Stakeholder utama:** pencari kos, pemilik kos, admin
@@ -119,6 +120,17 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-11 | Pengguna yang memenuhi syarat dapat memberi ulasan dan rating | Should |
 | FR-12 | Sistem menampilkan status verifikasi listing | Must |
 
+### 7.1 Status pemenuhan per 2026-12-23
+
+| Kebutuhan | Status | Catatan |
+|---|---|---|
+| FR-01–04 | Tersedia | SPEC-010, SPEC-020 |
+| FR-05 | Sebagian | Pemilik belum dapat mengisi fasilitas listing, walau aturan bisnis nomor 3 mensyaratkannya |
+| FR-06–07 | Tersedia | SPEC-030 |
+| FR-08 | Belum | Menunggu SPEC-050; listing yang diajukan belum dapat disetujui, ditolak, atau diterbitkan dari aplikasi |
+| FR-09–11 | Belum | Ditunda pada SPEC-070; kanal kontak pemilik juga belum ada |
+| FR-12 | Sebagian | Status terlihat oleh pemilik; alasan keputusan menunggu SPEC-050 |
+
 ## 8. Kebutuhan nonfungsional awal
 Angka target di bawah adalah **usulan untuk dibahas**, bukan SLA yang sudah disepakati.
 
@@ -140,7 +152,7 @@ Angka target di bawah adalah **usulan untuk dibahas**, bukan SLA yang sudah dise
 5. Ulasan tidak boleh dibuat berkali-kali untuk transaksi/pengalaman yang sama; mekanisme verifikasi perlu disepakati.
 6. Penolakan listing harus memiliki alasan agar pemilik dapat memperbaiki data.
 
-Aturan 1–6 perlu dikonfirmasi oleh Product Owner dan stakeholder.
+Aturan 1 dan 2 sudah diterapkan. Definisi status kamar (aturan 4) ditetapkan DEC-005/006. Aturan 3 belum terpenuhi untuk fasilitas, aturan 5 menunggu SPEC-070, dan aturan 6 menunggu SPEC-050.
 
 ## 10. Metrik keberhasilan awal
 Tetapkan baseline dan target numerik setelah pilot. Metrik yang disarankan:

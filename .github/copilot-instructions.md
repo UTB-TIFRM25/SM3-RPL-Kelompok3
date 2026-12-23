@@ -33,4 +33,4 @@ Instruksi ini berlaku untuk seluruh pekerjaan pada repository Kostara.
 - Roadmap delivery: `docs/10-implementation-roadmap.md`.
 - Scope dan acceptance criteria: berkas spec pada `docs/specs/`.
 - Hasil aktual dan bukti validasi: log ber-ID sama pada `docs/implementation-logs/`.
-- Stack React + TypeScript + Vite, FastAPI, PostgreSQL, serta baseline Node 22 LTS + npm, Python 3.13 + uv, PostgreSQL 17 telah disetujui melalui DEC-003 dan SPEC-000 versi 1.0. Hosting produksi, autentikasi, dan object storage tetap belum diputuskan.
+- Stack React + TypeScript + Vite, FastAPI, PostgreSQL, serta baseline Node 22 LTS + npm, Python 3.13 + uv, PostgreSQL 17 telah disetujui melalui DEC-003 dan SPEC-000 versi 1.0. Autentikasi ditetapkan DEC-004 dan object storage (Backblaze B2) DEC-005/006. Hosting produksi belum diputuskan.

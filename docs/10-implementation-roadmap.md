@@ -1,7 +1,7 @@
 # Roadmap Implementasi Kostara
 
-**Status:** rencana kerja awal; scope dan estimasi perlu dikonfirmasi saat refinement.
-**Tanggal:** 2026-12-10
+**Status:** aktif; fase 1–4 selesai, fase 5 menunggu review amendment terakhir.
+**Tanggal diperbarui:** 2026-12-23
 **Acuan:** PRD, Product Backlog, Architecture Overview, Data Model, API Outline, dan Quality Plan.
 
 ## 1. Tujuan dan cara menggunakan dokumen
@@ -38,6 +38,24 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 8. Fitur lanjutan | Mengembangkan fitur di luar alur inti berdasarkan bukti kebutuhan. | SPEC-070; KOS-014–018: peta/jarak, kanal kontak atau chat, ulasan/rating. | Setiap fitur memiliki provider, aturan privasi, biaya, scope, dan hasil tes yang disepakati. | Tidak dimulai sebelum keputusan produk/provider dan risiko fiturnya disetujui. |
 
 **Urutan penyesuaian:** jika keputusan autentikasi/storage belum siap, pekerjaan terkait ditahan; pekerjaan yang tidak bergantung padanya boleh maju. Peta, chat internal, ulasan, dan pembayaran bukan prasyarat pilot MVP.
+
+### Kondisi per 2026-12-23
+
+| Fase | Spec | Status |
+|---|---|---|
+| 1–4 | SPEC-000, 010, 020, 030 | `Verified` |
+| 5 | SPEC-040 | `Implemented`: v1.0 `Verified`; amendment v1.1 (tata letak admin) menunggu review, belum merge dan deploy |
+| 6 | SPEC-050 | `Blocked`: dependensi teknis selesai, kebijakan moderasi belum disetujui |
+| 7 | SPEC-060 | `Proposed` |
+| 8 | SPEC-070 | `Deferred` |
+
+**Celah yang belum memiliki scope disetujui:**
+
+- **Penerbitan listing:** listing pemilik berhenti di `pending_review`; yang tampil publik hanya data contoh. Ditutup oleh SPEC-050.
+- **Fasilitas:** pemilik tidak dapat mengisinya, padahal PRD mensyaratkannya. Usulan: amendment SPEC-030, sebelum SPEC-050 agar fasilitas dapat ikut diperiksa admin.
+- **Kontak pemilik:** pencari diminta mengonfirmasi ke pemilik tanpa ada kanal kontak. Usulan: pisahkan kontak eksternal sederhana dari SPEC-070 menjadi spec sendiri sebelum pilot; chat internal tetap ditunda.
+
+Usulan di atas belum menjadi keputusan. Urutan yang disarankan: review SPEC-040 → fasilitas → SPEC-050 → kontak → SPEC-060.
 
 ## 4. Rencana sprint awal
 

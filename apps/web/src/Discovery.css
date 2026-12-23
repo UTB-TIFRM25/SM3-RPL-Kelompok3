@@ -1325,7 +1325,6 @@ summary:focus-visible {
 
 .pending-owner-reason {
   display: grid;
-  grid-column: 1 / -1;
   gap: 6px;
   color: #52665a;
   font-size: 11px;
@@ -1347,9 +1346,18 @@ summary:focus-visible {
 
 .pending-owner-actions {
   display: flex;
-  grid-column: 1 / -1;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.reject-hint {
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-error + .pending-owner-actions {
+  margin-top: 16px;
 }
 
 .auth-dialog {
@@ -2271,11 +2279,15 @@ summary:focus-visible {
 
 .admin-account {
   display: flex;
+  align-items: center;
   gap: 20px;
 }
 
+.admin-account a,
 .admin-account button {
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   padding: 0;
   border: 0;
   background: transparent;
@@ -2307,17 +2319,6 @@ summary:focus-visible {
 
 .admin-content .pending-owner-list li:first-child {
   border-top: 0;
-}
-
-@media (min-width: 1100px) {
-  .admin-content .pending-owner-list li {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) auto;
-  }
-
-  .admin-content .pending-owner-reason,
-  .admin-content .pending-owner-actions {
-    grid-column: auto;
-  }
 }
 
 @media (max-width: 800px) {
