@@ -6,5 +6,6 @@ if (!HTMLDialogElement.prototype.showModal) {
 	};
 	HTMLDialogElement.prototype.close = function close() {
 		this.removeAttribute("open");
+		this.dispatchEvent(new Event("close"));
 	};
 }

@@ -508,9 +508,13 @@ describe("Kostara foundation page", () => {
 
     expect(await screen.findByRole("heading", { name: "Persetujuan owner" })).toBeInTheDocument();
     expect(await screen.findByText("owner@example.com")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1 pemilik menunggu keputusanmu" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".kos-window.is-lit")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Setujui" }));
 
     expect(await screen.findByText("Owner Baru disetujui dan kini aktif.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Semua pengajuan sudah ditinjau" })).toBeInTheDocument();
+    expect(document.querySelectorAll(".kos-window.is-lit")).toHaveLength(0);
     expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
   });
 
@@ -638,7 +642,7 @@ describe("Kostara foundation page", () => {
     renderApp("/admin");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Antrean owner belum dapat dimuat");
-    expect(screen.getByRole("button", { name: "Coba muat ulang" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Muat ulang" })).toBeInTheDocument();
     expect(screen.queryByText("Tidak ada owner yang menunggu persetujuan.")).not.toBeInTheDocument();
   });
 
