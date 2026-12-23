@@ -13,6 +13,8 @@ OWNER_EMAIL = "spec030-owner-e2e@example.com"
 OWNER_PASSWORD = "spec030-e2e-owner-password"
 PENDING_OWNER_EMAIL = "spec040-pending-owner-e2e@example.com"
 PENDING_OWNER_PASSWORD = "spec040-pending-e2e-owner-password"
+RESUBMIT_OWNER_EMAIL = "spec040-resubmit-owner-e2e@example.com"
+RESUBMIT_OWNER_PASSWORD = "spec040-resubmit-e2e-owner-password"
 ADMIN_EMAIL = "spec040-admin-e2e@example.com"
 ADMIN_PASSWORD = "spec040-e2e-admin-password"
 
@@ -56,6 +58,13 @@ def create_e2e_app():
                 name="E2E Pending Owner",
                 email=PENDING_OWNER_EMAIL,
                 password_hash=hash_password(PENDING_OWNER_PASSWORD),
+                role="owner",
+                status="pending_owner",
+            ),
+            User(
+                name="E2E Resubmit Owner",
+                email=RESUBMIT_OWNER_EMAIL,
+                password_hash=hash_password(RESUBMIT_OWNER_PASSWORD),
                 role="owner",
                 status="pending_owner",
             ),

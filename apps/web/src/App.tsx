@@ -43,7 +43,8 @@ interface AuthUser {
   name: string;
   email: string;
   role: "seeker" | "owner" | "admin";
-  status: "active" | "pending_owner" | "disabled" | "locked";
+  status: "active" | "pending_owner" | "rejected" | "disabled" | "locked";
+  rejection_reason?: string | null;
 }
 
 interface OwnerProperty {
@@ -147,6 +148,7 @@ export default function App() {
   const [ownerProperties, setOwnerProperties] = useState<OwnerProperty[]>([]);
   const [ownerListState, setOwnerListState] = useState<"loading" | "ready" | "error">("loading");
   const [pendingOwners, setPendingOwners] = useState<PendingOwner[]>([]);
+  const [pendingOwnerRejectionReasons, setPendingOwnerRejectionReasons] = useState<Record<number, string>>({});
   const [adminListState, setAdminListState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [adminReloadKey, setAdminReloadKey] = useState(0);
   const [adminActionId, setAdminActionId] = useState<number | null>(null);
@@ -172,6 +174,7 @@ export default function App() {
   const [ownerError, setOwnerError] = useState("");
   const [ownerNotice, setOwnerNotice] = useState("");
   const [ownerLoading, setOwnerLoading] = useState(false);
+  const [rejectedOwnerForm, setRejectedOwnerForm] = useState({ name: "", email: "", currentPassword: "" });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const authDialogRef = useRef<HTMLDialogElement>(null);
   const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
@@ -180,6 +183,14 @@ export default function App() {
   const editingOwnerProperty = ownerProperties.find(
     (property) => property.id === editingPropertyId,
   ) ?? null;
+  const hasRejectedOwnerProfileChanges = authUser?.role === "owner"
+    && authUser.status === "rejected"
+    && rejectedOwnerForm.name.trim().length > 0
+    && rejectedOwnerForm.email.trim().length > 0
+    && (
+      rejectedOwnerForm.name.trim() !== authUser.name
+      || rejectedOwnerForm.email.trim().toLowerCase() !== authUser.email
+    );
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminRoute = location.pathname === "/admin";
@@ -252,6 +263,16 @@ export default function App() {
     void restoreSession();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (authUser?.role === "owner" && authUser.status === "rejected") {
+      setRejectedOwnerForm({
+        name: authUser.name,
+        email: authUser.email,
+        currentPassword: "",
+      });
+    }
+  }, [authUser?.email, authUser?.id, authUser?.name, authUser?.role, authUser?.status]);
 
   useEffect(() => {
     if (!isDiscoveryRoute) return;
@@ -416,6 +437,45 @@ export default function App() {
       setAdminNotice(`${approved.name} disetujui dan kini aktif.`);
     } catch {
       setAdminError("Akun owner belum dapat disetujui. Periksa antrean lalu coba lagi.");
+    } finally {
+      setAdminActionId(null);
+    }
+  }
+
+  async function rejectPendingOwner(owner: PendingOwner) {
+    setAdminActionId(owner.id);
+    setAdminError("");
+    setAdminNotice("");
+    try {
+      let csrf = csrfToken;
+      if (!csrf) {
+        const csrfResponse = await fetch("/api/auth/csrf");
+        if (!csrfResponse.ok) throw new Error("CSRF token request failed");
+        csrf = (await csrfResponse.json() as { csrf_token: string }).csrf_token;
+        setCsrfToken(csrf);
+      }
+      const response = await fetch(`/api/admin/users/${owner.id}/reject-owner`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrf,
+        },
+        body: JSON.stringify({
+          reason: pendingOwnerRejectionReasons[owner.id]?.trim() || null,
+        }),
+      });
+      if (!response.ok) throw new Error("Owner rejection failed");
+      const rejected = await response.json() as AuthUser;
+      if (rejected.status !== "rejected") throw new Error("Owner rejection did not reject account");
+      setPendingOwners((users) => users.filter((user) => user.id !== owner.id));
+      setPendingOwnerRejectionReasons((reasons) => {
+        const next = { ...reasons };
+        delete next[owner.id];
+        return next;
+      });
+      setAdminNotice(`${rejected.name} ditolak. Owner dapat memperbaiki akun dan mengirim ulang.`);
+    } catch {
+      setAdminError("Akun owner belum dapat ditolak. Periksa antrean lalu coba lagi.");
     } finally {
       setAdminActionId(null);
     }
@@ -791,6 +851,33 @@ export default function App() {
     }
   }
 
+  async function resubmitOwnerAccount(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOwnerLoading(true);
+    setOwnerError("");
+    setOwnerNotice("");
+    try {
+      const updated = await ownerRequest<AuthUser>(
+        "/api/owner/account/resubmit",
+        "POST",
+        {
+          name: rejectedOwnerForm.name.trim(),
+          email: rejectedOwnerForm.email.trim(),
+          ...(rejectedOwnerForm.email.trim().toLowerCase() !== authUser?.email
+            ? { current_password: rejectedOwnerForm.currentPassword }
+            : {}),
+        },
+      );
+      if (updated.status !== "pending_owner") throw new Error("Owner account was not resubmitted");
+      setAuthUser(updated);
+      setOwnerNotice("Pengajuan ulang berhasil dikirim. Admin akan meninjau akun kembali.");
+    } catch (error) {
+      setOwnerError(error instanceof Error ? error.message : "Pengajuan ulang belum dapat dikirim.");
+    } finally {
+      setOwnerLoading(false);
+    }
+  }
+
   function renderOwnerWorkspace() {
     if (!authUser) return null;
     return (
@@ -799,7 +886,52 @@ export default function App() {
         <h1 id="owner-portal-title">Halo, {authUser.name}.</h1>
         <p className="portal-intro">Kelola listing milikmu dari satu tempat.</p>
         {authUser.status === "pending_owner" ? (
-          <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.</div>
+          <>
+            <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.</div>
+            {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
+          </>
+        ) : authUser.status === "rejected" ? (
+          <>
+            <div className="auth-error" role="alert">
+              Pengajuan akun pemilik ditolak.
+              {authUser.rejection_reason && <><br />Alasan admin: {authUser.rejection_reason}</>}
+            </div>
+            <form className="owner-form" onSubmit={(event) => void resubmitOwnerAccount(event)}>
+              <label>Nama
+                <input
+                  value={rejectedOwnerForm.name}
+                  onChange={(event) => setRejectedOwnerForm({ ...rejectedOwnerForm, name: event.target.value })}
+                  maxLength={120}
+                  required
+                />
+              </label>
+              <label>Email
+                <input
+                  type="email"
+                  value={rejectedOwnerForm.email}
+                  onChange={(event) => setRejectedOwnerForm({ ...rejectedOwnerForm, email: event.target.value })}
+                  maxLength={254}
+                  required
+                />
+              </label>
+              {rejectedOwnerForm.email.trim().toLowerCase() !== authUser.email && (
+                <label>Password saat ini <span className="owner-optional">(wajib untuk mengganti email)</span>
+                  <input
+                    type="password"
+                    value={rejectedOwnerForm.currentPassword}
+                    onChange={(event) => setRejectedOwnerForm({ ...rejectedOwnerForm, currentPassword: event.target.value })}
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+              )}
+              {ownerError && <p className="auth-error" role="alert">{ownerError}</p>}
+              {ownerNotice && <p className="auth-notice" role="status">{ownerNotice}</p>}
+              <button className="auth-submit" type="submit" disabled={ownerLoading || !hasRejectedOwnerProfileChanges}>
+                {ownerLoading ? "Mengirim ulang…" : "Kirim ulang pengajuan"}
+              </button>
+            </form>
+          </>
         ) : authUser.status !== "active" ? (
           <div className="auth-error" role="alert">Akun pemilik belum dapat mengelola listing.</div>
         ) : ownerListState === "loading" ? (
@@ -965,9 +1097,25 @@ export default function App() {
               <li key={owner.id}>
                 <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
                 <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
-                <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
-                  {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
-                </button>
+                <label className="pending-owner-reason">Alasan penolakan (opsional)
+                  <textarea
+                    value={pendingOwnerRejectionReasons[owner.id] ?? ""}
+                    onChange={(event) => setPendingOwnerRejectionReasons((reasons) => ({
+                      ...reasons,
+                      [owner.id]: event.target.value,
+                    }))}
+                    maxLength={500}
+                    rows={2}
+                  />
+                </label>
+                <div className="pending-owner-actions">
+                  <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
+                    {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
+                  </button>
+                  <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => void rejectPendingOwner(owner)}>
+                    {adminActionId === owner.id ? "Memproses..." : "Tolak"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

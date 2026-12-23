@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Implemented — review pending
+**Status:** Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23
@@ -53,14 +53,14 @@ Pengguna memakai satu form login dan sesi yang sama. Setelah autentikasi, seeker
 - [x] Route `/admin` hanya dapat diakses role admin dan menampilkan daftar owner pending dengan field yang disepakati.
 - [x] Admin dapat menyetujui akun owner dari dashboard; status berubah menjadi active dan akun hilang dari antrean pending atau statusnya diperbarui.
 - [x] Seeker, owner, dan pengguna anonim yang mencoba route admin tidak memperoleh data; akses ditolak oleh API juga, bukan hanya disembunyikan UI.
-- [x] Kegagalan memuat atau menyetujui akun menampilkan error yang jelas dan tidak memberi kesan seolah approval berhasil.
+- [x] Kegagalan memuat, menyetujui, atau menolak akun menampilkan error yang jelas dan tidak memberi kesan aksi berhasil.
 - [x] Alur login, route guard, pending/active owner, approval admin, keyboard navigation, dan layout mobile diuji.
 
 ## Rencana validasi
 
-- Unit/UI tests untuk redirect setelah login dan pemulihan sesi bagi seeker, owner aktif, owner pending, dan admin.
-- API integration tests untuk daftar owner pending dan approval; uji penolakan role non-admin serta request anonim.
-- E2E: owner pending melihat status, admin menyetujui akun, lalu owner masuk ke workspace aktif; seeker tetap pada discovery.
+- Unit/UI tests untuk redirect setelah login dan pemulihan sesi bagi seeker, owner aktif, owner pending/rejected, dan admin.
+- API integration tests untuk daftar owner pending, approval, rejection, dan resubmit; uji penolakan role non-admin serta request anonim.
+- E2E: owner pending melihat status, admin menyetujui atau menolak akun, owner rejected memperbarui profil dan mengirim ulang, lalu kembali masuk antrean pending.
 - Uji manual desktop/mobile dan navigasi keyboard.
 
 ## Dependensi dan pertanyaan terbuka
@@ -69,6 +69,36 @@ Pengguna memakai satu form login dan sesi yang sama. Setelah autentikasi, seeker
 - Kontrak endpoint daftar owner pending disetujui klien dan dicatat pada API Outline.
 - Kebijakan substantif untuk memverifikasi owner tidak termasuk scope; admin menggunakan keputusan manual sesuai proses yang berlaku.
 - SPEC-050 menangani moderasi listing secara terpisah setelah kebijakan moderasi disetujui.
+
+## Amendment v0.7 — penolakan dan pengajuan ulang owner
+
+Amendment v0.7 disetujui klien pada 2026-12-23. Dashboard role dan approval yang sudah ada telah diverifikasi pada versi 0.5.
+
+### Perilaku yang disetujui
+- Admin dapat menolak akun owner yang masih `pending_owner`; alasan opsional ditampilkan kepada owner bila diisi.
+- Alasan dibatasi hingga 500 karakter. Catatan terakhir dihapus saat owner mengirim ulang; riwayat penolakan terpisah tidak disimpan.
+- Penolakan memberi status akun `rejected`. Owner tetap dapat login dan melihat status/alasan, tetapi tidak dapat mengakses CRUD listing.
+- Owner rejected dapat mengubah nama/email dan mengirim ulang dengan satu aksi atomik menggunakan akun yang sama. Harus ada perubahan nama atau email sebelum pengajuan ulang berhasil.
+- Perubahan email meminta password saat ini, menormalisasi email, menolak email duplikat, dan langsung berlaku tanpa verifikasi alamat email baru. Password tidak dapat diubah dari alur ini.
+- Pengiriman ulang mengubah status menjadi `pending_owner`, menghapus alasan terakhir, dan memasukkan akun kembali ke antrean admin.
+- Model data: status akun bertambah menjadi `rejected`, dengan kolom alasan penolakan nullable. Tidak ada riwayat alasan terpisah.
+
+### Kontrak API
+- `POST /admin/users/{userId}/reject-owner`: admin + CSRF; menerima alasan opsional maksimal 500 karakter dan hanya menolak owner berstatus `pending_owner`.
+- `PATCH /users/me` tetap memperbarui nama tampilan seperti sebelumnya bagi akun lain; owner rejected mengubah profil melalui pengajuan ulang atomik.
+- `POST /owner/account/resubmit`: menerima nama/email baru dan password saat ini bila email berubah; secara atomik memperbarui profil dan mengubah status ke `pending_owner`.
+
+### Acceptance criteria amendment
+- [x] Admin dapat menolak hanya owner pending; alasan opsional maksimal 500 karakter, dan alasan yang disimpan dapat dibaca oleh owner terkait.
+- [x] Owner rejected dapat login dan melihat status/alasan, tetapi akses ke semua endpoint CRUD owner ditolak server-side.
+- [x] Owner rejected dapat mengirim perubahan nama/email dan pengajuan ulang dalam satu aksi; perubahan email memerlukan password saat ini.
+- [x] Pengajuan ulang tanpa perubahan nama/email ditolak; perubahan email duplikat atau password saat ini yang salah tidak mengubah profil/status.
+- [x] Pengajuan ulang yang valid menyimpan perubahan profil dan status `pending_owner` secara atomik.
+- [x] Setelah pengajuan ulang, catatan alasan terakhir dihapus dan owner kembali muncul pada antrean admin; tidak ada riwayat alasan terpisah.
+- [x] Penolakan, perubahan profil, dan pengajuan ulang memakai otorisasi server-side dan CSRF; kegagalan menampilkan error yang jelas tanpa memberi kesan seolah berhasil.
+
+### Keputusan yang masih menunggu klien
+- Tidak ada. Acceptance criteria amendment v0.7 siap diimplementasikan pada branch SPEC-040.
 
 ## Risiko dan batasan
 
@@ -84,3 +114,9 @@ Pengguna memakai satu form login dan sesi yang sama. Setelah autentikasi, seeker
 | 0.2 | 2026-12-23 | Scope, acceptance criteria, route role, dan endpoint daftar owner pending disetujui; implementasi ditahan sampai SPEC-020 dan SPEC-030 selesai serta merge. | Klien |
 | 0.3 | 2026-12-23 | SPEC-020 dan SPEC-030 telah Verified dan merge; dependency gate selesai tanpa perubahan scope, SPEC-040 siap diimplementasikan. | Analyst/QA |
 | 0.4 | 2026-12-23 | Implementasi dashboard role dan antrean persetujuan owner selesai; semua acceptance criteria memiliki bukti tes, menunggu review sebelum Verified. | Analyst/QA |
+| 0.5 | 2026-12-23 | Review implementasi dan validasi ulang lulus; SPEC-040 Verified. Batasan pengujian dicatat di implementation log. | QA |
+| 0.6 | 2026-12-23 | Mengusulkan penolakan akun owner dan pengajuan ulang berdasarkan arahan klien; menunggu keputusan email, syarat pengajuan ulang, dan batas alasan. Baseline v0.5 telah Verified. | Menunggu persetujuan klien |
+| 0.7 | 2026-12-23 | Klien menyetujui penolakan dengan alasan opsional (maks. 500 karakter), status `rejected` yang tetap dapat login, edit nama/email (email perlu konfirmasi password saat ini tanpa verifikasi alamat baru), perubahan minimal sebelum pengajuan ulang, dan penghapusan alasan tanpa riwayat saat kirim ulang. | Klien |
+| 0.8 | 2026-12-23 | Amendment v0.7 siap diimplementasikan; acceptance criteria tambahan menjadi scope aktif SPEC-040. | Klien |
+| 0.9 | 2026-12-23 | Klien memilih satu aksi atomik untuk mengubah nama/email dan mengirim ulang, tanpa menyimpan snapshot profil sementara. | Klien |
+| 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |

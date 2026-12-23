@@ -11,7 +11,8 @@ Mewakili akun pencari, pemilik, atau admin.
 - `email` — identitas login unik, dinormalisasi lowercase.
 - `password_hash` — hash Argon2id bila autentikasi dikelola aplikasi.
 - `role` — `seeker`, `owner`, atau `admin`.
-- `status` — `active`, `pending_owner`, `disabled`, atau `locked`.
+- `status` — `active`, `pending_owner`, `rejected`, `disabled`, atau `locked`.
+- `rejection_reason` — catatan penolakan owner opsional (maks. 500 karakter); dihapus saat owner mengirim ulang, tanpa riwayat penolakan.
 - `created_at`, `updated_at`.
 
 ### auth_sessions

@@ -97,7 +97,7 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
                 (column["name"], column["nullable"])
                 for column in inspector.get_columns(table)
             ]
-            for table in ("rooms", "room_types", "property_photos", "audit_events")
+            for table in ("rooms", "room_types", "property_photos", "audit_events", "users")
         }
         with engine.connect() as connection:
             rooms = connection.execute(
@@ -127,6 +127,9 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
         command.downgrade(config, "0003_identity_access")
 
     assert snapshot() == before_downgrade
-    assert before_downgrade[4] == "0004_owner_listings"
+    assert before_downgrade[4] == "0005_owner_rejection"
+    assert ("rejection_reason", True) in before_downgrade[0]["users"]
+    user_checks = inspect(engine).get_check_constraints("users")
+    assert any("'rejected'" in check["sqltext"] for check in user_checks)
     assert "rooms_aggregate" not in before_downgrade[5]
     engine.dispose()

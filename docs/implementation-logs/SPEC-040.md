@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Implemented — review pending
+**Status:** Verified
 **Implementer:** Copilot
 
 ## Riwayat
@@ -17,3 +17,32 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 57 tes lulus, 3 warning deprecation Alembic `path_separator`. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus. `npm run test:e2e` — 3 browser test lulus, termasuk owner aktif setelah reload dan alur owner pending → admin approve → owner aktif pada viewport 390px dengan navigasi keyboard. `git diff --check` — lulus.
 - **Batasan/risiko:** API suite memakai SQLite, bukan PostgreSQL live. Layout diuji lewat browser viewport 390px; review manual visual pada desktop/perangkat nyata belum dilakukan. `npm ci` melaporkan dua advisori high; tidak ditelusuri dalam scope ini. Warning Alembic tidak terkait perubahan SPEC-040.
 - **Status/berikutnya:** Seluruh acceptance criteria memiliki bukti tes; implementasi `Implemented`, bukan `Verified`. Menunggu review kode/QA sebelum status Verified.
+
+### 2026-12-23 — Verifikasi dan review QA
+
+- **Review:** Menelusuri perubahan UI routing/session, owner workspace, dashboard admin, endpoint antrean/approval, kontrol akses server, response fields/cache headers, dan fixture E2E terisolasi. Tidak ditemukan bug blocker/critical atau perubahan yang menyimpang dari scope.
+- **Validasi ulang:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 57 tes lulus dengan 3 warning deprecation Alembic. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus. `npm run test:e2e` — 3 tes browser lulus. `git diff --check` — lulus.
+- **Batasan yang belum diperiksa:** Tes API menggunakan SQLite, bukan PostgreSQL live. Tidak dilakukan review visual manual pada desktop/perangkat nyata; browser test mencakup viewport default desktop, viewport 390px, dan keyboard. Dua advisori high dari `npm ci` yang tercatat sebelumnya tidak dianalisis karena di luar scope verifikasi SPEC-040.
+- **Status:** Acceptance criteria dan bukti validasi diperiksa; SPEC-040 ditetapkan `Verified`.
+
+### 2026-12-23 — Perbaikan tata letak dialog akun
+
+- **Perubahan:** Tombol logout pada dialog akun kini selebar tautan dashboard dan memiliki jarak visual yang konsisten; E2E memeriksa lebar dan jarak kedua tombol pada viewport mobile.
+- **Validasi:** `cd apps/web && npx playwright test e2e/role-dashboards.spec.ts` — 1 tes lulus; `npm run build` — lulus; `git diff --check` — lulus.
+- **Status:** Perbaikan UI pada scope SPEC-040; acceptance criteria tetap terpenuhi.
+
+### 2026-12-23 — Usulan penolakan dan pengajuan ulang owner
+
+- **Perubahan spec:** Amendment v0.7 merinci status `rejected`, alasan opsional (maks. 500 karakter) yang terlihat owner, perubahan nama/email sebelum pengajuan ulang, konfirmasi password saat mengganti email tanpa verifikasi alamat baru, dan penghapusan alasan saat pengajuan ulang tanpa menyimpan riwayat. Baseline dashboard v0.5 tetap memiliki bukti verifikasi.
+- **Keputusan:** Klien menyetujui amendment v0.7; email duplikat ditolak, password tetap, perubahan nama/email minimal satu field diwajibkan sebelum pengajuan ulang, dan alasan lama dihapus tanpa riwayat. Klien memilih alur atomik satu aksi tanpa snapshot profil sementara.
+- **Implementasi/validasi:** Belum ada perubahan kode produk untuk amendment dan belum ada tes; implementasi dimulai setelah scope ini.
+
+### 2026-12-23 — Implementasi penolakan dan pengajuan ulang owner
+
+- **Perubahan:** Menambahkan status `rejected` dan alasan nullable maksimal 500 karakter melalui migration `0005_owner_rejection`; admin dapat menolak owner pending dengan CSRF, dan owner rejected dapat melihat alasan serta mengubah nama/email dan mengajukan ulang secara atomik. Resubmit memeriksa password saat email berubah, konflik email, dan minimal satu perubahan; endpoint lama `PATCH /users/me` menolak perubahan oleh owner rejected. Response admin/resubmit diberi `Cache-Control: private, no-store`. UI admin menambahkan aksi penolakan dan UI owner rejected menyediakan form pengajuan ulang; tombol logout diselaraskan dengan tombol dashboard.
+- **Area/file:** `apps/api/app/{auth.py,db/models.py,main.py}`, `apps/api/migrations/versions/0005_owner_rejection.py`, API/migration/E2E fixtures, `apps/web/src/{App.tsx,Discovery.css}`, E2E dashboard, serta dokumen `SPEC-020`, `SPEC-040`, API outline, data model, decision log, dan implementation log.
+- **Acceptance criteria:** Kriteria amendment SPEC-040 untuk penolakan, alasan opsional, kontrol akses/CSRF, login owner rejected, validasi resubmit atomik dan email, serta layout tombol telah diuji. Dokumentasi API menyatakan endpoint resubmit yang benar.
+- **Keputusan:** Mengikuti amendment v0.7 yang disetujui; alasan dihapus saat resubmit dan tidak disimpan sebagai riwayat. Tidak melakukan deployment atau menjalankan migration pada server pengguna.
+- **Validasi:** `cd apps/api && uv run ruff check app tests migrations` — lulus; `uv run pytest -q` — 59 tes lulus, 3 warning deprecation Alembic `path_separator`. `cd apps/web && npm test -- --run` — 20 tes lulus; `npm run build` — lulus; `npm run test:e2e` — 4 tes lulus (termasuk reject/resubmit dan layout); `git diff --check` — lulus.
+- **Batasan/risiko:** Tes API dan browser memakai SQLite terisolasi, bukan PostgreSQL live. Migration belum dijalankan pada server Kostara, sehingga deploy membutuhkan image terbaru dan upgrade database. Review visual manual pada perangkat nyata tidak dilakukan.
+- **Status:** SPEC-040 `Verified` berdasarkan bukti tes dan review QA sebelumnya; perubahan amendment telah melewati validasi ulang di atas.
