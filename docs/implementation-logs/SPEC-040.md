@@ -1,8 +1,8 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Implemented — v1.3 menunggu review klien; v1.2 Verified
-**Implementer:** Copilot; Claude Code (v1.1, v1.3)
+**Status:** Implemented — v1.4 menunggu review klien; v1.2 Verified
+**Implementer:** Copilot; Claude Code (v1.1, v1.3, v1.4)
 
 ## Riwayat
 
@@ -88,4 +88,13 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Keputusan:** memakai panduan frontend-design dan prinsip tasteskill yang relevan. Komponen dan gate tasteskill tidak dipakai karena ditujukan untuk halaman pemasaran. Ilustrasi berupa SVG di kode, tanpa dependensi atau aset baru.
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Dengan data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran, termasuk pada pop-up dan kondisi kosong.
 - **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Dashboard owner masih memakai desain lama.
+- **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Desain ulang dashboard pemilik (amendment v1.4)
+
+- **Perubahan:** dashboard pemilik memakai kerangka yang sama dengan admin; daftar listing menampilkan bangunan sesuai kamar; pengelolaan dibagi menjadi Info kos, Kamar, dan Foto dengan daftar kesiapan; arsip meminta konfirmasi. Class CSS bersama `admin-*` diganti menjadi `dash-*`. Tidak ada perubahan API.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}` dan `apps/web/e2e/owner-listings.spec.ts`.
+- **Keputusan:** memakai frontend-design dan bagian dashboard dari tasteskill 2.6. Generator gaya tasteskill tidak dijalankan karena identitas visual mengikuti v1.3.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran, termasuk foto, arsip, listing kosong, serta akun pending/rejected.
+- **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Memuat ulang halaman saat mengelola listing kembali ke daftar, sama seperti sebelumnya. Pesan error API masih berbahasa Inggris.
 - **Status:** Implemented; menunggu review klien.

@@ -281,7 +281,15 @@ describe("Kostara foundation page", () => {
       if (url === "/api/owner/properties") {
         return {
           ok: true,
-          json: async () => [{ id: 3, name: "Kos Aktif", area: "Dago", status: "draft" }],
+          json: async () => [{
+            id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null,
+            price_amount: 900000, price_period: "month", status: "draft", facilities: [], photos: [],
+            room_types: [{ id: 4, name: "Standard", price_amount: 900000, rooms: [
+              { id: 1, room_type_id: 4, label: "A-01", availability_status: "occupied" },
+              { id: 2, room_type_id: 4, label: "A-02", availability_status: "available" },
+              { id: 5, room_type_id: 4, label: "A-03", availability_status: "retired" },
+            ] }],
+          }],
         };
       }
       if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
@@ -292,6 +300,9 @@ describe("Kostara foundation page", () => {
 
     expect(await screen.findByRole("heading", { name: "Halo, Owner Aktif." })).toBeInTheDocument();
     expect(await screen.findByText("Kos Aktif")).toBeInTheDocument();
+    expect(document.querySelectorAll(".kos-window")).toHaveLength(2);
+    expect(document.querySelectorAll(".kos-window.is-occupied")).toHaveLength(1);
+    expect(screen.getByText("Belum lengkap: fasilitas.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Rumah Rindang" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -348,9 +359,10 @@ describe("Kostara foundation page", () => {
 
     renderApp("/owner");
     await screen.findByRole("heading", { name: "Halo, Owner Aktif." });
-    await user.click(await screen.findByRole("button", { name: "Kelola" }));
+    await user.click(await screen.findByRole("button", { name: "Kelola Kos Lama" }));
 
-    expect(await screen.findByText(/perlu diunggah ulang/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Foto" }));
+    expect(await screen.findByText(/perlu diunggah ulang/)).toBeVisible();
   });
 
   it("creates, edits, uploads, and submits an owner listing without losing invalid input", async () => {
@@ -390,7 +402,7 @@ describe("Kostara foundation page", () => {
           return { ok: false, json: async () => ({ detail: "Periksa kembali nama tipe kamar." }) };
         }
         const body = JSON.parse(String(init.body)) as typeof property;
-        property = { ...property, name: body.name, description: body.description, area: body.area };
+        property = { ...property, name: body.name, description: body.description, area: body.area, facilities: [parkingFacility] };
         return { ok: true, json: async () => property };
       }
       if (url === "/api/owner/properties/21" && init?.method === "PATCH") {
@@ -427,27 +439,33 @@ describe("Kostara foundation page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Daftar fasilitas belum dapat dimuat.");
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     await user.click(await screen.findByRole("checkbox", { name: "Parkir" }));
-    await user.click(screen.getByRole("button", { name: "Simpan listing" }));
+    await user.click(screen.getByRole("button", { name: "Simpan draft" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Periksa kembali nama tipe kamar.");
     expect(screen.getByRole("checkbox", { name: "Parkir" })).toBeChecked();
     expect(screen.getByLabelText("Nama listing")).toHaveValue("Kos Baru");
     expect(screen.getByLabelText("Deskripsi")).toHaveValue("Dekat kampus");
 
-    await user.click(screen.getByRole("button", { name: "Simpan listing" }));
+    await user.click(screen.getByRole("button", { name: "Simpan draft" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Draft listing tersimpan");
+    const submitButton = screen.getByRole("button", { name: "Kirim untuk ditinjau" });
+    expect(submitButton).toBeDisabled();
     const createCall = fetchMock.mock.calls.filter(([url, init]) => url === "/api/owner/properties" && init?.method === "POST").at(-1);
     expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id] });
 
+    await user.click(screen.getByRole("button", { name: "Info kos" }));
     await user.clear(screen.getByLabelText("Nama listing"));
     await user.type(screen.getByLabelText("Nama listing"), "Kos Baru Diedit");
+    expect(screen.getByText("Ada perubahan info kos yang belum disimpan.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Simpan listing" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Perubahan listing tersimpan");
 
-    await user.selectOptions(screen.getByLabelText("Tipe kamar unit"), "31");
-    await user.type(screen.getByLabelText("Label kamar"), "A-01");
+    await user.click(screen.getByRole("button", { name: /Minimal satu kamar/ }));
+    await user.type(screen.getByLabelText("Nomor atau nama kamar baru"), "A-01");
     await user.click(screen.getByRole("button", { name: "Tambah kamar" }));
-    expect(await screen.findByText("A-01")).toBeInTheDocument();
+    expect(await screen.findByText("A-01")).toBeVisible();
+    expect(submitButton).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Foto" }));
 
     const file = new File(["png"], "room.png", { type: "image/png" });
     Object.defineProperty(file, "arrayBuffer", {
@@ -477,7 +495,7 @@ describe("Kostara foundation page", () => {
     expect(await screen.findByText("Kamar terang")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Kirim untuk ditinjau" }));
-    expect(await screen.findByText("pending review")).toBeInTheDocument();
+    expect(await screen.findByText("Sedang ditinjau", { selector: ".owner-status" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/owner/properties/21/submit-review",
       expect.objectContaining({ method: "POST" }),
@@ -509,12 +527,12 @@ describe("Kostara foundation page", () => {
     expect(await screen.findByRole("heading", { name: "Persetujuan owner" })).toBeInTheDocument();
     expect(await screen.findByText("owner@example.com")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1 pemilik menunggu keputusanmu" })).toBeInTheDocument();
-    expect(document.querySelectorAll(".kos-window.is-lit")).toHaveLength(1);
+    expect(document.querySelectorAll(".kos-window.is-occupied")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Setujui" }));
 
     expect(await screen.findByText("Owner Baru disetujui dan kini aktif.")).toHaveAttribute("role", "status");
     expect(screen.getByRole("heading", { name: "Semua pengajuan sudah ditinjau" })).toBeInTheDocument();
-    expect(document.querySelectorAll(".kos-window.is-lit")).toHaveLength(0);
+    expect(document.querySelectorAll(".kos-window.is-occupied")).toHaveLength(0);
     expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
   });
 
