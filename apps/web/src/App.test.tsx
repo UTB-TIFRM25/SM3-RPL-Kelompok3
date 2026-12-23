@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -497,6 +497,31 @@ describe("Kostara foundation page", () => {
 
     expect(await screen.findByText("Owner Baru disetujui dan kini aktif.")).toHaveAttribute("role", "status");
     expect(screen.queryByText("owner@example.com")).not.toBeInTheDocument();
+  });
+
+  it("lets an admin open discovery from the sidebar and search without being sent back", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") {
+        return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      }
+      if (url.startsWith("/api/admin/users")) return { ok: true, json: async () => [] };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [] }) };
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    }));
+    const user = userEvent.setup();
+    renderApp("/admin");
+
+    const menu = await screen.findByRole("navigation", { name: "Menu admin" });
+    expect(within(menu).getByRole("link", { name: "Persetujuan owner" })).toHaveAttribute("aria-current", "page");
+    await user.click(within(menu).getByRole("link", { name: "Jelajahi kos" }));
+    expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cari kos" }));
+    expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Dashboard admin" }));
+    expect(await screen.findByRole("navigation", { name: "Menu admin" })).toBeInTheDocument();
   });
 
   it("does not render a dashboard or request admin data for anonymous visitors", async () => {

@@ -2188,6 +2188,170 @@ summary:focus-visible {
   }
 }
 
+.admin-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template: "sidebar headbar" auto "sidebar content" 1fr / 240px minmax(0, 1fr);
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  grid-area: sidebar;
+  height: 100vh;
+  padding: 20px 14px;
+  overflow-y: auto;
+  background: var(--forest);
+}
+
+.admin-sidebar .brand {
+  padding: 0 10px;
+  color: var(--white);
+}
+
+.admin-sidebar .brand-mark {
+  color: var(--forest);
+}
+
+.admin-sidebar nav {
+  display: grid;
+  gap: 4px;
+  margin-top: 28px;
+}
+
+.admin-sidebar nav a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: #dce7df;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-sidebar nav a:hover,
+.admin-sidebar nav a[aria-current="page"] {
+  background: rgb(255 254 250 / 12%);
+  color: var(--white);
+}
+
+.admin-menu-count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 11px;
+  background: var(--lime);
+  color: var(--forest);
+  font-size: 12px;
+  text-align: center;
+}
+
+.admin-headbar {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  grid-area: headbar;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+
+.admin-headbar h1 {
+  margin: 0;
+  font-family: "Manrope", sans-serif;
+  font-size: 22px;
+}
+
+.admin-account {
+  display: flex;
+  gap: 20px;
+}
+
+.admin-account button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-content {
+  grid-area: content;
+  padding: 28px 32px;
+}
+
+.admin-content .portal-state {
+  max-width: none;
+}
+
+.admin-content .pending-owner-list {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--white);
+}
+
+.admin-content .pending-owner-list li {
+  padding: 18px 20px;
+}
+
+.admin-content .pending-owner-list li:first-child {
+  border-top: 0;
+}
+
+@media (min-width: 1100px) {
+  .admin-content .pending-owner-list li {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) auto;
+  }
+
+  .admin-content .pending-owner-reason,
+  .admin-content .pending-owner-actions {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .admin-shell {
+    grid-template: "sidebar" auto "headbar" auto "content" 1fr / minmax(0, 1fr);
+  }
+
+  .admin-sidebar {
+    position: static;
+    height: auto;
+    padding: 14px 16px 10px;
+  }
+
+  .admin-sidebar .brand {
+    padding: 0;
+  }
+
+  .admin-sidebar nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+
+  .admin-headbar {
+    flex-wrap: wrap;
+    gap: 0 20px;
+    padding: 10px 16px;
+  }
+
+  .admin-content {
+    padding: 20px 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

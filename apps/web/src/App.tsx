@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import "./Discovery.css";
 
 type PricePeriod = "day" | "week" | "month";
@@ -194,6 +194,8 @@ export default function App() {
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminRoute = location.pathname === "/admin";
+  // Set by the dashboard "Jelajahi kos" links so "/" does not redirect back to the dashboard.
+  const isBrowsing = location.state?.browse === true;
 
   async function loadOwnerProperties(signal?: AbortSignal) {
     setOwnerListState("loading");
@@ -297,7 +299,7 @@ export default function App() {
     const next = new URLSearchParams(searchParams);
     update(next);
     if (resetPage) next.delete("page");
-    setSearchParams(next);
+    setSearchParams(next, { state: location.state });
   }
 
   function applySearch(event: React.FormEvent<HTMLFormElement>) {
@@ -334,7 +336,7 @@ export default function App() {
     setFormMinPrice("");
     setFormMaxPrice("");
     setFormPeriod("month");
-    setSearchParams(new URLSearchParams());
+    setSearchParams(new URLSearchParams(), { state: location.state });
   }
 
   async function openDetails(property: PropertySummary) {
@@ -366,7 +368,7 @@ export default function App() {
   useEffect(() => {
     if (authRestoreState !== "ready") return;
     if (isDiscoveryRoute) {
-      if (authUser) {
+      if (authUser && !isBrowsing) {
         const destination = roleHome(authUser);
         if (destination !== "/") navigate(destination, { replace: true });
       }
@@ -383,6 +385,7 @@ export default function App() {
     authRestoreState,
     authUser,
     isAdminRoute,
+    isBrowsing,
     isDiscoveryRoute,
     isOwnerRoute,
     location.pathname,
@@ -1077,50 +1080,71 @@ export default function App() {
     );
   }
 
-  function renderAdminDashboard() {
+  function renderAdminDashboard(admin: AuthUser) {
     return (
-      <section className="portal-panel" aria-labelledby="admin-portal-title">
-        <p className="section-overline">RUANG PENGELOLA</p>
-        <h1 id="admin-portal-title">Persetujuan owner</h1>
-        <p className="portal-intro">Tinjau akun pemilik yang menunggu akses untuk mengelola listing.</p>
-        {adminNotice && <p className="auth-notice" role="status">{adminNotice}</p>}
-        {adminError && <p className="auth-error" role="alert">{adminError}</p>}
-        {adminListState === "loading" || adminListState === "idle" ? (
-          <p className="portal-state" role="status">Memuat antrean owner...</p>
-        ) : adminListState === "error" ? (
-          <button type="button" className="text-action" onClick={() => setAdminReloadKey((key) => key + 1)}>Coba muat ulang <Icon name="arrow" size={16} /></button>
-        ) : pendingOwners.length === 0 ? (
-          <p className="portal-state" role="status">Tidak ada owner yang menunggu persetujuan.</p>
-        ) : (
-          <ul className="pending-owner-list">
-            {pendingOwners.map((owner) => (
-              <li key={owner.id}>
-                <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
-                <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
-                <label className="pending-owner-reason">Alasan penolakan (opsional)
-                  <textarea
-                    value={pendingOwnerRejectionReasons[owner.id] ?? ""}
-                    onChange={(event) => setPendingOwnerRejectionReasons((reasons) => ({
-                      ...reasons,
-                      [owner.id]: event.target.value,
-                    }))}
-                    maxLength={500}
-                    rows={2}
-                  />
-                </label>
-                <div className="pending-owner-actions">
-                  <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
-                    {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
-                  </button>
-                  <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => void rejectPendingOwner(owner)}>
-                    {adminActionId === owner.id ? "Memproses..." : "Tolak"}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="admin-shell">
+        <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
+        <aside className="admin-sidebar">
+          <Link className="brand" to="/admin" aria-label="Kostara, dashboard admin">
+            <span className="brand-mark" aria-hidden="true">K</span>
+            <span>Kostara<span className="brand-period">.</span></span>
+          </Link>
+          <nav aria-label="Menu admin">
+            <NavLink to="/admin">
+              Persetujuan owner
+              {pendingOwners.length > 0 && <span className="admin-menu-count" aria-label={`${pendingOwners.length} menunggu`}>{pendingOwners.length}</span>}
+            </NavLink>
+            <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
+          </nav>
+        </aside>
+        <header className="admin-headbar">
+          <h1 id="admin-portal-title">Persetujuan owner</h1>
+          <div className="admin-account">
+            <button type="button" onClick={() => openAuth("login")}>{admin.name}</button>
+            <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
+          </div>
+        </header>
+        <main className="admin-content" id="portal-content" aria-labelledby="admin-portal-title">
+          <p className="portal-intro">Tinjau akun pemilik yang menunggu akses untuk mengelola listing.</p>
+          {adminNotice && <p className="auth-notice" role="status">{adminNotice}</p>}
+          {adminError && <p className="auth-error" role="alert">{adminError}</p>}
+          {adminListState === "loading" || adminListState === "idle" ? (
+            <p className="portal-state" role="status">Memuat antrean owner...</p>
+          ) : adminListState === "error" ? (
+            <button type="button" className="text-action" onClick={() => setAdminReloadKey((key) => key + 1)}>Coba muat ulang <Icon name="arrow" size={16} /></button>
+          ) : pendingOwners.length === 0 ? (
+            <p className="portal-state" role="status">Tidak ada owner yang menunggu persetujuan.</p>
+          ) : (
+            <ul className="pending-owner-list">
+              {pendingOwners.map((owner) => (
+                <li key={owner.id}>
+                  <span><strong>{owner.name}</strong><small>{owner.email}</small></span>
+                  <span className="owner-status">{owner.status.replaceAll("_", " ")}</span>
+                  <label className="pending-owner-reason">Alasan penolakan (opsional)
+                    <textarea
+                      value={pendingOwnerRejectionReasons[owner.id] ?? ""}
+                      onChange={(event) => setPendingOwnerRejectionReasons((reasons) => ({
+                        ...reasons,
+                        [owner.id]: event.target.value,
+                      }))}
+                      maxLength={500}
+                      rows={2}
+                    />
+                  </label>
+                  <div className="pending-owner-actions">
+                    <button type="button" className="owner-edit-button" disabled={adminActionId !== null} onClick={() => void approvePendingOwner(owner)}>
+                      {adminActionId === owner.id ? "Menyetujui..." : "Setujui"}
+                    </button>
+                    <button type="button" className="owner-reject-button" disabled={adminActionId !== null} onClick={() => void rejectPendingOwner(owner)}>
+                      {adminActionId === owner.id ? "Memproses..." : "Tolak"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </main>
+      </div>
     );
   }
 
@@ -1293,7 +1317,7 @@ export default function App() {
 
       <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
       </>
-      ) : (
+      ) : isAdminRoute && authUser?.role === "admin" ? renderAdminDashboard(authUser) : (
         <>
           <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
           <header className="portal-header">
@@ -1302,7 +1326,7 @@ export default function App() {
               <span>Kostara<span className="brand-period">.</span></span>
             </Link>
             <nav aria-label="Navigasi dashboard">
-              <Link to="/">Jelajahi kos</Link>
+              <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
               {authUser && <button type="button" onClick={() => openAuth("login")}>{authUser.name}</button>}
               {authUser && <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>}
             </nav>
@@ -1323,8 +1347,7 @@ export default function App() {
                 <button type="button" className="auth-submit" onClick={() => openAuth("login")}>Masuk</button>
               </section>
             ) : isOwnerRoute && authUser.role === "owner" ? renderOwnerWorkspace()
-              : isAdminRoute && authUser.role === "admin" ? renderAdminDashboard()
-                : <p className="portal-state" role="status">Mengarahkan ke ruang kerja akun...</p>}
+              : <p className="portal-state" role="status">Mengarahkan ke ruang kerja akun...</p>}
           </main>
           <footer className="site-footer"><Link className="brand" to="/" aria-label="Kostara beranda"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Tempat tumbuh dimulai dari sini.</span><span>© Kostara</span></footer>
         </>
