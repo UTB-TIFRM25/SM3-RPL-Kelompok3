@@ -1,6 +1,6 @@
 # Roadmap Implementasi Kostara
 
-**Status:** aktif; fase 1–5 selesai; fase 6 menunggu keputusan kebijakan moderasi.
+**Status:** aktif; fase 1–5 selesai; amendment fasilitas SPEC-030 menunggu review, lalu fase 6.
 **Tanggal diperbarui:** 2026-12-23
 **Acuan:** PRD, Product Backlog, Architecture Overview, Data Model, API Outline, dan Quality Plan.
 
@@ -43,18 +43,18 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 
 | Fase | Spec | Status |
 |---|---|---|
-| 1–5 | SPEC-000, 010, 020, 030, 040 | `Verified` |
-| 6 | SPEC-050 | `Blocked`: dependensi teknis selesai, kebijakan moderasi belum disetujui |
+| 1–5 | SPEC-000, 010, 020, 040 | `Verified` |
+| 4 | SPEC-030 | `Implemented`: v0.9 `Verified`; amendment v1.0 (fasilitas) menunggu review |
+| 6 | SPEC-050 | Kebijakan diputuskan (DEC-012); menunggu amendment SPEC-030 merge |
 | 7 | SPEC-060 | `Proposed` |
 | 8 | SPEC-070 | `Deferred` |
 
-**Celah yang belum memiliki scope disetujui:**
+**Celah yang masih terbuka:**
 
 - **Penerbitan listing:** listing pemilik berhenti di `pending_review`; yang tampil publik hanya data contoh. Ditutup oleh SPEC-050.
-- **Fasilitas:** pemilik tidak dapat mengisinya, padahal PRD mensyaratkannya. Usulan: amendment SPEC-030, sebelum SPEC-050 agar fasilitas dapat ikut diperiksa admin.
 - **Kontak pemilik:** pencari diminta mengonfirmasi ke pemilik tanpa ada kanal kontak. Usulan: pisahkan kontak eksternal sederhana dari SPEC-070 menjadi spec sendiri sebelum pilot; chat internal tetap ditunda.
 
-Usulan di atas belum menjadi keputusan. Urutan yang disarankan: fasilitas → SPEC-050 → kontak → SPEC-060.
+Usulan kontak belum menjadi keputusan. Urutan yang disarankan: SPEC-030 v1.0 → SPEC-050 → kontak → SPEC-060.
 
 ## 4. Rencana sprint awal
 

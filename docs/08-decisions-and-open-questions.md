@@ -22,14 +22,14 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 5. [Diputuskan DEC-005/006] Harga berbeda per tipe kamar; satu periode `day`, `week`, atau `month` berlaku per properti.
 6. [Diputuskan DEC-005] Satu listing mewakili satu properti dengan beberapa tipe kamar; ketersediaan dicatat per kamar fisik.
 7. [Diputuskan DEC-005/006] Status kamar adalah available, occupied, maintenance, needs_reconciliation, atau retired.
-8. Apa checklist admin untuk menyetujui listing? Usulan ada di [SPEC-050](specs/SPEC-050-moderation.md) dan belum disetujui.
+8. Apa checklist admin untuk menyetujui listing? Data wajib dan aturan keputusan ditetapkan DEC-011/012; rinciannya dimasukkan ke SPEC-050.
 9. [Diputuskan DEC-005/006] Edit konten/harga/foto/tipe pada listing approved masuk review ulang dan listing disembunyikan; perubahan inventaris saja tidak.
 10. Bagaimana pencari dapat menghubungi pemilik pada MVP: nomor/tautan kontak atau chat internal?
 11. Apakah ulasan hanya boleh dibuat oleh penghuni terverifikasi?
 12. Apakah ada fitur pelaporan listing dan proses penanganannya?
 13. Apakah ada pembayaran/booking di fase berikutnya?
 14. Apakah produk memiliki biaya listing atau model bisnis lain?
-15. Bagaimana pemilik mengisi fasilitas listing? Saat ini form dan API pemilik tidak menyediakannya, padahal PRD mensyaratkan fasilitas dan pencari dapat memfilternya.
+15. [Diputuskan DEC-011] Pemilik memilih fasilitas dari katalog tetap.
 16. Apakah dashboard pemilik mengikuti tata letak sidebar dashboard admin?
 
 ## 3. Pertanyaan teknis
@@ -48,6 +48,8 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-012 | 2026-12-23 | Kebijakan moderasi SPEC-050: tolak dan minta revisi wajib beralasan (maks. 500 karakter, terlihat oleh pemilik listing); keduanya dapat diperbaiki dan diajukan ulang; semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan. | Memberi pemilik jalur koreksi dan memungkinkan admin menarik listing bermasalah. | Klien | SPEC-050 diperbarui menjadi Ready pada branch-nya sendiri setelah amendment SPEC-030 merge. |
+| DEC-011 | 2026-12-23 | Fasilitas dipilih dari katalog tetap berisi sepuluh nama; minimal satu fasilitas wajib sebelum listing dikirim untuk ditinjau, foto tetap opsional. | Memenuhi aturan PRD dan menjaga filter pencarian konsisten. | Klien | SPEC-030 v1.0; migration `0006_facility_catalog`, API, dan form pemilik. |
 | DEC-010 | 2026-12-23 | Admin dapat menolak akun owner pending dengan alasan opsional (maks. 500 karakter). Akun rejected tetap dapat login, melihat alasan, memperbarui nama/email, lalu mengirim ulang setelah minimal satu perubahan dalam satu aksi atomik. Perubahan email meminta password saat ini tetapi tidak memerlukan verifikasi alamat baru. Pengajuan ulang menghapus alasan terakhir; riwayat atau snapshot profil tidak disimpan. | Memberi pemilik jalur koreksi yang dapat dilakukan sendiri, menjaga integritas sesi saat email login berubah, dan membatasi data alasan yang disimpan. | Klien | SPEC-040 v0.9 disetujui; status akun dan alasan memerlukan migration, approval UI/API mendapatkan aksi reject, dan owner memperoleh alur pengajuan ulang atomik. |
 | DEC-009 | 2026-12-23 | Dashboard owner dan admin dipisah menjadi portal role terpisah dengan satu login/sesi dan pengarahan seeker→discovery, owner→`/owner`, admin→`/admin`. Fungsi admin awal dibatasi pada persetujuan owner; moderasi listing tetap terpisah. Dashboard diberi ID SPEC-040; moderasi, pilot, dan fitur lanjutan bergeser ke SPEC-050/060/070. | Memisahkan alur pengelolaan dari discovery dan tidak mencampur approval owner dengan moderasi listing yang kebijakannya belum diputuskan. | Klien | SPEC-040 v0.2 disetujui dan endpoint antrean owner pending dicatat di API Outline; implementasi menunggu SPEC-020/SPEC-030 selesai dan merge. |
 | DEC-008 | 2026-12-23 | Untuk verifikasi SPEC-030, acceptance criterion re-review dipisah: SPEC-030 bertanggung jawab memindahkan listing approved ke `pending_review` dan menyembunyikannya; approval/re-publicasi ditangani SPEC-050. Klien menerima mock B2 untuk verifikasi kontrak kode, dengan live integration dicatat sebagai risiko deployment. | Menjaga batas scope antara owner listing dan moderasi admin serta membedakan verifikasi kode dari validasi layanan produksi. | Klien | SPEC-030 v0.5 diperbarui; kriteria visibility setelah moderator approve menjadi bagian verifikasi SPEC-050. |
@@ -68,9 +70,9 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-04 | Ulasan tidak autentik | Sedang | Sedang | Tentukan bukti kelayakan dan moderasi |
 | R-05 | Upload foto berisiko atau mahal | Sedang | Sedang | Batas ukuran/jenis, validasi konten, kompresi, lifecycle storage |
 | R-06 | Kebutuhan hosting produksi belum jelas | Sedang | Sedang | Spike teknis singkat sebelum komitmen implementasi |
-| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Terjadi | Tinggi | Putuskan kebijakan dan kerjakan SPEC-050 |
+| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Terjadi | Tinggi | Kerjakan SPEC-050 sesuai DEC-012 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Putuskan kebijakan moderasi agar SPEC-050 dapat dimulai.
-2. Putuskan cara pemilik mengisi fasilitas dan kanal kontak pemilik (pertanyaan produk 10 dan 15).
+1. Review dan merge amendment SPEC-030 v1.0, lalu kerjakan SPEC-050 sesuai DEC-012.
+2. Putuskan kanal kontak pemilik (pertanyaan produk 10).
 3. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.

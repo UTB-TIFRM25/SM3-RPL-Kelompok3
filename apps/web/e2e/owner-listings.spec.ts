@@ -52,6 +52,15 @@ test("owner creates, edits, uploads, repairs validation, and submits a listing",
   await page.getByRole("button", { name: "Tambah kamar" }).click();
   await expect(page.getByText("E2E-01")).toBeVisible();
   await page.getByRole("button", { name: "Kirim untuk ditinjau" }).click();
+  await expect(page.getByRole("alert")).toContainText("at least one facility");
+  await page.getByRole("checkbox", { name: "Dapur bersama" }).check();
+  await page.getByRole("button", { name: "Simpan listing" }).click();
+  await expect(page.getByRole("status")).toContainText("Perubahan listing tersimpan");
+  await page.reload();
+  await page.getByRole("button", { name: "Kelola" }).click();
+  await expect(page.getByRole("checkbox", { name: "Dapur bersama" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Wi-Fi" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Kirim untuk ditinjau" }).click();
   await expect(page.getByText("pending review", { exact: true })).toBeVisible();
 
   const publicListings = await page.evaluate(async () => {

@@ -1,6 +1,6 @@
 # Model Data
 
-Diselaraskan dengan migration `0005_owner_rejection` pada 2026-12-23. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
+Diselaraskan dengan migration `0006_facility_catalog` pada 2026-12-23. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
 
 ## 1. Entitas
 
@@ -61,7 +61,7 @@ Migration yang disetujui: setiap baris kamar agregat lama menjadi satu `room_typ
 ### facilities
 Katalog fasilitas, misalnya Wi-Fi, parkir, kamar mandi dalam.
 - `id`, `name` (unik).
-- Saat ini hanya terisi oleh seed demo; pemilik belum dapat memilih fasilitas untuk listing.
+- Berisi sepuluh fasilitas tetap yang diisi migration `0006_facility_catalog`; pemilik memilih dari daftar ini.
 
 ### property_facilities
 Relasi many-to-many.
@@ -149,7 +149,7 @@ erDiagram
 ## 4. Pertanyaan desain data
 1. Retensi audit event diputuskan pada SPEC-050.
 2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
-3. Fasilitas memakai katalog global (`facilities`). Siapa yang mengelola isi katalog belum diputuskan.
+3. Fasilitas memakai katalog global (`facilities`). Isinya tetap dan diubah melalui migration (DEC-011).
 4. Implementasi saat ini: satu akun memiliki satu role.
 5. Bagaimana bukti bahwa reviewer pernah tinggal?
 6. [Diputuskan DEC-005/006] Edit konten, harga, foto, atau tipe memerlukan review ulang; perubahan inventaris kamar tidak.

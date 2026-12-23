@@ -55,6 +55,7 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 ## 4. Pemilik
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
+| GET | `/owner/facilities` | Pemilik disetujui | Seluruh katalog fasilitas untuk form listing |
 | GET | `/owner/properties` | Pemilik disetujui | Listing milik sendiri |
 | GET | `/owner/properties/{propertyId}` | Pemilik listing | Membaca listing privat milik sendiri; probe ownership SPEC-020 |
 | POST | `/owner/properties` | Pemilik disetujui | Membuat listing |
@@ -69,11 +70,11 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik listing | Menghapus foto |
 | POST | `/owner/properties/{propertyId}/submit-review` | Pemilik listing | Mengirim listing untuk verifikasi |
 
-Payload create/update listing belum menerima fasilitas, sehingga listing buatan pemilik tidak memiliki fasilitas.
+Payload create/update listing menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
 
 Server memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar dimiliki pengguna. Semua mutasi memakai CSRF + same-origin. Upload dibatasi 10 MB per foto, 10 foto per listing, dan format JPEG/PNG/WebP yang kontennya valid. Object disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto approved menerima URL baca sementara. Foto legacy yang masih berupa URL eksternal tidak disajikan oleh API baru; owner mengunggah ulang ke B2.
 
-Edit konten/harga/foto/tipe pada listing approved mengubah status menjadi `pending_review` dan menyembunyikan listing dari endpoint publik sampai disetujui ulang. Perubahan status kamar atau pensiun unit tidak memicu review; perubahan tersebut memperbarui `last_availability_update_at`. Status `retired` mengecualikan kamar dari jumlah total dan tersedia.
+Edit konten/harga/foto/tipe/fasilitas pada listing approved mengubah status menjadi `pending_review` dan menyembunyikan listing dari endpoint publik sampai disetujui ulang. Perubahan status kamar atau pensiun unit tidak memicu review; perubahan tersebut memperbarui `last_availability_update_at`. Status `retired` mengecualikan kamar dari jumlah total dan tersedia.
 
 ## 5. Moderasi admin — belum diimplementasikan
 

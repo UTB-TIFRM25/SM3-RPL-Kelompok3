@@ -419,6 +419,14 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             raise HTTPException(status_code=404, detail="Property not found")
         return property_record
 
+    def selected_facilities(session: Session, facility_ids: list[int]) -> list[Facility]:
+        facilities = list(
+            session.scalars(select(Facility).where(Facility.id.in_(facility_ids))).all()
+        )
+        if len(facilities) != len(set(facility_ids)):
+            raise HTTPException(status_code=422, detail="Unknown facility_ids")
+        return facilities
+
     def record_change(
         session: Session,
         property_record: Property,
@@ -605,6 +613,15 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             session.refresh(persisted)
             return _user_payload(persisted)
 
+    @app.get("/owner/facilities", response_model=FacilityPage, tags=["owner"])
+    def list_facility_catalog(owner: User = Depends(approved_owner)) -> FacilityPage:
+        del owner
+        with Session(database_engine) as session:
+            facilities = session.scalars(select(Facility).order_by(Facility.name)).all()
+            return FacilityPage(
+                data=[FacilityOut.model_validate(facility) for facility in facilities]
+            )
+
     @app.get("/owner/properties", tags=["owner"])
     def list_owner_properties(
         response: Response, owner: User = Depends(approved_owner)
@@ -642,6 +659,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 price_period=payload.price_period,
                 status="draft",
                 is_demo=False,
+                facilities=selected_facilities(session, payload.facility_ids),
             )
             property_record.room_types = [
                 RoomType(name=room_type.name, price_amount=room_type.price_amount)
@@ -655,7 +673,15 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                     property_record,
                     owner,
                     "property.created",
-                    ["name", "description", "area", "address_text", "price_period", "room_types"],
+                    [
+                        "name",
+                        "description",
+                        "area",
+                        "address_text",
+                        "price_period",
+                        "room_types",
+                        "facilities",
+                    ],
                 )
                 session.commit()
             except IntegrityError:
@@ -674,17 +700,28 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         with Session(database_engine) as session:
             property_record = owned_property(session, property_id, owner)
             if any(
-                value is None and field in {"name", "description", "area", "price_period"}
+                value is None
+                and field in {"name", "description", "area", "price_period", "facility_ids"}
                 for field, value in fields.items()
             ):
                 raise HTTPException(
                     status_code=422, detail="Required property fields cannot be null"
                 )
+            facility_ids = fields.pop("facility_ids", None)
             changed_fields = [
                 field for field, value in fields.items() if getattr(property_record, field) != value
             ]
             for field in changed_fields:
                 setattr(property_record, field, fields[field])
+            if facility_ids is not None and set(facility_ids) != {
+                facility.id for facility in property_record.facilities
+            }:
+                if not facility_ids and property_record.status in {"pending_review", "approved"}:
+                    raise HTTPException(
+                        status_code=422, detail="Submitted listings need at least one facility"
+                    )
+                property_record.facilities = selected_facilities(session, facility_ids)
+                changed_fields.append("facilities")
             if changed_fields:
                 _mark_content_changed(property_record)
                 record_change(
@@ -937,6 +974,10 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 raise HTTPException(
                     status_code=422,
                     detail="Add a priced room type and at least one reconciled room before review",
+                )
+            if not property_record.facilities:
+                raise HTTPException(
+                    status_code=422, detail="Select at least one facility before review"
                 )
             if property_record.status not in {"draft", "rejected", "needs_revision"}:
                 raise HTTPException(
@@ -1241,6 +1282,10 @@ def _owner_property_payload(session: Session, property_record: Property) -> dict
         "price_amount": property_record.price_amount,
         "price_period": property_record.price_period,
         "status": property_record.status,
+        "facilities": [
+            {"id": facility.id, "name": facility.name}
+            for facility in sorted(property_record.facilities, key=lambda item: item.name)
+        ],
         "room_types": [
             {
                 "id": room_type.id,

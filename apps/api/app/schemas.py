@@ -73,6 +73,7 @@ class PropertyCreate(BaseModel):
     address_text: str | None = Field(default=None, max_length=240)
     price_period: PricePeriod
     room_types: list[RoomTypeInput] = Field(min_length=1, max_length=50)
+    facility_ids: list[int] = Field(default_factory=list, max_length=50)
 
     @field_validator("name", "description", "area")
     @classmethod
@@ -91,6 +92,7 @@ class PropertyUpdate(BaseModel):
     area: str | None = Field(default=None, min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
     price_period: PricePeriod | None = None
+    facility_ids: list[int] | None = Field(default=None, max_length=50)
 
     @field_validator("name", "description", "area")
     @classmethod

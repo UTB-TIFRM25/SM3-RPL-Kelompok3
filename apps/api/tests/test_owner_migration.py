@@ -6,7 +6,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
-from app.db.models import PropertyPhoto, Room, RoomType
+from app.db.models import Facility, PropertyPhoto, Room, RoomType
 
 
 def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, monkeypatch) -> None:
@@ -46,12 +46,15 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
             )
         )
 
+        connection.execute(text("INSERT INTO facilities (name) VALUES ('Wi-Fi')"))
+
     command.upgrade(config, "head")
     with Session(engine) as session:
         room_types = session.query(RoomType).filter_by(property_id=1).order_by(RoomType.id).all()
         rooms = session.query(Room).filter_by(property_id=1).order_by(Room.label).all()
         legacy_type = session.query(RoomType).filter_by(property_id=2).one()
         legacy_photos = session.query(PropertyPhoto).order_by(PropertyPhoto.id).all()
+        facility_names = [facility.name for facility in session.query(Facility)]
         legacy_room_count = session.query(Room).filter_by(room_type_id=legacy_type.id).count()
 
     assert [(room_type.name, room_type.price_amount) for room_type in room_types] == [
@@ -72,6 +75,8 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
         "available",
         "available",
     ]
+    assert len(facility_names) == len(set(facility_names)) == 10
+    assert {"Wi-Fi", "AC", "Akses 24 jam"} <= set(facility_names)
     assert legacy_type.name == "Legacy"
     assert legacy_type.price_amount == 425000
     assert legacy_room_count == 0
@@ -127,7 +132,7 @@ def test_legacy_aggregates_backfill_to_deterministic_physical_units(tmp_path, mo
         command.downgrade(config, "0003_identity_access")
 
     assert snapshot() == before_downgrade
-    assert before_downgrade[4] == "0005_owner_rejection"
+    assert before_downgrade[4] == "0006_facility_catalog"
     assert ("rejection_reason", True) in before_downgrade[0]["users"]
     user_checks = inspect(engine).get_check_constraints("users")
     assert any("'rejected'" in check["sqltext"] for check in user_checks)

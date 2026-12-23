@@ -330,6 +330,7 @@ describe("Kostara foundation page", () => {
       price_amount: 900000,
       price_period: "month",
       status: "draft",
+      facilities: [],
       room_types: [{ id: 32, name: "Legacy", price_amount: 900000, rooms: [] }],
       photos: [{ id: 52, alt_text: "Foto lama", available_in_storage: false }],
     };
@@ -364,10 +365,12 @@ describe("Kostara foundation page", () => {
       price_amount: 1500000,
       price_period: "month",
       status: "draft",
+      facilities: [] as { id: number; name: string }[],
       room_types: [{ id: 31, name: "Standard", price_amount: 1500000, rooms: [] as { id: number; room_type_id: number; label: string; availability_status: string }[] }],
       photos: [] as { id: number; alt_text: string; available_in_storage: boolean }[],
     };
     let rejectCreate = true;
+    let catalogRequests = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === "/api/users/me") {
@@ -375,6 +378,12 @@ describe("Kostara foundation page", () => {
       }
       if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-owner" }) };
       if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/owner/facilities") {
+        catalogRequests += 1;
+        return catalogRequests === 1
+          ? { ok: false, json: async () => ({}) }
+          : { ok: true, json: async () => ({ data: [facility, parkingFacility] }) };
+      }
       if (url === "/api/owner/properties" && init?.method === "POST") {
         if (rejectCreate) {
           rejectCreate = false;
@@ -415,14 +424,20 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getAllByLabelText("Area").at(-1)!, "Dago");
     await user.clear(screen.getByLabelText("Harga tipe kamar (IDR)"));
     await user.type(screen.getByLabelText("Harga tipe kamar (IDR)"), "1500000");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Daftar fasilitas belum dapat dimuat.");
+    await user.click(screen.getByRole("button", { name: "Coba lagi" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Parkir" }));
     await user.click(screen.getByRole("button", { name: "Simpan listing" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Periksa kembali nama tipe kamar.");
+    expect(screen.getByRole("checkbox", { name: "Parkir" })).toBeChecked();
     expect(screen.getByLabelText("Nama listing")).toHaveValue("Kos Baru");
     expect(screen.getByLabelText("Deskripsi")).toHaveValue("Dekat kampus");
 
     await user.click(screen.getByRole("button", { name: "Simpan listing" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Draft listing tersimpan");
+    const createCall = fetchMock.mock.calls.filter(([url, init]) => url === "/api/owner/properties" && init?.method === "POST").at(-1);
+    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id] });
 
     await user.clear(screen.getByLabelText("Nama listing"));
     await user.type(screen.getByLabelText("Nama listing"), "Kos Baru Diedit");
