@@ -71,7 +71,6 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Terjadi | Tinggi | Putuskan kebijakan dan kerjakan SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review amendment SPEC-040 v1.1, lalu merge dan deploy.
-2. Putuskan kebijakan moderasi agar SPEC-050 dapat dimulai.
-3. Putuskan cara pemilik mengisi fasilitas dan kanal kontak pemilik (pertanyaan produk 10 dan 15).
-4. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.
+1. Putuskan kebijakan moderasi agar SPEC-050 dapat dimulai.
+2. Putuskan cara pemilik mengisi fasilitas dan kanal kontak pemilik (pertanyaan produk 10 dan 15).
+3. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.

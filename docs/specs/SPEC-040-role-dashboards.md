@@ -1,6 +1,6 @@
 # SPEC-040 — Dashboard Berdasarkan Role
 
-**Status:** Implemented — amendment v1.1 menunggu review klien; baseline v1.0 Verified
+**Status:** Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-23
@@ -130,3 +130,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 | 0.9 | 2026-12-23 | Klien memilih satu aksi atomik untuk mengubah nama/email dan mengirim ulang, tanpa menyimpan snapshot profil sementara. | Klien |
 | 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |
 | 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; alasan penolakan diisi lewat pop-up; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |
+| 1.2 | 2026-12-23 | Klien menerima amendment v1.1, termasuk perbaikan link "Jelajahi kos"; seluruh acceptance criteria memiliki bukti tes dan SPEC-040 ditandai Verified. | Klien |

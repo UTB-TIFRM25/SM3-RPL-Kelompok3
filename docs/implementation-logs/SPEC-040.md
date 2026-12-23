@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-040
 
 **Spec:** [Dashboard Berdasarkan Role](../specs/SPEC-040-role-dashboards.md)
-**Status:** Implemented — v1.1 menunggu review klien; v1.0 Verified
+**Status:** Verified
 **Implementer:** Copilot; Claude Code (v1.1)
 
 ## Riwayat
@@ -72,3 +72,11 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Area/file:** `apps/web/src/{App.tsx,App.test.tsx,Discovery.css}`, `apps/web/e2e/role-dashboards.spec.ts`, dan spec SPEC-040.
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228, termasuk fokus awal, Escape, dan konfirmasi penolakan. Screenshot 1366px dan 390px diperiksa.
 - **Status:** Implemented; menunggu review klien, belum di-deploy.
+
+### 2026-12-23 — Perapian tombol "Masuk" dan verifikasi v1.1
+
+- **Perubahan:** tombol "Masuk" pada panel sesi/login dashboard diberi jarak dan lebar minimum (`apps/web/src/Discovery.css`).
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Tampilan panel error sesi dan panel login diperiksa lewat screenshot.
+- **Review:** klien meninjau dashboard admin pada deployment uji (bundle dengan sidebar dan pop-up penolakan) dan menyatakan tidak ada masalah.
+- **Batasan:** E2E memakai SQLite terisolasi, bukan PostgreSQL. Perapian tombol "Masuk" belum di-deploy saat entri ini ditulis.
+- **Status:** SPEC-040 v1.1 `Verified`.
