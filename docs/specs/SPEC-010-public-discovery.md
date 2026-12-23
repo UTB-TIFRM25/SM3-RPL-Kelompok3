@@ -1,8 +1,8 @@
 # SPEC-010 — Penemuan Kos Publik
 
-**Status:** Verified
+**Status:** Implemented — amendment v1.3 (desain halaman awal) menunggu review klien; v1.2 Verified
 **Fase:** 2 — Penemuan kos publik
-**Tanggal diperbarui:** 2026-12-17
+**Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian
 
 ## Tujuan
@@ -72,6 +72,15 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 - Keputusan bisnis kota peluncuran, daftar periode yang nantinya diizinkan, metode pencarian area formal, provider gambar, dan prioritas urutan masih terbuka; kontrak ini tidak mengunci jawabannya.
 - Pilihan default periode filter adalah `month` untuk pengalaman awal; pengguna dapat memilih periode lain yang tersedia pada hasil.
 
+## Amendment v1.3 — desain halaman awal
+
+Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
+
+- [x] Hero memakai ilustrasi deretan kos dan panel pencarian langsung di bawahnya; foto umum dari pihak ketiga tidak lagi dipakai.
+- [x] Kartu listing menampilkan harga dan jumlah kamar kosong; listing tanpa foto memakai ilustrasi dengan keterangan "Belum ada foto".
+- [x] Penjelasan cara kerja dan ajakan untuk pemilik kos hanya menyebut fitur yang tersedia.
+- [x] Teks minimal 13px, termasuk di ponsel; tidak ada overflow pada lebar 1366, 900, 390, dan 320px.
+
 ## Risiko dan batasan
 
 - Jangan memasukkan mockup/data seed ke environment production.
@@ -85,3 +94,4 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 | 1.0 | 2026-12-16 | Kriteria implementasi publik disepakati: query generik, periode per listing, filter AND, sort/pagination bounded, demo data eksplisit dev-only | Klien melalui permintaan implementasi SPEC-010 |
 | 1.1 | 2026-12-16 | Menambahkan Docker runtime config untuk API dan web serta ketentuan image publish | Klien |
 | 1.2 | 2026-12-17 | Semua acceptance criteria API, UI, container, dan aksesibilitas dasar diverifikasi | System analyst; workflow CI dikonfirmasi klien |
+| 1.3 | 2026-12-23 | Desain ulang halaman awal, kartu listing, dan dialog detail. | Klien (permintaan); hasil menunggu review |

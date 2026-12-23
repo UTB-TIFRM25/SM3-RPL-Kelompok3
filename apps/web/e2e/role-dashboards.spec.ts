@@ -1,17 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 async function login(page: import("@playwright/test").Page, email: string, password: string) {
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Email").fill(email);
-  await dialog.getByLabel("Password").fill(password);
-  await dialog.getByRole("button", { name: "Masuk" }).click();
+  const form = page.locator(".auth-content");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password").fill(password);
+  await form.getByRole("button", { name: "Masuk" }).click();
 }
 
 test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/owner");
-  await page.getByRole("main").getByRole("button", { name: "Masuk" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Masuk untuk melanjutkan" })).toBeVisible();
   await login(page, "spec040-pending-owner-e2e@example.com", "spec040-pending-e2e-owner-password");
 
   await expect(page).toHaveURL(/\/owner$/);
@@ -71,7 +70,6 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
 test("admin can reject an owner who edits the profile and resubmits", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin");
-  await page.getByRole("main").getByRole("button", { name: "Masuk" }).click();
   await login(page, "spec040-admin-e2e@example.com", "spec040-e2e-admin-password");
 
   const ownerEmail = "spec040-resubmit-owner-e2e@example.com";

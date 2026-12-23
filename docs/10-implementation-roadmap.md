@@ -43,7 +43,8 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 
 | Fase | Spec | Status |
 |---|---|---|
-| 1–3 | SPEC-000, 010, 020 | `Verified` |
+| 1 | SPEC-000 | `Verified` |
+| 2–3 | SPEC-010, SPEC-020 | `Implemented`: fungsi inti `Verified`; desain halaman awal dan form login menunggu review |
 | 5 | SPEC-040 | `Implemented`: v1.2 `Verified`; amendment v1.3–v1.4 (desain dashboard admin dan pemilik) menunggu review |
 | 4 | SPEC-030 | `Implemented`: v0.9 `Verified`; amendment v1.0 (fasilitas) menunggu review |
 | 6 | SPEC-050 | Kebijakan diputuskan (DEC-012); menunggu amendment SPEC-030 merge |
