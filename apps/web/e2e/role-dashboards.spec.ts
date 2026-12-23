@@ -65,6 +65,15 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/owner$/);
   await expect(page.getByRole("heading", { name: "Halo, E2E Pending Owner." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buat listing" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Jelajahi kos" }).click();
+  await expect(page.getByRole("link", { name: "Dashboard pemilik" })).toBeVisible();
+  await page.getByRole("link", { name: "Langsung ke hasil pencarian" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#listing-results")).toBeFocused();
+  await page.locator(".site-header .brand").click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeVisible();
 });
 
 test("admin can reject an owner who edits the profile and resubmits", async ({ page }) => {

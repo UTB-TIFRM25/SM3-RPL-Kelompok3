@@ -596,6 +596,11 @@ describe("Kostara foundation page", () => {
     await user.click(screen.getByRole("button", { name: "Cari kos" }));
     expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Langsung ke hasil pencarian" }));
+    expect(screen.getByRole("region", { name: /Pilihan kos/ })).toHaveFocus();
+    await user.click(within(screen.getByRole("banner")).getByRole("link", { name: /Kostara/ }));
+    expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Dashboard admin" }));
     expect(await screen.findByRole("navigation", { name: "Menu admin" })).toBeInTheDocument();
   });
@@ -650,7 +655,7 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getByLabelText("Password"), "valid-password-123");
     await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
 
-    expect(await screen.findByRole("heading", { name: "Cari kos, lihat sisa kamarnya" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cari ruang untuk tumbuh." })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Masuk untuk melanjutkan." })).not.toBeInTheDocument();
   });
 

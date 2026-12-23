@@ -98,7 +98,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "key" | "refresh" | "check" | "home" | "back"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -113,6 +113,7 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "key" | 
 
   if (name === "search") return <svg {...common}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
   if (name === "pin") return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
+  if (name === "spark") return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>;
   if (name === "close") return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
   if (name === "key") return <svg {...common}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16 7l3 3" /></svg>;
   if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
@@ -245,6 +246,11 @@ function KosFacade({ rooms, tight = false }: { rooms: string[]; tight?: boolean 
 const decorativeRooms = (pattern: string) => [...pattern].map((lit) => lit === "1" ? "occupied" : "available");
 const STREET = [decorativeRooms("011010"), decorativeRooms("01101100101011001010")];
 const OWNER_BAND_ROOMS = decorativeRooms("1101011011");
+
+function PhotoFallback({ availableRooms }: { availableRooms: number }) {
+  const rooms = availableRooms ? Array<string>(availableRooms).fill("available") : ["occupied", "occupied", "occupied"];
+  return <span className="photo-fallback"><span>Belum ada foto</span><KosFacade rooms={rooms} /></span>;
+}
 
 function KosStreet() {
   return (
@@ -1580,17 +1586,17 @@ export default function App() {
     <div className="discovery-app">
       {isDiscoveryRoute ? (
       <>
-      <a className="skip-link" href="#listing-results">Langsung ke hasil pencarian</a>
+      {/* Focus directly: a hash navigation would drop the browse state and redirect owners to their dashboard. */}
+      <a className="skip-link" href="#listing-results" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById("listing-results")?.focus();
+      }}>Langsung ke hasil pencarian</a>
       <header className="site-header">
         <div className="header-inner">
-          <Link className="brand" to="/">
+          <Link className="brand" to="/" state={location.state}>
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
           </Link>
-          <nav className="main-nav" aria-label="Navigasi utama">
-            <a href="#listing-results">Jelajahi kos</a>
-            <a href="#cara-kerja">Cara kerja</a>
-          </nav>
           <div className="header-actions">
             {authUser
               ? <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
@@ -1604,32 +1610,43 @@ export default function App() {
 
       <main>
         <section className="hero-section" aria-labelledby="hero-title">
-          <div className="hero-inner">
-            <div className="hero-content">
-              <h1 id="hero-title">Cari kos, lihat sisa kamarnya</h1>
-              <p>Bandingkan harga, area, dan fasilitas, lalu cek berapa kamar yang masih kosong.</p>
-            </div>
-            <KosStreet />
+          <div className="hero-backdrop" role="img" aria-label="Interior hunian terang dengan tanaman dan furnitur hangat" />
+          <div className="hero-shade" />
+          <div className="hero-content">
+            <p className="hero-kicker"><Icon name="spark" size={15} /> Tempat baru, cerita baru</p>
+            <h1 id="hero-title">Cari ruang<br /><em>untuk tumbuh.</em></h1>
+            <p className="hero-description">Temukan kos yang cocok dengan ritmemu. Bandingkan area, harga, dan fasilitas dalam satu pencarian.</p>
+            <div className="hero-note"><span className="note-mark">K</span><span>Informasi lebih jelas.<br /><strong>Pilihan terasa lebih dekat.</strong></span></div>
           </div>
-          <form className="search-panel" aria-label="Cari dan filter kos" onSubmit={applySearch}>
+        </section>
+
+        <section className="search-section" aria-label="Cari dan filter kos">
+          <form className="search-panel" onSubmit={applySearch}>
+            <div className="search-panel-heading">
+              <span className="search-step">01 / 03</span>
+              <strong>Mulai dari yang kamu cari</strong>
+            </div>
             <div className="search-fields">
-              <label className="search-field">Kata kunci
+              <label className="search-field search-field-keyword">
+                <span><Icon name="search" size={16} /> Kata kunci</span>
                 <input value={formQuery} onChange={(event) => setFormQuery(event.target.value)} placeholder="Nama kos atau fasilitas" maxLength={100} />
               </label>
-              <label className="search-field">Area
+              <label className="search-field search-field-area">
+                <span><Icon name="pin" size={16} /> Area</span>
                 <input value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Kecamatan atau kawasan" maxLength={120} />
               </label>
-              <div className="search-field">
-                <label htmlFor="min-price">Harga mulai</label>
+              <div className="search-field search-field-price">
+                <label htmlFor="min-price"><span>Harga mulai</span></label>
                 <div className="price-inputs">
-                  <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Terendah" />
-                  <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Tertinggi" />
+                  <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Min" />
+                  <span aria-hidden="true">—</span>
+                  <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Maks" />
                   <select aria-label="Periode harga" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value as PricePeriod)}>
-                    <option value="day">per hari</option><option value="week">per minggu</option><option value="month">per bulan</option>
+                    <option value="day">/ hari</option><option value="week">/ minggu</option><option value="month">/ bulan</option>
                   </select>
                 </div>
               </div>
-              <button className="dash-button dash-button-primary search-submit" type="submit"><Icon name="search" size={18} /> Cari kos</button>
+              <button className="search-submit" type="submit"><Icon name="search" size={18} /><span>Cari kos</span></button>
             </div>
             <details className="facility-filter">
               <summary><span>Fasilitas pilihan</span><span className="facility-count">{selectedFacilityIds.length ? `${selectedFacilityIds.length} dipilih` : "Tambah filter"}</span></summary>
@@ -1645,7 +1662,7 @@ export default function App() {
           </form>
         </section>
 
-        <section className="results-section" id="listing-results" aria-labelledby="results-title">
+        <section className="results-section" id="listing-results" tabIndex={-1} aria-labelledby="results-title">
           <div className="results-topline">
             <h2 id="results-title">Pilihan kos{results && <span>{results.pagination.total} tempat</span>}</h2>
             <label className="sort-select">Urutkan
@@ -1683,7 +1700,7 @@ export default function App() {
                     <span className="property-image-wrap">
                       {property.photo_url
                         ? <img src={property.photo_url} alt={property.photo_alt ?? `Foto ${property.name}`} loading="lazy" />
-                        : <span className="photo-fallback"><span>Belum ada foto</span><KosFacade rooms={property.available_rooms ? Array<string>(property.available_rooms).fill("available") : ["occupied", "occupied", "occupied"]} /></span>}
+                        : <PhotoFallback availableRooms={property.available_rooms} />}
                       {property.is_demo && <span className="demo-badge">Contoh data</span>}
                     </span>
                     <span className="property-copy">
@@ -1810,7 +1827,9 @@ export default function App() {
         {detailState === "error" && <div className="dialog-state" role="alert"><h2>Detail belum tersedia</h2><p>Coba buka kembali listing ini.</p><button className="dash-button dash-button-outline" type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>}
         {selectedProperty && <>
           <div className="dialog-photo">
-            {selectedProperty.photos[0] && <img src={selectedProperty.photos[0].url} alt={selectedProperty.photos[0].alt} />}
+            {selectedProperty.photos[0]
+              ? <img src={selectedProperty.photos[0].url} alt={selectedProperty.photos[0].alt} />
+              : <PhotoFallback availableRooms={selectedProperty.available_rooms} />}
             {selectedProperty.is_demo && <span className="demo-badge">Contoh data</span>}
             <button type="button" className="dialog-close" aria-label="Tutup detail" onClick={() => dialogRef.current?.close()}><Icon name="close" /></button>
           </div>

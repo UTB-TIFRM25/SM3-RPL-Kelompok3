@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-010
 
 **Spec:** [Penemuan Kos Publik](../specs/SPEC-010-public-discovery.md)
-**Status:** Implemented — v1.3 menunggu review klien; v1.2 Verified
+**Status:** Implemented — v1.4 menunggu review klien; v1.2 Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -78,4 +78,21 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Keputusan:** memakai frontend-design dan prinsip tasteskill. Halaman ini alat pencarian, sehingga ketentuan jumlah bagian untuk landing page dan generator gaya tasteskill tidak dipakai.
 - **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus dengan Chromium lokal build 1228. Data tiruan pada 1366, 900, 390, dan 320px: tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran. Dashboard pemilik ikut diperiksa ulang karena memakai komponen yang sama.
 - **Batasan/risiko:** belum di-deploy atau diuji pada perangkat nyata. Foto asli dari penyimpanan belum dicoba pada desain baru; pemeriksaan memakai gambar pengganti.
+- **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Perbaikan navigasi header (amendment v1.3)
+
+- **Masalah:** owner/admin yang menjelajahi halaman awal dipindahkan ke dashboard saat memakai tautan "Jelajahi kos", "Cara kerja", logo, atau tautan lompat, karena penanda jelajah hilang pada navigasi tersebut.
+- **Perubahan:** dua tautan header dihapus atas masukan klien; logo mempertahankan penanda jelajah dan tautan lompat memindahkan fokus langsung ke hasil pencarian.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}` dan `apps/web/e2e/role-dashboards.spec.ts`.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus, termasuk logo dan tautan lompat saat login sebagai owner. Pada 1366, 390, dan 320px tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Status:** Implemented; menunggu review klien.
+
+### 2026-12-23 — Penggabungan desain halaman awal (amendment v1.4)
+
+- **Perubahan:** atas pilihan klien, hero dan panel pencarian kembali ke desain awal, sedangkan daftar kos dan bagian di bawahnya tetap memakai desain baru. Ukuran teks kecil dinaikkan, lebar disamakan dengan bagian bawah, dan label sudut yang tertutup panel pencarian tidak dikembalikan.
+- **Dialog detail:** listing tanpa foto menampilkan ilustrasi yang sama dengan kartunya.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}` dan `apps/web/e2e/role-dashboards.spec.ts`.
+- **Validasi:** `npm test` — 22 tes lulus; `npm run build` — lulus; Playwright E2E — 4 tes lulus. Pada 1366, 900, 390, dan 320px tidak ada overflow horizontal dan axe tidak melaporkan pelanggaran; dialog tanpa foto diperiksa pada 1366, 390, dan 320px.
+- **Batasan/risiko:** foto hero dimuat dari Unsplash, sehingga perlu koneksi internet; tanpa itu hero tampil dengan latar hijau.
 - **Status:** Implemented; menunggu review klien.
