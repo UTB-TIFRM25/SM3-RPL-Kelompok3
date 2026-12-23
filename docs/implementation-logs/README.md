@@ -8,7 +8,7 @@ Folder ini menyimpan riwayat implementasi append-only per `SPEC-NNN`. Log bukan 
 |---|---|---|
 | SPEC-000 | [Fondasi aplikasi](SPEC-000.md) | Not started |
 | SPEC-010 | [Penemuan kos publik](SPEC-010.md) | Not started |
-| SPEC-020 | [Akun dan kontrol akses](SPEC-020.md) | In progress |
+| SPEC-020 | [Akun dan kontrol akses](SPEC-020.md) | Verified |
 | SPEC-030 | [Pengelolaan listing pemilik](SPEC-030.md) | Verified; evidence and limitations in log |
 | SPEC-040 | [Moderasi dan audit](SPEC-040.md) | Not started; blocked |
 | SPEC-050 | [Hardening dan pilot](SPEC-050.md) | Not started |

@@ -1,7 +1,7 @@
 # SPEC-020 — Akun dan Kontrol Akses
 
-**Status:** In progress
-**Tanggal diperbarui:** 2026-12-17
+**Status:** Verified
+**Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-001–003, FR-01, Architecture Overview, Data Model, API Outline
 
 ## Tujuan
@@ -43,7 +43,7 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 - [x] Kredensial benar membuat sesi/token sesuai kontrak; kredensial salah ditolak tanpa enumerasi akun.
 - [x] Logout membatalkan sesi/token sesuai lifecycle yang dipilih.
 - [x] Endpoint privat menolak anonim; endpoint/admin action menolak role yang salah.
-- [ ] Pemilik A tidak dapat membaca atau mengubah resource privat milik pemilik B dengan mengganti identifier.
+- [x] Pemilik A tidak dapat membaca atau mengubah resource privat milik pemilik B dengan mengganti identifier.
 - [x] Tes memverifikasi role/ownership di server termasuk akses langsung API, bukan hanya navigasi UI.
 
 ## Rencana validasi
@@ -54,11 +54,11 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-000 dan keputusan auth DEC-004 sudah tersedia; tersisa integrasi UI, operasi owner tulis dari SPEC-030, dan security review.
+- SPEC-030 telah di-merge; UI auth, operasi owner tulis, dan verifikasi ownership lintas-owner sudah tersedia dan diuji.
 
 ## Risiko dan batasan
 
-- Kesalahan kontrol akses dapat membocorkan data pribadi; review security wajib sebelum `Verified`.
+- Review keamanan formal auth/read access ditambah verifikasi write-side ownership tercatat di implementation log. Rate limiter tetap in-memory per proses dan perlu penguatan sebelum deployment multi-replica.
 - Proteksi frontend adalah UX, bukan security boundary.
 
 ## Riwayat perubahan spec
@@ -69,5 +69,6 @@ Pengguna mendaftar sesuai field yang disepakati, login, mengakses fungsi sesuai 
 | 1.0 | 2026-12-17 | Memutuskan email/password lokal, server-side cookie session, verifikasi email ditunda, approval admin untuk pemilik, dan bootstrap admin satu kali; acceptance criteria dibuat testable | Klien |
 | 1.1 | 2026-12-17 | Backend register/login/session/CSRF/profile/approval/owner-read dan migration 0003 diimplementasikan; hasil awal tes dicatat | Implementer |
 | 1.2 | 2026-12-17 | UI register/login/logout, pemulihan sesi owner, tampilan status pending owner, dan cleanup sesi kedaluwarsa ditambahkan; hasil tes akhir masih menunggu review | Implementer |
+| 1.3 | 2026-12-23 | Menutup kriteria akses lintas-owner menggunakan bukti API SPEC-030 yang telah merge, menguji kontrol read/write dan nested resources, serta menandai spec Verified. | Analyst/QA |
 
-- Keputusan autentikasi dan kebijakan owner/admin telah diputuskan pada DEC-004. Implementasi API berjalan; UI login/register dan uji akses tulis owner menunggu integrasi SPEC-030. Verifikasi email ditunda untuk MVP.
+- Keputusan autentikasi dan kebijakan owner/admin telah diputuskan pada DEC-004. API, UI, dan uji akses lintas-owner tersedia; verifikasi email ditunda untuk MVP.
