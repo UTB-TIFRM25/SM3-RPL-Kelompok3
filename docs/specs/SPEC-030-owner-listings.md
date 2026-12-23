@@ -1,11 +1,11 @@
 # SPEC-030 — Pengelolaan Listing Pemilik
 
-**Status:** Verified
+**Status:** In progress — development-only seeker/owner seeder v0.7
 **Fase:** 4 — Pengelolaan listing pemilik
 **Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-008–011, KOS-020 (sebagian), Data Model, API Outline
 
-## Keputusan klien untuk draft versi 0.2 sampai 0.5
+## Keputusan klien untuk draft versi 0.2 sampai 0.7
 
 - Satu listing mewakili satu properti dan memiliki beberapa tipe kamar; inventaris dicatat per kamar fisik.
 - Harga disimpan per tipe kamar; satu periode harga (`day`, `week`, atau `month`) berlaku untuk seluruh tipe kamar dalam properti.
@@ -36,6 +36,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 ### Termasuk
 - Dashboard pemilik; create/update/arsip sesuai kebijakan; validasi field wajib; foto; kamar dan ketersediaan; status listing; submit review; waktu update.
 - Authorization server-side berdasarkan ownership dan pencatatan perubahan penting.
+- CLI seeder development-only untuk membuat akun `seeker` atau `owner` aktif secara manual; akun admin tetap dibuat melalui `bootstrap_admin`; tidak berjalan saat API startup.
 
 ### Tidak termasuk
 - Dashboard analitik bisnis, bulk import, billing, kontrak sewa, dan manajemen properti multi-cabang kompleks.
@@ -74,6 +75,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 - [x] Edit konten/harga/foto/tipe pada listing approved memindahkan status ke `pending_review` dan menyembunyikan listing dari publik; perubahan status/pensiun kamar tidak memicu review dan memperbarui waktu ketersediaan.
 - [x] Submit review mengubah status sesuai alur dan listing pending tidak masuk daftar publik.
 - [x] Perubahan sensitif membuat audit event dengan aktor, listing, aksi, timestamp, dan nama field; event tidak memuat nilai lama/baru atau rahasia.
+- [ ] CLI seeder mendukung role `seeker` dan `owner` melalui argumen role, hanya berjalan saat `KOSTARA_ENV=development` dan database lokal, menerima nama/email sebagai argumen, meminta password dan konfirmasi secara tersembunyi, membuat akun berstatus `active`, serta menolak email duplikat. Seeder tidak dijalankan otomatis; akun admin tetap menggunakan `bootstrap_admin`.
 
 ## Rencana validasi
 
@@ -102,3 +104,5 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 | 0.3 | 2026-12-17 | Menetapkan periode harga per properti, perubahan inventaris tanpa re-review, status retired, data wajib, backfill, sorting dengan periode eksplisit, fallback tipe Legacy tanpa unit, alamat detail-only, dan foto melalui URL sementara privat | Klien menyetujui scope dan acceptance criteria |
 | 0.4 | 2026-12-17 | Memperjelas penanganan foto legacy: URL eksternal tetap sebagai metadata, tidak diambil otomatis atau disajikan oleh API baru, dan owner mengunggah ulang ke B2 | Klien |
 | 0.5 | 2026-12-23 | Memindahkan approval dan penayangan kembali setelah approval ke SPEC-040; SPEC-030 berakhir pada pending + hidden setelah perubahan konten. Menerima mock B2 sebagai bukti kontrak implementasi, dengan live B2 dicatat sebagai risiko deployment. | Klien |
+| 0.6 | 2026-12-23 | Menambahkan CLI seeder owner aktif yang dijalankan manual hanya untuk development dan database lokal; nama/email lewat argumen dan password diminta secara tersembunyi. | Klien |
+| 0.7 | 2026-12-23 | Memperluas seeder development-only untuk role `seeker` dan `owner`, keduanya berstatus active; role admin tetap menggunakan `bootstrap_admin`. | Klien |

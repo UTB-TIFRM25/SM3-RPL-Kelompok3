@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-030
 
 **Spec:** [Pengelolaan Listing Pemilik](../specs/SPEC-030-owner-listings.md)
-**Status:** Verified — SPEC-030 v0.5 acceptance criteria pass; see final verification entry
+**Status:** In progress — SPEC-030 v0.7 development-only seeker/owner seeder
 **Implementer:** Copilot
 
 ## Riwayat
@@ -93,3 +93,12 @@
 - **Pemetaan acceptance criteria:** Seluruh 14 checkbox SPEC-030 v0.5 ditandai terpenuhi; bukti dirangkum dalam 12 grup matriks coverage sebelumnya, test API/web/E2E, migration check, dan smoke PostgreSQL. Approval/re-publish dikecualikan sesuai keputusan klien dan menjadi scope SPEC-040.
 - **Batasan/risiko:** B2 live tidak diuji; klien menerima mock untuk verifikasi kode. Migration downgrade sengaja tidak didukung demi mencegah kehilangan data; pemulihan memerlukan backup atau migrasi forward. SPEC-040 masih Blocked dan perlu menyelesaikan approval/re-publication. Tes API penuh belum dijalankan pada PostgreSQL.
 - **Status:** SPEC-030 `Verified`; review independen dan validasi akhir selesai. Tidak ada commit atau staging.
+
+### 2026-12-23 — Implementasi CLI seeder seeker/owner SPEC-030 v0.7
+
+- **Perubahan:** Menambahkan CLI manual `python -m app.bootstrap_account --role seeker|owner --name ... --email ...` untuk membuat satu akun aktif per pemanggilan. Seeder mensyaratkan `KOSTARA_ENV=development`, menerima hanya database SQLite berbasis file atau PostgreSQL dengan host loopback, meminta password dan konfirmasi melalui prompt tersembunyi, menerapkan aturan email/password, dan menolak email duplikat. Admin tetap ditangani `bootstrap_admin`; tidak ada pemanggilan otomatis saat API startup.
+- **Area/file:** `apps/api/app/bootstrap_account.py`, `apps/api/tests/test_bootstrap_account.py`.
+- **Acceptance criterion terkait:** CLI mendukung role `seeker` dan `owner` saja; guard environment/database lokal; nama/email sebagai argumen; password dan konfirmasi tersembunyi; status akun `active`; duplikat ditolak; tidak ada auto-seed. Admin tetap di luar seeder baru.
+- **Validasi:** `cd apps/api && uv run ruff check app tests migrations && uv run pytest -q` — Ruff lulus; 57 test lulus, 3 warning deprecation Alembic mengenai `path_separator`.
+- **Batasan/risiko:** Validasi menggunakan test SQLite terisolasi dan tidak menghubungkan atau menulis ke PostgreSQL klien. Tiga warning Alembic tidak terkait dengan perubahan ini. Review implementasi belum dilakukan.
+- **Status/berikutnya:** Implementasi SPEC-030 v0.7 belum ditinjau; SPEC-030 tidak ditandai `Verified`.
