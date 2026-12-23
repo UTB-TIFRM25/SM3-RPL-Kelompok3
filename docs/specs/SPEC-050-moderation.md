@@ -2,7 +2,7 @@
 
 **Status:** Blocked — checklist dan transisi keputusan perlu persetujuan produk
 **Fase:** 6 — Moderasi admin
-**Tanggal diperbarui:** 2026-12-10
+**Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-012–013, KOS-020, FR-08/12, Data Model, API Outline
 
 ## Tujuan
@@ -52,8 +52,17 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-020, SPEC-030, dan SPEC-040 untuk dashboard admin.
+- SPEC-020, SPEC-030, dan SPEC-040 sudah tersedia; dashboard admin memiliki sidebar tempat menu moderasi dapat ditambahkan.
+- Kondisi kode saat ini: belum ada endpoint moderasi, dan `audit_events` belum menyimpan status lama/baru maupun alasan sehingga diperlukan migration.
 - Klien menetapkan checklist admin, alasan yang tampil ke pemilik, re-review setelah edit, status final, dan siapa yang dapat membatalkan keputusan.
+
+### Usulan keputusan — belum disetujui klien
+
+- **Checklist:** nama, deskripsi, area, harga, fasilitas, dan minimal satu kamar wajib ada; foto disarankan. Syarat fasilitas bergantung pada tersedianya input fasilitas untuk pemilik.
+- **Alasan:** wajib untuk penolakan dan permintaan revisi, maksimal 500 karakter, terlihat oleh pemilik listing.
+- **Tolak dan revisi:** keduanya dapat diperbaiki lalu diajukan ulang, sesuai perilaku `submit-review` saat ini.
+- **Pembatalan:** semua admin dapat mengubah listing approved menjadi `needs_revision` dengan alasan.
+- **Riwayat:** setiap keputusan disimpan permanen dengan admin, waktu, status lama/baru, dan alasan.
 
 ## Risiko dan batasan
 
@@ -65,3 +74,4 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan kontrak awal | Menunggu review |
+| 0.2 | 2026-12-23 | Mencatat kondisi dependensi dan kode saat ini serta usulan keputusan moderasi; status tetap Blocked. | Menunggu persetujuan klien |

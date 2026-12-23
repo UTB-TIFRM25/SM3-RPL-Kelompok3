@@ -1,11 +1,27 @@
 # Product Backlog — Aplikasi Kostara
 
-**Status:** draft awal untuk refinement  
+**Status:** aktif; diperbarui 2026-12-23  
 **Prioritas:** P0 = wajib untuk MVP, P1 = penting setelah alur inti, P2 = lanjutan  
 **Estimasi:** story point belum diisi; tim perlu memperkirakan bersama. Urutan adalah usulan, bukan komitmen.
 
 ## Cara membaca backlog
 Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteria. Acceptance criteria menggunakan bahasa yang dapat diuji. Item dapat dipecah menjadi task teknis saat Sprint Planning.
+
+## Status item
+
+| Item | Spec | Status |
+|---|---|---|
+| KOS-001–003 | SPEC-020, SPEC-040 | Selesai |
+| KOS-004–007 | SPEC-010 | Selesai |
+| KOS-008 | SPEC-030, SPEC-040 | Selesai |
+| KOS-009 | SPEC-030 | Selesai sesuai SPEC-030; input fasilitas oleh pemilik belum ada |
+| KOS-010–011 | SPEC-030 | Selesai |
+| KOS-012–013 | SPEC-050 | Belum; `Blocked` pada kebijakan moderasi |
+| KOS-014–018 | SPEC-070 | Ditunda |
+| KOS-019 | SPEC-000, SPEC-020, SPEC-060 | Sebagian; ID korelasi error belum ada |
+| KOS-020 | SPEC-030, SPEC-050 | Sebagian; perubahan oleh pemilik tercatat, keputusan moderasi belum |
+| KOS-021 | SPEC-060 | Sebagian; hanya health check |
+| KOS-022 | SPEC-010, SPEC-040, SPEC-060 | Sebagian; diuji per fitur, audit menyeluruh pada SPEC-060 |
 
 ## Epic dan backlog
 

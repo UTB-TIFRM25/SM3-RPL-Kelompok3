@@ -2,7 +2,7 @@
 
 **Status:** Proposed; kriteria operasional final mengikuti hosting yang dipilih
 **Fase:** 7 — Hardening dan pilot
-**Tanggal diperbarui:** 2026-12-10
+**Tanggal diperbarui:** 2026-12-23
 **Sumber:** KOS-019, KOS-021–022, Quality Plan, Architecture Overview
 
 ## Tujuan
@@ -44,6 +44,13 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 - SPEC-000, SPEC-010, SPEC-020, SPEC-030, SPEC-040, SPEC-050.
 - Hosting, target performa, RPO/RTO, contact operator, kebijakan retensi, dan kriteria pilot disetujui sebelum go/no-go.
 
+## Temuan deployment uji 2026-12-23
+
+- Deployment masih memakai HTTP dan cookie sesi tanpa `Secure`; perlu HTTPS dan `KOSTARA_ENV=production` sebelum dibuka ke publik.
+- `/api/docs` dan `/api/openapi.json` dapat diakses tanpa login.
+- Sebagian pesan API dan label status masih berbahasa Inggris.
+- axe melaporkan kontras kurang pada label langkah pencarian dan nama aksesibel yang tidak cocok dengan teks, antara lain pada logo.
+
 ## Risiko dan batasan
 
 - Lulus checklist tidak berarti aplikasi bebas risiko; residual risk dan known issues harus disampaikan kepada klien.
@@ -54,3 +61,4 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft kriteria pilot awal | Menunggu review |
+| 0.2 | 2026-12-23 | Mencatat temuan deployment uji sebagai masukan; acceptance criteria tidak berubah. | Menunggu review |

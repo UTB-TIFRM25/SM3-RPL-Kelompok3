@@ -5,11 +5,11 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 ## 1. Asumsi sementara
 | ID | Asumsi | Status |
 |---|---|---|
-| A-01 | Produk pertama berupa web responsif | Perlu konfirmasi |
-| A-02 | Listing yang tampil publik harus disetujui admin | Usulan berdasarkan kebutuhan verifikasi |
-| A-03 | Harga ditampilkan dalam IDR | Perlu konfirmasi |
-| A-04 | Database relasional digunakan untuk data inti | Rekomendasi teknis |
-| A-05 | Foto disimpan di object storage | Rekomendasi teknis |
+| A-01 | Produk pertama berupa web responsif | Diterapkan sejak SPEC-010 |
+| A-02 | Listing yang tampil publik harus disetujui admin | Diterapkan pada API publik (SPEC-010); proses persetujuannya menunggu SPEC-050 |
+| A-03 | Harga ditampilkan dalam IDR | Diterapkan pada kontrak MVP |
+| A-04 | Database relasional digunakan untuk data inti | Diputuskan DEC-002 |
+| A-05 | Foto disimpan di object storage | Diputuskan DEC-005 |
 | A-06 | Empat sprint adalah rencana awal, durasi 1–2 minggu | Berdasarkan materi awal; kapasitas perlu validasi |
 | A-07 | Pembayaran sewa tidak termasuk MVP | Usulan pembatasan ruang lingkup |
 | A-08 | Chat internal, peta, dan rating dapat dipindah ke sprint lanjutan | Rekomendasi pengendalian scope |
@@ -17,18 +17,20 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 ## 2. Pertanyaan produk — perlu jawaban sebelum implementasi terkait
 1. Siapa target pasar awal: mahasiswa, pekerja, atau keduanya?
 2. Area peluncuran pertama di kota/daerah mana?
-3. Apakah pengguna dapat melihat listing tanpa login?
-4. Apakah akun pemilik harus diverifikasi? Jika ya, dengan cara apa?
+3. [Diterapkan pada SPEC-010] Listing approved dapat dilihat tanpa login; alamat lengkap hanya untuk akun aktif yang login (DEC-005).
+4. [Diputuskan DEC-004/010] Akun pemilik disetujui atau ditolak manual oleh admin; bukti yang harus diperiksa admin belum ditetapkan.
 5. [Diputuskan DEC-005/006] Harga berbeda per tipe kamar; satu periode `day`, `week`, atau `month` berlaku per properti.
 6. [Diputuskan DEC-005] Satu listing mewakili satu properti dengan beberapa tipe kamar; ketersediaan dicatat per kamar fisik.
 7. [Diputuskan DEC-005/006] Status kamar adalah available, occupied, maintenance, needs_reconciliation, atau retired.
-8. Apa checklist admin untuk menyetujui listing?
+8. Apa checklist admin untuk menyetujui listing? Usulan ada di [SPEC-050](specs/SPEC-050-moderation.md) dan belum disetujui.
 9. [Diputuskan DEC-005/006] Edit konten/harga/foto/tipe pada listing approved masuk review ulang dan listing disembunyikan; perubahan inventaris saja tidak.
 10. Bagaimana pencari dapat menghubungi pemilik pada MVP: nomor/tautan kontak atau chat internal?
 11. Apakah ulasan hanya boleh dibuat oleh penghuni terverifikasi?
 12. Apakah ada fitur pelaporan listing dan proses penanganannya?
 13. Apakah ada pembayaran/booking di fase berikutnya?
 14. Apakah produk memiliki biaya listing atau model bisnis lain?
+15. Bagaimana pemilik mengisi fasilitas listing? Saat ini form dan API pemilik tidak menyediakannya, padahal PRD mensyaratkan fasilitas dan pencari dapat memfilternya.
+16. Apakah dashboard pemilik mengikuti tata letak sidebar dashboard admin?
 
 ## 3. Pertanyaan teknis
 1. Hosting, domain, dan anggaran awal apa yang tersedia?
@@ -65,13 +67,11 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-03 | Listing palsu | Sedang | Tinggi | Moderasi, audit trail, laporan pengguna |
 | R-04 | Ulasan tidak autentik | Sedang | Sedang | Tentukan bukti kelayakan dan moderasi |
 | R-05 | Upload foto berisiko atau mahal | Sedang | Sedang | Batas ukuran/jenis, validasi konten, kompresi, lifecycle storage |
-| R-06 | Kebutuhan hosting/teknologi belum jelas | Sedang | Sedang | Spike teknis singkat sebelum komitmen implementasi |
+| R-06 | Kebutuhan hosting produksi belum jelas | Sedang | Sedang | Spike teknis singkat sebelum komitmen implementasi |
+| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Terjadi | Tinggi | Putuskan kebijakan dan kerjakan SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review PRD bersama calon pengguna dan pemilik kos.
-2. Tetapkan Product Owner dan pihak yang berwenang mengambil keputusan.
-3. Jawab pertanyaan produk yang memengaruhi data model dan MVP.
-4. Konfirmasi rekomendasi stack dengan tim, lalu tentukan hosting dan strategi deployment.
-5. Buat wireframe untuk pencarian/detail, dashboard pemilik, dan moderasi admin.
-6. Lakukan backlog refinement dan estimasi tim.
-7. Jalankan Sprint 1 dengan Sprint Goal yang realistis.
+1. Review amendment SPEC-040 v1.1, lalu merge dan deploy.
+2. Putuskan kebijakan moderasi agar SPEC-050 dapat dimulai.
+3. Putuskan cara pemilik mengisi fasilitas dan kanal kontak pemilik (pertanyaan produk 10 dan 15).
+4. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.

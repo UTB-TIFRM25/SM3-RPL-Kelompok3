@@ -1,31 +1,6 @@
-Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau pada `environment:` di Compose, tanpa rebuild image:
-
-- API: `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
-- Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
-
-Contoh Compose untuk deployment:
-
-```yaml
-services:
-	api:
-		image: <username>/kostara-api:latest
-		environment:
-			DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-			PORT: "8000"
-	web:
-		image: <username>/kostara-web:latest
-		environment:
-			API_UPSTREAM: api:8000
-		ports:
-			- "80:80"
-		depends_on:
-			- api
-```
-
-Simpan `DATABASE_URL` deployment di secret manager atau environment host; jangan commit nilai produksi ke file Compose.
 # Dokumentasi Pengembangan — Kostara
 
-Dokumentasi awal untuk pengembangan **Aplikasi Kostara** menggunakan pendekatan Scrum. Dokumen ini menjadi acuan bersama Product Owner, Scrum Master, developer, QA, UI/UX, dan stakeholder.
+Dokumentasi untuk pengembangan **Aplikasi Kostara** menggunakan pendekatan Scrum. Dokumen ini menjadi acuan bersama Product Owner, Scrum Master, developer, QA, UI/UX, dan stakeholder.
 
 ## Tujuan produk
 
@@ -61,9 +36,8 @@ Instruksi kerja Copilot untuk workflow spec-first dan log wajib: [.github/copilo
 
 ## Status dokumen
 
-- Status: **Draft awal — perlu validasi stakeholder**
-- Versi: 0.1
-- Tanggal: 2026-10-21
+- Status: **MVP dalam pengembangan** — SPEC-000 sampai SPEC-030 `Verified`; amendment terakhir SPEC-040 menunggu review; moderasi listing (SPEC-050) belum tersedia. Status terkini ada di [spec registry](docs/specs/README.md).
+- Diperbarui: 2026-12-23
 - Dasar: materi presentasi “Aplikasi Kos-kosan Online — Metode Scrum”.
 - Catatan: detail teknis, kebijakan bisnis, dan angka target yang tidak disebutkan dalam presentasi ditulis sebagai usulan/asumsi, bukan keputusan final.
 
@@ -187,6 +161,41 @@ Sebelum merge/push yang akan menerbitkan image, atur di GitHub repository **Sett
 
 Jangan simpan PAT sebagai Actions variable atau di repository. Migration harus dijalankan secara terkontrol sebelum menerima traffic; container API tidak menjalankan migration otomatis. Container web melayani SPA dan meneruskan `/api/*` ke target `API_UPSTREAM` yang diberikan saat runtime.
 
+### Konfigurasi container saat runtime
+
+Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau pada `environment:` di Compose, tanpa rebuild image:
+
+- API: `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
+- Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
+
+Contoh Compose untuk deployment:
+
+```yaml
+services:
+	api:
+		image: <username>/kostara-api:latest
+		environment:
+			DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+			PORT: "8000"
+	web:
+		image: <username>/kostara-web:latest
+		environment:
+			API_UPSTREAM: api:8000
+		ports:
+			- "80:80"
+		depends_on:
+			- api
+```
+
+Simpan `DATABASE_URL` deployment di secret manager atau environment host; jangan commit nilai produksi ke file Compose.
+
+Upload foto membutuhkan kelima variabel berikut pada service API; tanpa variabel tersebut upload dijawab `503`, dan bila hanya sebagian yang diisi API gagal start:
+
+- `KOSTARA_B2_ENDPOINT_URL` (wajib HTTPS), `KOSTARA_B2_BUCKET`, `KOSTARA_B2_REGION`
+- `KOSTARA_B2_ACCESS_KEY_ID`, `KOSTARA_B2_SECRET_ACCESS_KEY`
+
+`docker-compose.yml` di repository belum meneruskan variabel B2 ke service `api`, sehingga upload foto tidak aktif pada stack Compose bawaan.
+
 ### Bootstrap admin pertama
 
 Setelah migration selesai, buat admin pertama sekali saja dari `apps/api`. Masukkan password saat prompt; jangan menaruh password pada command line atau file environment:
@@ -194,4 +203,13 @@ Setelah migration selesai, buat admin pertama sekali saja dari `apps/api`. Masuk
 ```bash
 cd apps/api
 uv run python -m app.bootstrap_admin --name "Nama Admin" --email admin@example.com
+```
+
+### Membuat akun development
+
+Untuk membuat akun `seeker` atau `owner` yang langsung aktif di database lokal (ditolak di luar `KOSTARA_ENV=development` atau pada database non-lokal), dengan `DATABASE_URL` yang sudah diatur:
+
+```bash
+cd apps/api
+KOSTARA_ENV=development uv run python -m app.bootstrap_account --role owner --name "Nama Pemilik" --email owner@example.com
 ```

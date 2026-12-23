@@ -1,6 +1,6 @@
-# Gambaran Arsitektur Awal
+# Gambaran Arsitektur
 
-**Status:** stack MVP disetujui klien pada 2026-12-10; hosting, autentikasi, dan provider layanan masih terbuka.
+**Status:** diselaraskan dengan implementasi pada 2026-12-23. Stack (DEC-002/003), autentikasi (DEC-004), dan object storage (DEC-005/006) sudah diputuskan; hosting produksi, peta, dan notifikasi masih terbuka.
 
 ## 1. Prinsip arsitektur
 - Mulai sederhana untuk MVP dan hindari pemecahan microservices sebelum ada kebutuhan nyata.
@@ -17,35 +17,35 @@ flowchart TD
     U[Pencari Kos / Pemilik / Admin] --> FE[Web Frontend]
     FE --> API[FastAPI - Python REST API]
     API --> DB[(PostgreSQL)]
-    API --> OBJ[Object Storage Foto]
-    API --> MAP[Provider Peta - opsional]
-    API --> MSG[Chat / Kanal Kontak - opsi]
-    OPS[CI/CD dan Observability] --> FE
-    OPS --> API
+    API --> OBJ[Backblaze B2 - foto privat]
+    API -.-> MAP[Provider Peta - belum ada]
+    API -.-> MSG[Chat / Kanal Kontak - belum ada]
+    CI[GitHub Actions - tes dan image Docker] --> FE
+    CI --> API
 ```
 
-## 3. Stack MVP yang direkomendasikan
+## 3. Stack MVP
 Stack berikut dipilih untuk kebutuhan web responsif, pencarian listing publik, serta dashboard pemilik dan admin. Tim dapat mengajukan hambatan kompetensi selama implementasi; perubahan stack lintas proyek harus dicatat dan disetujui.
 
 | Lapisan | Teknologi | Peran dan alasan |
 |---|---|---|
 | Frontend | React + TypeScript + Vite | Antarmuka web responsif berbasis komponen; TypeScript membantu menjaga kontrak data, sedangkan Vite memberi siklus development dan build yang ringan. |
-| Routing frontend | React Router | Memisahkan halaman pencarian/detail, autentikasi, dashboard pemilik, dan moderasi admin. |
-| Styling | CSS Modules dan design tokens | Menjaga gaya per komponen tanpa menambah framework styling sebelum kebutuhan tim jelas. |
+| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dan dashboard admin (`/admin`). Detail listing dan login berupa dialog. |
+| Styling | CSS biasa dengan custom properties | Satu stylesheet utama (`Discovery.css`) dengan token warna, tanpa framework styling. |
 | Backend | Python + FastAPI | REST API modular dengan validasi request/response dan dokumentasi OpenAPI otomatis. |
 | Validasi dan kontrak API | Pydantic | Memvalidasi payload di batas API dan menjaga skema respons konsisten. |
 | ORM dan migrasi | SQLAlchemy 2 + Alembic | Memetakan model relasional dan mengelola perubahan skema database secara versioned. |
 | Database | PostgreSQL | Database relasional untuk akun, listing, kamar, fasilitas, moderasi, dan audit perubahan. |
 | Pengujian | pytest; Vitest untuk frontend; Playwright untuk alur kritis | Memisahkan pengujian unit/API, komponen, dan alur browser end-to-end. Mulai dari cakupan alur MVP. |
 
-Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI dengan modul akun, listing, kamar, moderasi, dan kontak. Pisahkan layanan hanya jika beban atau kebutuhan operasional nyata mengharuskannya. Versikan endpoint di `/api/v1`; kontrak request/response dijaga melalui OpenAPI.
+Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI. Saat ini seluruh endpoint berada di `apps/api/app/main.py` dan hampir seluruh UI di `apps/web/src/App.tsx`. Pisahkan layanan hanya jika beban atau kebutuhan operasional nyata mengharuskannya. Kontrak request/response tersedia melalui OpenAPI.
 
-Frontend Vite menghasilkan aset statis yang dapat dilayani lewat hosting web/CDN dan mengakses API melalui HTTPS. SSR belum direkomendasikan karena belum menjadi kebutuhan eksplisit; evaluasi Next.js/prerender bila SEO listing publik menjadi sasaran produk.
+Frontend Vite menghasilkan aset statis yang dilayani container Nginx; Nginx meneruskan `/api/*` ke API dengan prefix `/api` dilepas. SSR belum direkomendasikan karena belum menjadi kebutuhan eksplisit; evaluasi Next.js/prerender bila SEO listing publik menjadi sasaran produk.
 
-Penyedia hosting, mekanisme autentikasi, object storage, peta, dan notifikasi belum dipilih. Jangan menyimpan foto penting di filesystem ephemeral; gunakan object storage pada staging/production setelah provider dan biaya disetujui. Di lokal, gunakan layanan development yang tidak berisi data produksi.
+Foto disimpan di bucket privat Backblaze B2 dan dibaca melalui URL sementara (5 menit). Penyedia hosting produksi, peta, dan notifikasi belum dipilih. Di lokal, gunakan layanan development yang tidak berisi data produksi.
 
 ## 4. Lingkungan
-Usulan minimum:
+Saat ini yang tersedia adalah `local` dan satu deployment uji di jaringan lokal melalui HTTP. Target minimum sebelum pilot:
 - `local`: pengembangan lokal.
 - `dev`: integrasi developer.
 - `test/staging`: validasi QA/UAT.
@@ -54,16 +54,17 @@ Usulan minimum:
 Setiap lingkungan menggunakan konfigurasi dan kredensial terpisah. Data produksi tidak boleh disalin ke non-produksi tanpa proses anonimisasi dan persetujuan.
 
 ## 5. Data dan storage
-- Database relasional menyimpan akun, listing, kamar, fasilitas, status moderasi, dan ulasan.
+- Database relasional menyimpan akun, listing, kamar, fasilitas, sesi login, status listing, dan audit perubahan. Ulasan belum ada.
 - Object storage menyimpan file foto; database menyimpan key/URL dan metadata.
 - Jangan mengandalkan filesystem container yang ephemeral untuk foto atau data penting.
-- Tentukan backup database, lifecycle object, batas upload, dan biaya penyimpanan.
+- Batas upload: 10 MB per foto, 10 foto per listing, JPEG/PNG/WebP. Backup database, lifecycle object, dan biaya penyimpanan belum ditetapkan.
 
-## 6. Keamanan awal
-- Hash password menggunakan algoritma yang direkomendasikan framework.
-- Gunakan session cookie aman atau token dengan lifecycle yang terdefinisi.
-- Proteksi CSRF jika menggunakan cookie berbasis sesi; mitigasi XSS dan validasi input.
-- Rate-limit endpoint login, registrasi, dan operasi yang rawan disalahgunakan.
+## 6. Keamanan
+- Password di-hash dengan Argon2.
+- Sesi memakai cookie `HttpOnly` berisi token opaque, berlaku 12 jam; database hanya menyimpan hash token. Atribut `Secure` aktif kecuali `KOSTARA_ENV=development`.
+- Mutasi memerlukan token CSRF dan Origin yang sama.
+- Login dan registrasi dibatasi laju, in-memory per proses; perlu penguatan sebelum multi-replica.
+- Dokumentasi interaktif API (`/api/docs`) masih terbuka; penutupannya di production perlu diputuskan pada SPEC-060.
 - Periksa role dan ownership di setiap operasi privat.
 - Batasi upload berdasarkan ukuran, ekstensi, MIME type, dan validasi konten.
 - Jangan mencatat password, token, session ID, atau data pribadi sensitif dalam log.
@@ -71,21 +72,22 @@ Setiap lingkungan menggunakan konfigurasi dan kredensial terpisah. Data produksi
 - Terapkan HTTPS di lingkungan staging/production.
 
 ## 7. API dan versi
-- Gunakan prefix API berversi, misalnya `/api/v1`.
-- Konsisten menggunakan kode status HTTP dan format error.
+- Endpoint belum memakai prefix versi; browser memanggil `/api/...`.
+- Error memakai format bawaan FastAPI (`detail`).
 - Dokumentasikan kontrak request/response.
 - Perubahan breaking perlu versi atau strategi migrasi yang jelas.
-- Lihat `06-api-outline.md` untuk daftar endpoint awal.
+- Lihat `06-api-outline.md` untuk daftar endpoint.
 
 ## 8. Observability dan operasional
-- Health/readiness endpoint.
+Tersedia: endpoint readiness `/health`. Target SPEC-060:
 - Log terstruktur dengan request/correlation ID.
 - Metrik request rate, latency, error rate, dan penggunaan resource.
 - Alert untuk error rate tinggi, database tidak tersedia, dan kapasitas storage.
 - Backup terjadwal serta uji restore.
 - Runbook untuk deployment, rollback, pemulihan backup, dan insiden.
 
-## 9. CI/CD minimal
+## 9. CI/CD
+Tersedia: lint/typecheck, tes unit dan API, build web, migration terhadap PostgreSQL, serta build dan publish image Docker. E2E Playwright dijalankan manual. Belum ada security scan, deploy otomatis, dan smoke test setelah deploy. Target:
 1. Lint dan format check.
 2. Unit test.
 3. Dependency/security scan.
@@ -97,10 +99,7 @@ Setiap lingkungan menggunakan konfigurasi dan kredensial terpisah. Data produksi
 9. Rollback dengan versi artefak sebelumnya.
 
 ## 10. Keputusan yang belum final
-- Persetujuan tim terhadap stack React + TypeScript + Vite, FastAPI, dan PostgreSQL serta kesiapan anggota tim menggunakannya.
-- Hosting, domain, dan strategi deployment.
-- Mekanisme autentikasi.
-- Provider object storage dan batas upload.
+- Hosting produksi, domain, dan strategi deployment.
 - Provider peta dan kebijakan API key/biayanya.
 - Chat internal atau kontak eksternal.
 - Kanal notifikasi.
