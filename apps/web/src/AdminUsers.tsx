@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import Select from "./Select";
 import initials from "./initials";
 
-type Role = "seeker" | "owner" | "admin";
+export type Role = "seeker" | "owner" | "admin";
 type Status = "active" | "pending_owner" | "rejected" | "disabled" | "locked";
 
 interface ManagedAccount {
@@ -27,13 +27,16 @@ interface NewPassword {
   temporary_password: string;
 }
 
+type Confirm = { kind: "reset" | "status" | "delete"; account: ManagedAccount };
+
 type View =
   | { kind: "create" }
-  | { kind: "edit" | "reset" | "status"; account: ManagedAccount }
+  | { kind: "edit"; account: ManagedAccount }
+  | Confirm
   | { kind: "password"; account: ManagedAccount; password: string };
 
 const ROLES: readonly (readonly [Role, string])[] = [["seeker", "Pencari"], ["owner", "Pemilik"], ["admin", "Admin"]];
-const ROLE_NAMES = Object.fromEntries(ROLES) as Record<Role, string>;
+export const ROLE_NAMES = Object.fromEntries(ROLES) as Record<Role, string>;
 
 const ROLE_ACCESS: Record<Role, string> = {
   seeker: "Bisa mencari kos dan melihat kontak pemilik.",
@@ -62,6 +65,10 @@ const ERRORS: Record<string, string> = {
   "Account status cannot be changed this way": "Status akun ini sudah berubah. Tutup, lalu muat ulang halaman.",
   "Insufficient permissions": "Aksesmu sebagai admin sudah dicabut. Muat ulang halaman.",
 };
+
+function isConfirm(view: View): view is Confirm {
+  return view.kind === "reset" || view.kind === "status" || view.kind === "delete";
+}
 
 function KeyOnHook() {
   return (
@@ -160,6 +167,10 @@ export default function AdminUsers({ adminId, request, onChanged }: {
           : await request<NewPassword>(`/api/admin/accounts/${view.account.id}/reset-password`, "POST");
         setCopied(false);
         open({ kind: "password", account: made.user, password: made.temporary_password });
+      } else if (view.kind === "delete") {
+        await request(`/api/admin/accounts/${view.account.id}`, "DELETE");
+        dialogRef.current?.close();
+        setNotice(`Akun ${view.account.name} dihapus.`);
       } else if (view.kind === "edit" || view.kind === "status") {
         const { account } = view;
         const isOn = account.status === "active";
@@ -190,8 +201,8 @@ export default function AdminUsers({ adminId, request, onChanged }: {
       <>
         {error && <p className="auth-error is-wide" role="alert">{error}</p>}
         <div className="pending-owner-actions is-wide">
-          <button type="button" className="dash-button" onClick={() => view?.kind === "reset" || view?.kind === "status" ? open({ kind: "edit", account: view.account }) : dialogRef.current?.close()}>
-            {view?.kind === "reset" || view?.kind === "status" ? "Kembali" : "Batal"}
+          <button type="button" className="dash-button" onClick={() => view && isConfirm(view) ? open({ kind: "edit", account: view.account }) : dialogRef.current?.close()}>
+            {view && isConfirm(view) ? "Kembali" : "Batal"}
           </button>
           <button type="submit" className={`dash-button ${danger ? "dash-button-danger" : "dash-button-primary"}`} disabled={saving || disabled}>{saving ? savingLabel : label}</button>
         </div>
@@ -266,6 +277,20 @@ export default function AdminUsers({ adminId, request, onChanged }: {
         </form>
       );
     }
+    if (view.kind === "delete") {
+      return (
+        <form className="auth-content" onSubmit={submit}>
+          <h2 id="account-dialog-title">Hapus akun ini selamanya?</h2>
+          {renderPerson(account)}
+          <ul className="account-losses">
+            <li>Nama, email, dan passwordnya dihapus. Akun ini langsung keluar dari semua perangkat.</li>
+            {account.role === "owner" && <li>Semua listingnya diarsipkan dan nomor WhatsApp-nya dihapus{account.live_listings > 0 && `, termasuk ${account.live_listings} yang sedang tayang`}.</li>}
+            <li>Penghapusan tidak bisa dibatalkan. Kalau hanya ingin menutup akses sementara, pilih Nonaktifkan akun.</li>
+          </ul>
+          {renderActions("Hapus akun", "Menghapus...", true)}
+        </form>
+      );
+    }
     if (view.kind === "status") {
       const isOn = account.status === "active";
       return (
@@ -292,6 +317,7 @@ export default function AdminUsers({ adminId, request, onChanged }: {
           <button type="button" className="dash-button dash-button-outline" onClick={() => open({ kind: "reset", account })}>Reset password</button>
           {account.status === "active" && <button type="button" className="dash-button dash-button-reject" onClick={() => open({ kind: "status", account })}>Nonaktifkan akun</button>}
           {account.status === "disabled" && <button type="button" className="dash-button dash-button-outline" onClick={() => open({ kind: "status", account })}>Aktifkan akun</button>}
+          <button type="button" className="dash-button dash-button-reject" onClick={() => open({ kind: "delete", account })}>Hapus akun</button>
         </div>
       </>
     );

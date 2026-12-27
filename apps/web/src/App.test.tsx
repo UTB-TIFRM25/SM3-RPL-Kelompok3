@@ -332,7 +332,7 @@ describe("Kostara foundation page", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     renderApp();
-    await user.click(screen.getByRole("button", { name: "Pasang listing" }));
+    await user.click(screen.getByRole("button", { name: "Saya pemilik kos" }));
     await user.type(screen.getByLabelText("Nama"), "Pemilik Baru");
     await user.type(screen.getByLabelText("Email"), "owner@example.com");
     expect(screen.getByRole("radio", { name: /Memasang kos/ })).toBeChecked();
@@ -779,16 +779,44 @@ describe("Kostara foundation page", () => {
     await user.click(screen.getByRole("button", { name: "Nonaktifkan akun" }));
     await user.click(screen.getByRole("button", { name: "Nonaktifkan" }));
     expect(await screen.findByText("Akun Rani dinonaktifkan.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Kelola Rani" }));
+    await user.click(screen.getByRole("button", { name: "Hapus akun" }));
+    expect(screen.getByText(/termasuk 2 yang sedang tayang/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hapus akun" }));
+    expect(await screen.findByText("Akun Rani dihapus.")).toBeInTheDocument();
     const body = { name: "Sari", email: "sari@example.com", role: "owner" };
     expect(sent).toEqual([
       ["POST", "/api/admin/accounts", body],
       ["POST", "/api/admin/accounts", body],
       ["PATCH", "/api/admin/accounts/7", { status: "disabled" }],
+      ["DELETE", "/api/admin/accounts/7", undefined],
     ]);
 
     await user.click(screen.getByRole("link", { name: /Pemilik/ }));
     await user.type(screen.getByRole("searchbox"), "rani{Enter}");
     await vi.waitFor(() => expect(lists.at(-1)).toBe("/api/admin/accounts?q=rani&role=owner&page=1"));
+  });
+
+  it("tells the account history as sentences grouped by day", async () => {
+    const event = { from_role: null, to_role: null, actor_name: "Admin Kostara", user_name: "Rani", user_email: "rani@example.com" };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      if (url === "/api/admin/account-events?page=1") return { ok: true, json: async () => ({ data: [
+        { ...event, id: 3, action: "deleted", from_role: "owner", user_name: "Akun dihapus", user_email: null, created_at: new Date().toISOString() },
+        { ...event, id: 2, action: "role_changed", from_role: "seeker", to_role: "owner", created_at: "2026-01-05T05:00:00Z" },
+        { ...event, id: 1, action: "owner_approved", created_at: "2026-01-05T04:00:00Z" },
+      ], pagination: { page: 1, limit: 30, total: 31, pages: 2 } }) };
+      if (url.startsWith("/api/admin/properties")) return { ok: true, json: async () => ({ data: [], pagination: { page: 1, limit: 1, total: 0, pages: 0 } }) };
+      return { ok: true, json: async () => [] };
+    }));
+    renderApp("/admin/riwayat");
+
+    const book = await screen.findByRole("region", { name: "Buku catatan akun" });
+    expect((await within(book).findAllByRole("heading", { level: 3 })).map((day) => day.textContent)).toEqual(["Hari ini", "Senin, 5 Januari 2026"]);
+    expect(book).toHaveTextContent("Admin Kostara menghapus sebuah akun pemilik");
+    expect(book).toHaveTextContent("Admin Kostara mengganti peran Rani dari pencari menjadi pemilik");
+    expect(within(book).getByRole("link", { name: "Lebih lama" })).toHaveAttribute("href", "/admin/riwayat?page=2");
   });
 
   it("asks for a new password before opening anything after a temporary password", async () => {

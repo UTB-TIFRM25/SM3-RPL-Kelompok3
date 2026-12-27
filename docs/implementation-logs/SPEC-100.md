@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-100
 
 **Spec:** [Kelola user](../specs/SPEC-100-user-management.md)
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -17,3 +17,8 @@
 - **Validasi web:** Vitest 28 tes, build, dan Playwright E2E 6 tes lulus. Enam keadaan pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.
 - **Batasan:** tombol "Salin password" hanya muncul pada HTTPS atau localhost karena aturan browser. Pada HTTP, password dipilih dengan klik lalu disalin manual.
+
+### 2026-12-27 — Diterima klien
+
+- PR #28 sudah di-merge dan di-deploy. Klien menyatakan SPEC-100 cukup dan meminta spec berikutnya; status `Verified`.
+- **Belum diuji oleh implementer di server:** alur admin, karena tidak ada akun admin khusus tes.

@@ -3,7 +3,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import User, UserEvent
+from app.db.models import AuditEvent, ModerationEvent, Property, User, UserEvent
 from tests.test_moderation import (  # noqa: F401
     anyio_backend,
     clients,
@@ -12,6 +12,7 @@ from tests.test_moderation import (  # noqa: F401
     submitted_listing,
     version_of,
 )
+from tests.test_owner_listings import property_payload
 
 pytestmark = pytest.mark.anyio
 OWNER_A, OWNER_B, ADMIN = 1, 2, 3
@@ -204,3 +205,108 @@ async def test_admin_who_lost_access_cannot_finish_an_action(
     assert refused.status_code == 403
     with Session(engine) as session:
         assert session.get(User, ADMIN).role == "admin"
+
+
+async def test_deleting_an_account_archives_listings_and_forgets_the_person(  # noqa: F811
+    clients,  # noqa: F811
+    owner_environment,  # noqa: F811
+) -> None:
+    owner, admin = clients
+    engine, app, _storage = owner_environment
+    property_id = await submitted_listing(owner)
+    await admin.post(
+        f"/admin/properties/{property_id}/approve",
+        json={"version": await version_of(admin, property_id)},
+    )
+    url = f"/admin/accounts/{OWNER_A}"
+    assert (await owner.delete(url)).status_code == 403
+    assert (await admin.delete(url, headers={"X-CSRF-Token": ""})).status_code == 403
+    assert (await admin.delete(f"/admin/accounts/{ADMIN}")).status_code == 409
+    assert (await admin.delete("/admin/accounts/99")).status_code == 404
+
+    assert (await admin.delete(url)).status_code == 204
+    assert (await owner.get("/users/me")).status_code == 401
+    again = await sign_in(app, "owner-a@example.com", "valid-password-123")
+    assert (await again.get("/users/me")).status_code == 401
+    assert (await admin.get(f"/properties/{property_id}")).status_code == 404
+    listing = (await admin.get(f"/admin/properties/{property_id}")).json()
+    assert (listing["status"], listing["contact_phone"], listing["owner"]) == (
+        "archived",
+        None,
+        None,
+    )
+    assert [event["actor_name"] for event in listing["moderation_history"]] == ["Admin"]
+    everyone = (await admin.get("/admin/accounts")).json()
+    assert OWNER_A not in [user["id"] for user in everyone["data"]]
+    assert everyone["role_counts"]["owner"] == 1
+    for method, path in [("DELETE", url), ("PATCH", url), ("POST", f"{url}/reset-password")]:
+        assert (await admin.request(method, path, json={"name": "X"})).status_code == 404
+
+    events = await admin.get("/admin/account-events")
+    assert events.json()["data"][0] | {"id": 0, "created_at": ""} == {
+        "id": 0,
+        "action": "deleted",
+        "from_role": "owner",
+        "to_role": None,
+        "created_at": "",
+        "actor_name": "Admin",
+        "user_name": "Akun dihapus",
+        "user_email": None,
+    }
+    assert "owner-a" not in events.text.lower()
+    reused = await admin.post("/admin/accounts", json=owner_body())
+    assert reused.status_code == 201
+    with Session(engine) as session:
+        assert session.scalar(select(ModerationEvent.id)) is not None
+        assert session.scalar(
+            select(AuditEvent.actor_id).where(AuditEvent.action == "property.archived")
+        ) == ADMIN
+
+
+async def test_owner_deleted_mid_request_cannot_change_listings(  # noqa: F811
+    clients,  # noqa: F811
+    owner_environment,  # noqa: F811
+) -> None:
+    owner, _admin = clients
+    engine, _app, _storage = owner_environment
+    property_id = await submitted_listing(owner)
+    lock = Session.scalar
+
+    def disable_first(session, statement, *args, **kwargs):
+        if getattr(statement, "_for_update_arg", None) is not None:
+            session.get(User, OWNER_A).status = "disabled"
+            session.flush()
+        return lock(session, statement, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Session, "scalar", disable_first)
+        edit = await owner.patch(
+            f"/owner/properties/{property_id}", json={"contact_phone": "081299998888"}
+        )
+        create = await owner.post("/owner/properties", json=property_payload("Baru"))
+    assert (edit.status_code, create.status_code) == (403, 403)
+    with Session(engine) as session:
+        assert session.scalars(select(Property.contact_phone)).all() == ["6281234567890"]
+
+
+async def test_history_lists_owner_decisions_newest_first(  # noqa: F811
+    clients,  # noqa: F811
+    owner_environment,  # noqa: F811
+) -> None:
+    owner, admin = clients
+    engine, _app, _storage = owner_environment
+    assert (await owner.get("/admin/account-events")).status_code == 403
+    with Session(engine) as session:
+        for user_id in (OWNER_A, OWNER_B):
+            session.get(User, user_id).status = "pending_owner"
+        session.commit()
+    await admin.post(f"/admin/users/{OWNER_A}/approve-owner")
+    await admin.post(f"/admin/users/{OWNER_B}/reject-owner", json={"reason": "Data kurang"})
+    first = (await admin.get("/admin/account-events", params={"limit": 1})).json()
+    assert first["pagination"] == {"page": 1, "limit": 1, "total": 2, "pages": 2}
+    assert first["data"][0]["action"] == "owner_rejected"
+    second = (await admin.get("/admin/account-events", params={"limit": 1, "page": 2})).json()
+    assert (second["data"][0]["action"], second["data"][0]["user_email"]) == (
+        "owner_approved",
+        "owner-a@example.com",
+    )

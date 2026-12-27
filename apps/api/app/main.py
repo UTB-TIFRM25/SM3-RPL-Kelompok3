@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from sqlalchemy import Engine, and_, create_engine, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import (
@@ -442,6 +442,16 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             raise HTTPException(status_code=404, detail="Property not found")
         return property_record
 
+    def require_active_owner(session: Session, owner: User) -> None:
+        """Recheck under a lock: the account may be deleted while this request runs."""
+        still_owner = session.scalar(
+            select(User.id)
+            .where(User.id == owner.id, User.role == "owner", User.status == "active")
+            .with_for_update(read=True, key_share=True)
+        )
+        if still_owner is None:
+            raise HTTPException(status_code=403, detail="Approved owner account required")
+
     def lock_owned_property(session: Session, property_id: int, owner: User) -> Property:
         property_record = session.scalar(
             select(Property)
@@ -450,6 +460,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         )
         if property_record is None:
             raise HTTPException(status_code=404, detail="Property not found")
+        require_active_owner(session, owner)
         return property_record
 
     def selected_facilities(session: Session, facility_ids: list[int]) -> list[Facility]:
@@ -517,7 +528,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     def update_me(payload: ProfileUpdate, user: User = Depends(csrf_user)) -> dict[str, object]:
         with Session(database_engine) as session:
             persisted = session.get(User, user.id, with_for_update=True)
-            if persisted is None:
+            if persisted is None or persisted.deleted_at:
                 raise HTTPException(status_code=401, detail="Authentication required")
             if persisted.role == "owner" and persisted.status == "rejected":
                 raise HTTPException(
@@ -583,11 +594,15 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 for user in users
             ]
 
+    def record_account_event(
+        session: Session, admin: User, user: User, action: str, **roles: str
+    ) -> None:
+        session.add(UserEvent(actor_id=admin.id, user_id=user.id, action=action, **roles))
+
     @app.post("/admin/users/{user_id}/approve-owner", tags=["auth"])
     def approve_owner(
         user_id: int, response: Response, admin: User = Depends(admin_csrf)
     ) -> dict[str, object]:
-        del admin
         response.headers["Cache-Control"] = "private, no-store"
         with Session(database_engine) as session:
             user = session.scalar(
@@ -602,6 +617,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             if user is None:
                 raise HTTPException(status_code=404, detail="Pending owner not found")
             user.status = "active"
+            record_account_event(session, admin, user, "owner_approved")
             session.commit()
             session.refresh(user)
             return _user_payload(user)
@@ -613,7 +629,6 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         response: Response,
         admin: User = Depends(admin_csrf),
     ) -> dict[str, object]:
-        del admin
         response.headers["Cache-Control"] = "private, no-store"
         with Session(database_engine) as session:
             user = session.scalar(
@@ -629,6 +644,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 raise HTTPException(status_code=404, detail="Pending owner not found")
             user.status = "rejected"
             user.rejection_reason = payload.reason
+            record_account_event(session, admin, user, "owner_rejected")
             session.commit()
             session.refresh(user)
             return _user_payload(user)
@@ -654,7 +670,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         # The acting admin stays active and cannot target themselves, so one admin always remains.
         if admin.id not in locked:
             raise HTTPException(status_code=403, detail="Insufficient permissions")
-        if user_id not in locked:
+        if user_id not in locked or locked[user_id].deleted_at:
             raise HTTPException(status_code=404, detail="Account not found")
         return locked[user_id]
 
@@ -671,7 +687,9 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         admin: User = Depends(admin_user),
     ) -> dict[str, object]:
         del admin
-        conditions = [User.status == status] if status else []
+        conditions = [User.deleted_at.is_(None)]
+        if status:
+            conditions.append(User.status == status)
         if q and q.strip():
             pattern = f"%{q.strip().replace('%', r'\%').replace('_', r'\_')}%"
             conditions.append(
@@ -729,11 +747,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             except IntegrityError:
                 session.rollback()
                 raise HTTPException(status_code=409, detail="Email already registered") from None
-            session.add(
-                UserEvent(
-                    actor_id=admin.id, user_id=user.id, action="created", to_role=user.role
-                )
-            )
+            record_account_event(session, admin, user, "created", to_role=user.role)
             session.commit()
             return {"user": _user_payload(user), "temporary_password": password}
 
@@ -743,16 +757,10 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     ) -> dict[str, object]:
         with Session(database_engine) as session:
             user = lock_account(session, admin, user_id)
-
-            def record(action: str, **roles: str) -> None:
-                session.add(
-                    UserEvent(actor_id=admin.id, user_id=user_id, action=action, **roles)
-                )
-
             name, email = payload.name or user.name, payload.email or user.email
             if (name, email) != (user.name, user.email):
                 user.name, user.email = name, email
-                record("updated")
+                record_account_event(session, admin, user, "updated")
                 try:
                     session.flush()
                 except IntegrityError:
@@ -761,7 +769,9 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                         status_code=409, detail="Email already registered"
                     ) from None
             if payload.role and payload.role != user.role:
-                record("role_changed", from_role=user.role, to_role=payload.role)
+                record_account_event(
+                    session, admin, user, "role_changed", from_role=user.role, to_role=payload.role
+                )
                 user.role = payload.role
                 if user.status in {"pending_owner", "rejected"}:
                     user.status = "active"
@@ -772,7 +782,9 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                         status_code=409, detail="Account status cannot be changed this way"
                     )
                 user.status = payload.status
-                record("enabled" if payload.status == "active" else "disabled")
+                record_account_event(
+                    session, admin, user, "enabled" if payload.status == "active" else "disabled"
+                )
                 end_sessions(session, user)
             session.commit()
             return _user_payload(user)
@@ -785,11 +797,76 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             user.password_hash = hash_password(password)
             user.must_change_password = True
             end_sessions(session, user)
-            session.add(
-                UserEvent(actor_id=admin.id, user_id=user_id, action="password_reset")
-            )
+            record_account_event(session, admin, user, "password_reset")
             session.commit()
             return {"user": _user_payload(user), "temporary_password": password}
+
+    @app.delete("/admin/accounts/{user_id}", status_code=204, tags=["accounts"])
+    def delete_account(user_id: int, admin: User = Depends(admin_csrf)) -> None:
+        with Session(database_engine) as session:
+            user = lock_account(session, admin, user_id)
+            listings = (
+                select(Property)
+                .where(Property.owner_id == user_id)
+                .order_by(Property.id)
+                .with_for_update()
+            )
+            # Listings first, like every owner request, so the two cannot deadlock.
+            session.scalars(listings).all()
+            record_account_event(session, admin, user, "deleted", from_role=user.role)
+            user.name = "Akun dihapus"
+            user.email = f"deleted-{user_id}@deleted.invalid"
+            user.password_hash = hash_password(temporary_password())
+            user.must_change_password = False
+            user.rejection_reason = None
+            user.status = "disabled"
+            user.deleted_at = datetime.now(UTC)
+            session.flush()
+            # Read again: a listing may have been created while the account was being locked.
+            for listing in session.scalars(listings):
+                listing.contact_phone = None
+                if listing.status != "archived":
+                    listing.status = "archived"
+                    record_change(session, listing, admin, "property.archived", ["status"])
+            end_sessions(session, user)
+            session.commit()
+
+    @app.get("/admin/account-events", tags=["accounts"])
+    def list_account_events(
+        page: int = Query(default=1, ge=1),
+        limit: int = Query(default=30, ge=1, le=50),
+        admin: User = Depends(admin_user),
+    ) -> dict[str, object]:
+        del admin
+        actor, target = aliased(User), aliased(User)
+        with Session(database_engine) as session:
+            total = session.scalar(select(func.count()).select_from(UserEvent)) or 0
+            rows = session.execute(
+                select(UserEvent, actor.name, target)
+                .join(actor, actor.id == UserEvent.actor_id)
+                .join(target, target.id == UserEvent.user_id)
+                .order_by(UserEvent.id.desc())
+                .offset((page - 1) * limit)
+                .limit(limit)
+            ).all()
+            return {
+                "data": [
+                    {
+                        "id": event.id,
+                        "action": event.action,
+                        "from_role": event.from_role,
+                        "to_role": event.to_role,
+                        "created_at": event.created_at,
+                        "actor_name": actor_name,
+                        "user_name": user.name,
+                        "user_email": None if user.deleted_at else user.email,
+                    }
+                    for event, actor_name, user in rows
+                ],
+                "pagination": PaginationOut(
+                    page=page, limit=limit, total=total, pages=ceil(total / limit)
+                ).model_dump(),
+            }
 
     @app.get("/admin/properties", tags=["moderation"])
     def list_moderation_properties(
@@ -992,6 +1069,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         payload: PropertyCreate, owner: User = Depends(owner_csrf)
     ) -> dict[str, object]:
         with Session(database_engine) as session:
+            require_active_owner(session, owner)
             property_record = Property(
                 owner_id=owner.id,
                 name=payload.name,
@@ -1635,7 +1713,11 @@ def _admin_property_payload(
     return _owner_property_payload(session, property_record) | {
         "is_demo": property_record.is_demo,
         "version": _content_version(session, property_record.id),
-        "owner": {"name": owner.name, "email": owner.email} if owner else None,
+        "owner": (
+            {"name": owner.name, "email": owner.email}
+            if owner and not owner.deleted_at
+            else None
+        ),
         "photos": [
             {
                 "id": photo.id,

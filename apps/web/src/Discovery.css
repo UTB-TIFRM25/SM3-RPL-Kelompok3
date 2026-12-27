@@ -294,18 +294,7 @@ summary:focus-visible {
 }
 
 .header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   margin-left: auto;
-}
-
-.header-actions .auth-link {
-  max-width: 220px;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .account-menu {
@@ -2553,6 +2542,97 @@ summary:focus-visible {
   transform: rotate(9deg);
 }
 
+/* A bound folio page: green cover on top, times kept left of the coral margin line. */
+.logbook {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+}
+
+.logbook > header {
+  padding: 30px 36px 32px;
+  background: var(--forest);
+  color: var(--white);
+}
+
+.logbook > header h2 {
+  margin: 0;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(27px, 2.7vw, 38px);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+
+.logbook > header p {
+  margin: 12px 0 0;
+  color: #c8d8ce;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.logbook-page {
+  --margin-line: 112px;
+  padding-bottom: 28px;
+  background: linear-gradient(var(--coral), var(--coral)) var(--margin-line) 0 / 1.5px 100% no-repeat;
+}
+
+.logbook-page h3 {
+  margin: 0;
+  padding: 28px 36px 10px calc(var(--margin-line) + 24px);
+  font-family: "Manrope", sans-serif;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.logbook-entry {
+  display: grid;
+  grid-template-columns: var(--margin-line) minmax(0, 1fr);
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+}
+
+.logbook-entry time {
+  padding-right: 18px;
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.logbook-entry p {
+  margin: 0;
+  padding: 13px 36px 13px 24px;
+  color: #44554b;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.logbook-entry strong {
+  color: var(--ink);
+}
+
+.logbook-entry small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.logbook-entry.is-deleted p {
+  color: #a33c2b;
+}
+
+.account-losses {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding-left: 18px;
+  color: #44554b;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
 .account-filter {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 220px;
@@ -2639,6 +2719,10 @@ summary:focus-visible {
   gap: 8px;
   padding: 18px 32px 24px;
   border-top: 1px solid var(--line);
+}
+
+.account-more .dash-button {
+  padding: 0 12px;
 }
 
 /* A key tag with its punched hole; the password is the only thing on it. */
@@ -3344,6 +3428,28 @@ summary:focus-visible {
     font-size: 14px;
   }
 
+  .logbook > header {
+    padding: 24px 22px;
+  }
+
+  .logbook-page {
+    --margin-line: 66px;
+  }
+
+  .logbook-page h3 {
+    padding: 24px 18px 8px calc(var(--margin-line) + 14px);
+  }
+
+  .logbook-entry time {
+    padding-right: 10px;
+    font-size: 14px;
+  }
+
+  .logbook-entry p {
+    padding: 12px 18px 12px 14px;
+    font-size: 15px;
+  }
+
   .account-filter {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 16px 18px;
@@ -3446,16 +3552,6 @@ summary:focus-visible {
     gap: 8px;
   }
 
-  .header-actions {
-    min-width: 0;
-    gap: 0;
-  }
-
-  .header-actions .dash-button {
-    padding: 0 10px;
-    white-space: nowrap;
-  }
-
   .brand {
     min-height: 44px;
   }
@@ -3508,10 +3604,6 @@ summary:focus-visible {
   .dash-queue-heading .dash-button {
     flex: none;
     white-space: nowrap;
-  }
-
-  .header-actions .auth-link {
-    min-width: 68px;
   }
 
   .hero-section {
@@ -3614,16 +3706,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 360px) {
-  .header-actions .dash-button {
-    padding: 0 8px;
-    font-size: 13px;
-  }
-
-  .header-actions .auth-link {
-    min-width: 0;
-    padding: 0 6px;
-  }
-
   .brand {
     gap: 8px;
     font-size: 17px;
