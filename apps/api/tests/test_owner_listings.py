@@ -775,6 +775,10 @@ async def test_photo_validation_storage_failures_and_approved_read_urls(
         owner.status = "disabled"
         session.commit()
 
+    assert (await owner_client.get(f"/properties/{property_id}")).status_code == 404
+    with Session(engine) as session:
+        session.get(Property, property_id).owner_id = None
+        session.commit()
     inactive_detail = await owner_client.get(f"/properties/{property_id}")
     assert inactive_detail.status_code == 200
     assert inactive_detail.json()["address_text"] is None

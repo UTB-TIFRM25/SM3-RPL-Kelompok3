@@ -1,6 +1,6 @@
 # SPEC-090 — Akun Saya
 
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -63,4 +63,4 @@ Pencari, pemilik, dan admin dapat mengubah data akun dan password sendiri dari s
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 1.0 | 2026-12-27 | Scope awal; dipecah dari permintaan manajemen user. | Klien (DEC-015) |
-| 1.1 | 2026-12-27 | Desain ulang halaman dengan ilustrasi pintu kamar dan penjelasan dampak di samping tiap form; aturan dan API tidak berubah. | Klien (permintaan); hasil menunggu review |
+| 1.1 | 2026-12-27 | Desain ulang halaman dengan ilustrasi pintu kamar dan penjelasan dampak di samping tiap form; aturan dan API tidak berubah. | Klien; hasil diterima 2026-12-27 |

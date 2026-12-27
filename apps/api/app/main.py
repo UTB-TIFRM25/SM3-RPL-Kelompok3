@@ -16,6 +16,8 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import (
     SESSION_COOKIE_NAME,
     SESSION_LIFETIME,
+    AccountCreate,
+    AccountUpdate,
     LoginRequest,
     PasswordChange,
     ProfileUpdate,
@@ -28,6 +30,7 @@ from app.auth import (
     enforce_same_origin,
     hash_password,
     new_session,
+    temporary_password,
     token_hash,
     trusted_client_ip,
     verify_password,
@@ -42,6 +45,7 @@ from app.db.models import (
     Room,
     RoomType,
     User,
+    UserEvent,
     property_facilities,
 )
 from app.photo_validation import InvalidPhoto, validate_photo
@@ -66,6 +70,23 @@ from app.storage import PhotoStorage, configured_photo_storage
 
 DEFAULT_DATABASE_URL = "postgresql+psycopg://kostara:local-dev-only@127.0.0.1:5432/kostara"
 logger = logging.getLogger(__name__)
+# Listings disappear from the public pages while their owner has no owner access.
+PUBLIC_LISTING = and_(
+    Property.status == "approved",
+    or_(
+        Property.owner_id.is_(None),
+        Property.owner_id.in_(
+            select(User.id).where(User.role == "owner", User.status == "active")
+        ),
+    ),
+)
+# All a user with a temporary password may do.
+PASSWORD_CHANGE_ROUTES = {
+    ("GET", "/users/me"),
+    ("GET", "/auth/csrf"),
+    ("POST", "/auth/logout"),
+    ("POST", "/users/me/password"),
+}
 
 
 def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None = None) -> FastAPI:
@@ -82,7 +103,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     @app.middleware("http")
     async def private_owner_responses(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/owner/"):
+        if request.url.path.startswith(("/owner/", "/admin/")):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
@@ -122,7 +143,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 status_code=422, detail="price_period is required for price sorting"
             )
 
-        conditions = [Property.status == "approved"]
+        conditions = [PUBLIC_LISTING]
         if q:
             pattern = f"%{q.strip().replace('%', r'\%').replace('_', r'\_')}%"
             conditions.append(
@@ -216,7 +237,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         user = optional_active_user(request)
         with Session(database_engine) as session:
             property_record = session.scalar(
-                select(Property).where(Property.id == property_id, Property.status == "approved")
+                select(Property).where(Property.id == property_id, PUBLIC_LISTING)
             )
             if property_record is None:
                 raise HTTPException(status_code=404, detail="Property not found")
@@ -277,7 +298,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 select(Facility)
                 .join(property_facilities, property_facilities.c.facility_id == Facility.id)
                 .join(Property, Property.id == property_facilities.c.property_id)
-                .where(Property.status == "approved")
+                .where(PUBLIC_LISTING)
                 .distinct()
                 .order_by(Facility.name)
             ).all()
@@ -360,6 +381,11 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             user = session.get(User, auth_session.user_id)
             if user is None or user.status in {"disabled", "locked"}:
                 raise HTTPException(status_code=401, detail="Authentication required")
+            if (
+                user.must_change_password
+                and (request.method, request.url.path) not in PASSWORD_CHANGE_ROUTES
+            ):
+                raise HTTPException(status_code=403, detail="Password change required")
             request.state.auth_session_id = auth_session.id
             request.state.csrf_token = auth_session.csrf_token
             return User(
@@ -369,6 +395,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 role=user.role,
                 status=user.status,
                 rejection_reason=user.rejection_reason,
+                must_change_password=user.must_change_password,
             )
 
     def csrf_user(request: Request, user: User = Depends(current_user)) -> User:
@@ -527,6 +554,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             if payload.new_password == payload.current_password:
                 raise HTTPException(status_code=422, detail="Choose a different password")
             persisted.password_hash = hash_password(payload.new_password)
+            persisted.must_change_password = False
             session.execute(
                 delete(AuthSession).where(
                     AuthSession.user_id == user.id,
@@ -604,6 +632,164 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             session.commit()
             session.refresh(user)
             return _user_payload(user)
+
+    def lock_account(session: Session, admin: User, user_id: int) -> User:
+        """Lock the target and every active admin, so two admins cannot remove each other."""
+        if user_id == admin.id:
+            raise HTTPException(status_code=409, detail="Use your own account page")
+        locked = {
+            user.id: user
+            for user in session.scalars(
+                select(User)
+                .where(
+                    or_(
+                        User.id == user_id,
+                        and_(User.role == "admin", User.status == "active"),
+                    )
+                )
+                .order_by(User.id)
+                .with_for_update(key_share=True)
+            )
+        }
+        # The acting admin stays active and cannot target themselves, so one admin always remains.
+        if admin.id not in locked:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        if user_id not in locked:
+            raise HTTPException(status_code=404, detail="Account not found")
+        return locked[user_id]
+
+    def end_sessions(session: Session, user: User) -> None:
+        session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+
+    @app.get("/admin/accounts", tags=["accounts"])
+    def list_accounts(
+        q: str | None = Query(default=None, max_length=100),
+        role: Literal["seeker", "owner", "admin"] | None = None,
+        status: Literal["active", "pending_owner", "rejected", "disabled"] | None = None,
+        page: int = Query(default=1, ge=1),
+        limit: int = Query(default=20, ge=1, le=50),
+        admin: User = Depends(admin_user),
+    ) -> dict[str, object]:
+        del admin
+        conditions = [User.status == status] if status else []
+        if q and q.strip():
+            pattern = f"%{q.strip().replace('%', r'\%').replace('_', r'\_')}%"
+            conditions.append(
+                or_(User.name.ilike(pattern, escape="\\"), User.email.ilike(pattern, escape="\\"))
+            )
+        live_listings = (
+            select(func.count())
+            .select_from(Property)
+            .where(Property.owner_id == User.id, Property.status == "approved")
+            .scalar_subquery()
+        )
+        with Session(database_engine) as session:
+            counts = dict.fromkeys(("seeker", "owner", "admin"), 0) | dict(
+                session.execute(
+                    select(User.role, func.count()).where(*conditions).group_by(User.role)
+                ).all()
+            )
+            if role:
+                conditions.append(User.role == role)
+            rows = session.execute(
+                select(User, live_listings)
+                .where(*conditions)
+                .order_by(User.id.desc())
+                .offset((page - 1) * limit)
+                .limit(limit)
+            ).all()
+            total = counts[role] if role else sum(counts.values())
+            return {
+                "data": [
+                    _user_payload(user)
+                    | {"live_listings": listings}
+                    for user, listings in rows
+                ],
+                "role_counts": counts,
+                "pagination": PaginationOut(
+                    page=page, limit=limit, total=total, pages=ceil(total / limit)
+                ).model_dump(),
+            }
+
+    @app.post("/admin/accounts", status_code=201, tags=["accounts"])
+    def create_account(
+        payload: AccountCreate, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
+        password = temporary_password()
+        with Session(database_engine) as session:
+            user = User(
+                **payload.model_dump(),
+                password_hash=hash_password(password),
+                status="active",
+                must_change_password=True,
+            )
+            session.add(user)
+            try:
+                session.flush()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Email already registered") from None
+            session.add(
+                UserEvent(
+                    actor_id=admin.id, user_id=user.id, action="created", to_role=user.role
+                )
+            )
+            session.commit()
+            return {"user": _user_payload(user), "temporary_password": password}
+
+    @app.patch("/admin/accounts/{user_id}", tags=["accounts"])
+    def update_account(
+        user_id: int, payload: AccountUpdate, admin: User = Depends(admin_csrf)
+    ) -> dict[str, object]:
+        with Session(database_engine) as session:
+            user = lock_account(session, admin, user_id)
+
+            def record(action: str, **roles: str) -> None:
+                session.add(
+                    UserEvent(actor_id=admin.id, user_id=user_id, action=action, **roles)
+                )
+
+            name, email = payload.name or user.name, payload.email or user.email
+            if (name, email) != (user.name, user.email):
+                user.name, user.email = name, email
+                record("updated")
+                try:
+                    session.flush()
+                except IntegrityError:
+                    session.rollback()
+                    raise HTTPException(
+                        status_code=409, detail="Email already registered"
+                    ) from None
+            if payload.role and payload.role != user.role:
+                record("role_changed", from_role=user.role, to_role=payload.role)
+                user.role = payload.role
+                if user.status in {"pending_owner", "rejected"}:
+                    user.status = "active"
+                    user.rejection_reason = None
+            if payload.status and payload.status != user.status:
+                if {payload.status, user.status} != {"active", "disabled"}:
+                    raise HTTPException(
+                        status_code=409, detail="Account status cannot be changed this way"
+                    )
+                user.status = payload.status
+                record("enabled" if payload.status == "active" else "disabled")
+                end_sessions(session, user)
+            session.commit()
+            return _user_payload(user)
+
+    @app.post("/admin/accounts/{user_id}/reset-password", tags=["accounts"])
+    def reset_password(user_id: int, admin: User = Depends(admin_csrf)) -> dict[str, object]:
+        password = temporary_password()
+        with Session(database_engine) as session:
+            user = lock_account(session, admin, user_id)
+            user.password_hash = hash_password(password)
+            user.must_change_password = True
+            end_sessions(session, user)
+            session.add(
+                UserEvent(actor_id=admin.id, user_id=user_id, action="password_reset")
+            )
+            session.commit()
+            return {"user": _user_payload(user), "temporary_password": password}
 
     @app.get("/admin/properties", tags=["moderation"])
     def list_moderation_properties(
@@ -1263,7 +1449,7 @@ def optional_active_user(request: Request) -> User | None:
         if expires_at <= datetime.now(UTC):
             return None
         user = session.get(User, auth_session.user_id)
-        if user is None or user.status != "active":
+        if user is None or user.status != "active" or user.must_change_password:
             return None
         return User(
             id=user.id,
@@ -1360,6 +1546,7 @@ def _user_payload(user: User) -> dict[str, object]:
         "email": user.email,
         "role": user.role,
         "status": user.status,
+        "must_change_password": user.must_change_password,
     }
     if user.role == "owner" and user.status == "rejected":
         payload["rejection_reason"] = user.rejection_reason

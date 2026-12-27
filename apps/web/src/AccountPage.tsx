@@ -87,6 +87,49 @@ function KosDoors({ name, keyTurned }: { name: string; keyTurned: boolean }) {
   );
 }
 
+export function PasswordForm({ request, onChanged, currentLabel = "Password saat ini" }: {
+  request: <R>(url: string, method?: string, body?: unknown) => Promise<R>;
+  onChanged: () => void;
+  currentLabel?: string;
+}) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showPasswords, setShowPasswords] = useState(false);
+  const password = useSave();
+  const passwordType = showPasswords ? "text" : "password";
+
+  function savePassword(event: React.FormEvent) {
+    event.preventDefault();
+    void password.save("Password diganti. Perangkat lain yang memakai akun ini sudah dikeluarkan.", async () => {
+      await request("/api/users/me/password", "POST", { current_password: currentPassword, new_password: newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setShowPasswords(false);
+      onChanged();
+    });
+  }
+
+  return (
+    <form className="owner-form" aria-label="Ganti password" onSubmit={savePassword}>
+      <label>{currentLabel}
+        <input type={passwordType} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} maxLength={128} required autoComplete="current-password" />
+      </label>
+      <div className="owner-field">
+        <label htmlFor="new-password">Password baru</label>
+        <input id="new-password" type={passwordType} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={12} maxLength={128} required autoComplete="new-password" aria-describedby="new-password-hint" />
+        <p id="new-password-hint" className="account-hint">Minimal 12 karakter{newPassword.length > 0 && newPassword.length < 12 ? `, kurang ${12 - newPassword.length} lagi` : ""}.</p>
+      </div>
+      <label className="facility-option account-show">
+        <input type="checkbox" checked={showPasswords} onChange={(event) => setShowPasswords(event.target.checked)} />
+        <span className="custom-check" aria-hidden="true" />Tampilkan password
+      </label>
+      {password.error && <p className="auth-error is-wide" role="alert">{password.error.replace("Password saat ini", currentLabel)}</p>}
+      {password.notice && <p className="auth-notice is-wide" role="status">{password.notice}</p>}
+      <button type="submit" className="dash-button dash-button-primary" disabled={password.saving}>{password.saving ? "Mengganti…" : "Ganti password"}</button>
+    </form>
+  );
+}
+
 export default function AccountPage<T extends Account>({ user, request, onUserChange }: {
   user: T;
   request: <R>(url: string, method?: string, body?: unknown) => Promise<R>;
@@ -95,13 +138,9 @@ export default function AccountPage<T extends Account>({ user, request, onUserCh
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [emailPassword, setEmailPassword] = useState("");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [showPasswords, setShowPasswords] = useState(false);
+  const [keyTurned, setKeyTurned] = useState(false);
   const profile = useSave();
-  const password = useSave();
   const emailChanged = email.trim().toLowerCase() !== user.email;
-  const passwordType = showPasswords ? "text" : "password";
 
   function saveProfile(event: React.FormEvent) {
     event.preventDefault();
@@ -117,16 +156,6 @@ export default function AccountPage<T extends Account>({ user, request, onUserCh
     });
   }
 
-  function savePassword(event: React.FormEvent) {
-    event.preventDefault();
-    void password.save("Password diganti. Perangkat lain yang memakai akun ini sudah dikeluarkan.", async () => {
-      await request("/api/users/me/password", "POST", { current_password: currentPassword, new_password: newPassword });
-      setCurrentPassword("");
-      setNewPassword("");
-      setShowPasswords(false);
-    });
-  }
-
   return (
     <>
       <section className="dash-hero account-hero" aria-labelledby="account-name">
@@ -135,7 +164,7 @@ export default function AccountPage<T extends Account>({ user, request, onUserCh
           <p>{ACCOUNT_KIND[user.role]}{ACCOUNT_STATUS[user.status]}.<br />{user.email}</p>
           {user.role === "seeker" && <Link className="dash-button account-search" to="/">Cari kos</Link>}
         </div>
-        <KosDoors name={name} keyTurned={Boolean(password.notice)} />
+        <KosDoors name={name} keyTurned={keyTurned} />
       </section>
 
       <div className="dash-panel account-panel">
@@ -175,23 +204,7 @@ export default function AccountPage<T extends Account>({ user, request, onUserCh
             <h2 id="account-password-title">Password</h2>
             <p>Setelah diganti, perangkat lain yang memakai akun ini otomatis keluar. Perangkat ini tetap masuk.</p>
           </div>
-          <form className="owner-form" aria-labelledby="account-password-title" onSubmit={savePassword}>
-            <label>Password saat ini
-              <input type={passwordType} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} maxLength={128} required autoComplete="current-password" />
-            </label>
-            <div className="owner-field">
-              <label htmlFor="new-password">Password baru</label>
-              <input id="new-password" type={passwordType} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={12} maxLength={128} required autoComplete="new-password" aria-describedby="new-password-hint" />
-              <p id="new-password-hint" className="account-hint">Minimal 12 karakter{newPassword.length > 0 && newPassword.length < 12 ? `, kurang ${12 - newPassword.length} lagi` : ""}.</p>
-            </div>
-            <label className="facility-option account-show">
-              <input type="checkbox" checked={showPasswords} onChange={(event) => setShowPasswords(event.target.checked)} />
-              <span className="custom-check" aria-hidden="true" />Tampilkan password
-            </label>
-            {password.error && <p className="auth-error is-wide" role="alert">{password.error}</p>}
-            {password.notice && <p className="auth-notice is-wide" role="status">{password.notice}</p>}
-            <button type="submit" className="dash-button dash-button-primary" disabled={password.saving}>{password.saving ? "Mengganti…" : "Ganti password"}</button>
-          </form>
+          <PasswordForm request={request} onChanged={() => setKeyTurned(true)} />
         </section>
       </div>
     </>

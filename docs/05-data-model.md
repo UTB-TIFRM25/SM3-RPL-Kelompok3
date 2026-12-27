@@ -14,6 +14,7 @@ Mewakili akun pencari, pemilik, atau admin.
 - `password_hash` — hash Argon2id bila autentikasi dikelola aplikasi.
 - `role` — `seeker`, `owner`, atau `admin`.
 - `status` — `active`, `pending_owner`, `rejected`, `disabled`, atau `locked`.
+- `must_change_password` — `true` selama akun masih memakai password sementara dari admin.
 - `rejection_reason` — catatan penolakan owner opsional (maks. 500 karakter); dihapus saat owner mengirim ulang, tanpa riwayat penolakan.
 - `created_at`, `updated_at`.
 
@@ -81,6 +82,9 @@ Metadata foto; file sebenarnya disimpan di object storage.
 - `id`, `actor_id`, `property_id`, `action`, `changed_fields`, `created_at`.
 - Tidak menyimpan nilai lama/baru, password, token, atau credential.
 
+### user_events
+- `id`, `actor_id` (FK admin), `user_id` (FK akun tujuan), `action` (`created`, `updated`, `role_changed`, `disabled`, `enabled`, `password_reset`), `from_role`, `to_role`, `created_at`. Password tidak dicatat.
+
 ### moderation_events
 - `id`, `property_id`, `actor_id`, `action` (approve/reject/request_revision), `from_status`, `to_status`, `reason`, `created_at`.
 - `reason` wajib kecuali untuk approve, maksimal 500 karakter, dan terlihat oleh pemilik listing.
@@ -130,6 +134,7 @@ erDiagram
     PROPERTIES ||--o{ LISTING_REVIEWS : receives
     PROPERTIES ||--o{ MODERATION_EVENTS : tracks
     USERS ||--o{ MODERATION_EVENTS : performs
+    USERS ||--o{ USER_EVENTS : performs
     USERS ||--o{ AUDIT_EVENTS : triggers
     PROPERTIES ||--o{ AUDIT_EVENTS : records
 ```

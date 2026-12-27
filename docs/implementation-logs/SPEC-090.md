@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-090
 
 **Spec:** [Akun Saya](../specs/SPEC-090-my-account.md)
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Implementer:** Claude Code
 
 ## Riwayat
@@ -24,3 +24,12 @@
 - **Area/file:** `apps/web/src/{AccountPage.tsx,Discovery.css}`.
 - **Validasi:** `npm test` 26 tes lulus; `npm run build` lulus; Playwright E2E 5 tes lulus. Tujuh keadaan halaman pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Verifikasi pada server klien
+
+- **Lingkungan:** hasil merge PR #26 dan #27 di server LAN klien dengan PostgreSQL.
+- **Validasi API:** 16 pemeriksaan lulus: CSRF, syarat password untuk ganti email, email terpakai, sesi lain berakhir, dan pembatasan percobaan.
+- **Validasi browser:** alur pencari pada 390px lulus, termasuk ganti password dan axe.
+- **Belum diuji di server:** tampilan admin dan pemilik; keduanya hanya diuji secara lokal.
+- **Data uji:** satu akun pencari tertinggal di server.
+- **Status:** klien menguji dan menerima hasilnya; SPEC-090 `Verified`.

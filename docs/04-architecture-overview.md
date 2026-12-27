@@ -30,7 +30,7 @@ Stack berikut dipilih untuk kebutuhan web responsif, pencarian listing publik, s
 | Lapisan | Teknologi | Peran dan alasan |
 |---|---|---|
 | Frontend | React + TypeScript + Vite | Antarmuka web responsif berbasis komponen; TypeScript membantu menjaga kontrak data, sedangkan Vite memberi siklus development dan build yang ringan. |
-| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dashboard admin (`/admin`), dan akun sendiri (`/akun`). Detail listing dan login berupa dialog. |
+| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dashboard admin (`/admin`, `/admin/listing`, `/admin/users`), dan akun sendiri (`/akun`). Detail listing dan login berupa dialog. |
 | Styling | CSS biasa dengan custom properties | Satu stylesheet utama (`Discovery.css`) dengan token warna, tanpa framework styling. |
 | Backend | Python + FastAPI | REST API modular dengan validasi request/response dan dokumentasi OpenAPI otomatis. |
 | Validasi dan kontrak API | Pydantic | Memvalidasi payload di batas API dan menjaga skema respons konsisten. |
@@ -60,7 +60,7 @@ Setiap lingkungan menggunakan konfigurasi dan kredensial terpisah. Data produksi
 - Batas upload: 10 MB per foto, 10 foto per listing, JPEG/PNG/WebP. Backup database, lifecycle object, dan biaya penyimpanan belum ditetapkan.
 
 ## 6. Keamanan
-- Password di-hash dengan Argon2.
+- Password di-hash dengan Argon2. Password sementara dari admin wajib diganti saat pertama masuk.
 - Sesi memakai cookie `HttpOnly` berisi token opaque, berlaku 12 jam; database hanya menyimpan hash token. Atribut `Secure` aktif kecuali `KOSTARA_ENV=development`.
 - Mutasi memerlukan token CSRF dan Origin yang sama.
 - Login dan registrasi dibatasi laju, in-memory per proses; perlu penguatan sebelum multi-replica.

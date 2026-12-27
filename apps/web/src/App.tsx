@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
-import AccountPage from "./AccountPage";
+import AccountPage, { PasswordForm } from "./AccountPage";
+import AdminUsers from "./AdminUsers";
+import initials from "./initials";
 import Select from "./Select";
 import { installFieldErrors } from "./fieldErrors";
 import "./Discovery.css";
@@ -50,6 +52,7 @@ interface AuthUser {
   role: "seeker" | "owner" | "admin";
   status: "active" | "pending_owner" | "rejected" | "disabled" | "locked";
   rejection_reason?: string | null;
+  must_change_password?: boolean;
 }
 
 interface OwnerProperty {
@@ -138,7 +141,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -159,12 +162,9 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" 
   if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
   if (name === "home") return <svg {...common}><path d="M4 21V9l8-6 8 6v12M2 21h20M10 21v-6h4v6" /></svg>;
   if (name === "user") return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c.6-4.200 3.800-6.500 8-6.500s7.400 2.300 8 6.500" /></svg>;
+  if (name === "users") return <svg {...common}><circle cx="9" cy="8" r="3.5" /><path d="M2.500 20c.5-3.700 3-5.500 6.500-5.500s6 1.800 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 15c2 .7 3.200 2.400 3.500 5" /></svg>;
   if (name === "back") return <svg {...common}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
   return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
-}
-
-function initials(name: string) {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 }
 
 const STATUS_LABELS: Record<OwnerProperty["status"], string> = {
@@ -652,10 +652,13 @@ export default function App() {
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminListingRoute = location.pathname === "/admin/listing";
-  const isAdminRoute = location.pathname === "/admin" || isAdminListingRoute;
+  const isAdminUsersRoute = location.pathname === "/admin/users";
+  const isAdminRoute = location.pathname === "/admin" || isAdminListingRoute || isAdminUsersRoute;
   const isAccountRoute = location.pathname === "/akun";
   // Set by the dashboard "Jelajahi kos" links so "/" does not redirect back to the dashboard.
   const isBrowsing = location.state?.browse === true;
+  // With a temporary password the API refuses everything but changing it, so no page opens before that.
+  const workspaceUser = authUser?.must_change_password ? null : authUser;
 
   async function loadOwnerProperties(signal?: AbortSignal) {
     setOwnerListState("loading");
@@ -713,7 +716,7 @@ export default function App() {
         const user = await response.json() as AuthUser;
         setAuthUser(user);
         setAuthRestoreState("ready");
-        if (user.role === "owner" && user.status === "active") {
+        if (user.role === "owner" && user.status === "active" && !user.must_change_password) {
           await loadOwnerProperties(controller.signal);
         } else {
           setOwnerListState("ready");
@@ -871,7 +874,7 @@ export default function App() {
     if (isOwnerRoute || isAdminRoute) {
       if (!authUser) return;
       const destination = roleHome(authUser);
-      if (isAdminListingRoute && authUser.role === "admin") return;
+      if ((isAdminListingRoute || isAdminUsersRoute) && authUser.role === "admin") return;
       if (destination !== location.pathname) navigate(destination, { replace: true });
       return;
     }
@@ -882,6 +885,7 @@ export default function App() {
     isAccountRoute,
     isAdminListingRoute,
     isAdminRoute,
+    isAdminUsersRoute,
     isBrowsing,
     isDiscoveryRoute,
     isOwnerRoute,
@@ -890,7 +894,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (!(isAdminRoute || isAccountRoute) || authRestoreState !== "ready" || authUser?.role !== "admin") {
+    if (!(isAdminRoute || isAccountRoute) || authRestoreState !== "ready" || workspaceUser?.role !== "admin") {
       setAdminListState("idle");
       return;
     }
@@ -918,7 +922,7 @@ export default function App() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [adminReloadKey, authRestoreState, authUser?.role, isAccountRoute, isAdminRoute]);
+  }, [adminReloadKey, authRestoreState, workspaceUser?.role, isAccountRoute, isAdminRoute]);
 
   async function approvePendingOwner(owner: PendingOwner) {
     setAdminActionId(owner.id);
@@ -1029,8 +1033,9 @@ export default function App() {
       setShowPassword(false);
       authDialogRef.current?.close();
       // Signing in reveals the address and contact of the listing that is still open.
-      if (selectedProperty && dialogRef.current?.open) void loadDetails(selectedProperty.id);
-      if (user?.role === "owner" && user.status === "active") {
+      if (user.must_change_password) dialogRef.current?.close();
+      else if (selectedProperty && dialogRef.current?.open) void loadDetails(selectedProperty.id);
+      if (user.role === "owner" && user.status === "active" && !user.must_change_password) {
         await loadOwnerProperties();
       } else {
         setOwnerListState("ready");
@@ -1462,6 +1467,7 @@ export default function App() {
               <Icon name="home" /> Tinjau listing
               {pendingListings > 0 && <span className="dash-menu-count" aria-label={`${pendingListings} menunggu`}>{pendingListings}</span>}
             </NavLink>
+            <NavLink to="/admin/users"><Icon name="users" /> Kelola user</NavLink>
           </>
         )}
         <NavLink to="/akun"><Icon name="user" /> Akun saya</NavLink>
@@ -1840,8 +1846,10 @@ export default function App() {
     const waiting = pendingOwners.length;
     return renderShell({
       user: admin,
-      title: isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
-      children: isAdminListingRoute ? (
+      title: isAdminUsersRoute ? "Kelola user" : isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
+      children: isAdminUsersRoute ? (
+        <AdminUsers adminId={admin.id} request={ownerRequest} onChanged={() => setAdminReloadKey((key) => key + 1)} />
+      ) : isAdminListingRoute ? (
         <AdminListings request={ownerRequest} onDecided={() => setAdminReloadKey((key) => key + 1)} />
       ) : (
         <>
@@ -1939,7 +1947,7 @@ export default function App() {
 
   return (
     <div className="discovery-app">
-      {isDiscoveryRoute ? (
+      {isDiscoveryRoute && !authUser?.must_change_password ? (
       <>
       {/* Focus directly: a hash navigation would drop the browse state and redirect owners to their dashboard. */}
       <a className="skip-link" href="#listing-results" onClick={(event) => {
@@ -2102,12 +2110,12 @@ export default function App() {
 
       <footer className="site-footer"><Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Cari kos dan kelola kamarnya.</span><span>© Kostara</span></footer>
       </>
-      ) : isAccountRoute && authUser ? renderShell({
-        user: authUser,
+      ) : isAccountRoute && workspaceUser ? renderShell({
+        user: workspaceUser,
         title: "Akun saya",
-        children: <AccountPage key={authUser.id} user={authUser} request={ownerRequest} onUserChange={setAuthUser} />,
-      }) : isAdminRoute && authUser?.role === "admin" ? renderAdminDashboard(authUser)
-        : isOwnerRoute && authUser?.role === "owner" ? renderOwnerWorkspace(authUser) : (
+        children: <AccountPage key={workspaceUser.id} user={workspaceUser} request={ownerRequest} onUserChange={setAuthUser} />,
+      }) : isAdminRoute && workspaceUser?.role === "admin" ? renderAdminDashboard(workspaceUser)
+        : isOwnerRoute && workspaceUser?.role === "owner" ? renderOwnerWorkspace(workspaceUser) : (
         <>
           <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
           <header className="portal-header">
@@ -2116,8 +2124,8 @@ export default function App() {
               <span>Kostara<span className="brand-period">.</span></span>
             </Link>
             <nav aria-label="Navigasi dashboard">
-              <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
-              {authUser && <button type="button" onClick={() => openAuth("login")}>{authUser.name}</button>}
+              {!authUser?.must_change_password && <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>}
+              {workspaceUser && <button type="button" onClick={() => openAuth("login")}>{workspaceUser.name}</button>}
               {authUser && <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>}
             </nav>
           </header>
@@ -2129,6 +2137,18 @@ export default function App() {
                 <div>
                   {authRestoreState === "error" && <p className="auth-error" role="alert">Sesi belum dapat diperiksa. Coba masuk kembali.</p>}
                   {renderAuthForm("h1")}
+                </div>
+                <div className="auth-scene"><KosStreet /></div>
+              </section>
+            ) : authUser.must_change_password ? (
+              <section className="auth-gate" aria-labelledby="new-password-title">
+                <div className="auth-content">
+                  <h1 id="new-password-title">Buat password baru</h1>
+                  <p className="dash-hint">Halo, {authUser.name}. Kamu masuk dengan password sementara dari admin. Ganti sekarang supaya hanya kamu yang tahu password akun ini.</p>
+                  <PasswordForm request={ownerRequest} currentLabel="Password sementara" onChanged={() => {
+                    setAuthUser({ ...authUser, must_change_password: false });
+                    if (authUser.role === "owner" && authUser.status === "active") void loadOwnerProperties();
+                  }} />
                 </div>
                 <div className="auth-scene"><KosStreet /></div>
               </section>

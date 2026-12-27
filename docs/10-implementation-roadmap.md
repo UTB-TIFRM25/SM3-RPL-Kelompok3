@@ -46,8 +46,9 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 1 | SPEC-000 | `Verified` |
 | 2–6 | SPEC-010, 020, 030, 040, 050 | `Verified` |
 | 6b | SPEC-080 | `Verified` |
-| 6c | SPEC-090 | `Implemented`; menunggu review |
-| 6c | SPEC-100, SPEC-110 | `Ready` |
+| 6c | SPEC-090 | `Verified` |
+| 6c | SPEC-100 | `Implemented`; menunggu review |
+| 6c | SPEC-110 | `Ready` |
 | 7 | SPEC-060 | `Deferred` |
 | 8 | SPEC-070 | `Deferred` |
 
