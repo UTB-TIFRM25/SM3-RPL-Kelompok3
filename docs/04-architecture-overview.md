@@ -1,6 +1,6 @@
 # Gambaran Arsitektur
 
-**Status:** diselaraskan dengan implementasi pada 2026-12-23. Stack (DEC-002/003), autentikasi (DEC-004), dan object storage (DEC-005/006) sudah diputuskan; hosting produksi, peta, dan notifikasi masih terbuka.
+**Status:** diselaraskan dengan implementasi pada 2026-12-27. Stack (DEC-002/003), autentikasi (DEC-004), dan object storage (DEC-005/006) sudah diputuskan; hosting produksi, peta, dan notifikasi masih terbuka.
 
 ## 1. Prinsip arsitektur
 - Mulai sederhana untuk MVP dan hindari pemecahan microservices sebelum ada kebutuhan nyata.
@@ -20,6 +20,7 @@ flowchart TD
     API --> OBJ[Backblaze B2 - foto privat]
     API -.-> MAP[Provider Peta - belum ada]
     API -.-> MSG[Chat internal - belum ada]
+    FE -->|tautan wa.me| WA[WhatsApp]
     CI[GitHub Actions - tes dan image Docker] --> FE
     CI --> API
 ```
@@ -35,10 +36,10 @@ Stack berikut dipilih untuk kebutuhan web responsif, pencarian listing publik, s
 | Backend | Python + FastAPI | REST API modular dengan validasi request/response dan dokumentasi OpenAPI otomatis. |
 | Validasi dan kontrak API | Pydantic | Memvalidasi payload di batas API dan menjaga skema respons konsisten. |
 | ORM dan migrasi | SQLAlchemy 2 + Alembic | Memetakan model relasional dan mengelola perubahan skema database secara versioned. |
-| Database | PostgreSQL | Database relasional untuk akun, listing, kamar, fasilitas, moderasi, dan audit perubahan. |
+| Database | PostgreSQL | Database relasional untuk akun, listing, kamar, fasilitas, moderasi, dan riwayat perubahan. |
 | Pengujian | pytest; Vitest untuk frontend; Playwright untuk alur kritis | Memisahkan pengujian unit/API, komponen, dan alur browser end-to-end. Mulai dari cakupan alur MVP. |
 
-Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI. Saat ini seluruh endpoint berada di `apps/api/app/main.py` dan hampir seluruh UI di `apps/web/src/App.tsx`. Pisahkan layanan hanya jika beban atau kebutuhan operasional nyata mengharuskannya. Kontrak request/response tersedia melalui OpenAPI.
+Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI. Saat ini seluruh endpoint berada di `apps/api/app/main.py` dan sebagian besar UI di `apps/web/src/App.tsx`; halaman akun ada di `AccountPage.tsx`, `AdminUsers.tsx`, dan `AdminHistory.tsx`. Pisahkan layanan hanya jika beban atau kebutuhan operasional nyata mengharuskannya. Kontrak request/response tersedia melalui OpenAPI.
 
 Frontend Vite menghasilkan aset statis yang dilayani container Nginx; Nginx meneruskan `/api/*` ke API dengan prefix `/api` dilepas. SSR belum direkomendasikan karena belum menjadi kebutuhan eksplisit; evaluasi Next.js/prerender bila SEO listing publik menjadi sasaran produk.
 
@@ -54,19 +55,20 @@ Saat ini yang tersedia adalah `local` dan satu deployment uji di jaringan lokal 
 Setiap lingkungan menggunakan konfigurasi dan kredensial terpisah. Data produksi tidak boleh disalin ke non-produksi tanpa proses anonimisasi dan persetujuan.
 
 ## 5. Data dan storage
-- Database relasional menyimpan akun, listing, kamar, fasilitas, sesi login, status listing, dan audit perubahan. Ulasan belum ada.
+- Database relasional menyimpan akun, listing, kamar, fasilitas, sesi login, status listing, audit perubahan listing, riwayat moderasi, dan riwayat tindakan terhadap akun. Ulasan belum ada.
 - Object storage menyimpan file foto; database menyimpan key/URL dan metadata.
 - Jangan mengandalkan filesystem container yang ephemeral untuk foto atau data penting.
 - Batas upload: 10 MB per foto, 10 foto per listing, JPEG/PNG/WebP. Backup database, lifecycle object, dan biaya penyimpanan belum ditetapkan.
 
 ## 6. Keamanan
-- Password di-hash dengan Argon2. Password sementara dari admin wajib diganti saat pertama masuk.
+- Password di-hash dengan Argon2. Password sementara dari admin wajib diganti saat pertama masuk; API menolak endpoint lain sampai diganti.
+- Menonaktifkan, mereset, atau menghapus akun langsung mengakhiri semua sesinya. Admin tidak dapat mengubah akunnya sendiri dari Kelola user, sehingga selalu ada minimal satu admin.
 - Sesi memakai cookie `HttpOnly` berisi token opaque, berlaku 12 jam; database hanya menyimpan hash token. Atribut `Secure` aktif kecuali `KOSTARA_ENV=development`.
 - Mutasi memerlukan token CSRF dan Origin yang sama.
-- Login dan registrasi dibatasi laju, in-memory per proses; perlu penguatan sebelum multi-replica.
+- Per menit: login 5 kali per email, registrasi 10 kali per alamat IP, dan pemeriksaan password saat ini 5 kali per akun. Batas ini in-memory per proses; perlu penguatan sebelum multi-replica.
 - Dokumentasi interaktif API (`/api/docs`) masih terbuka; penutupannya di production perlu diputuskan pada SPEC-060.
-- Periksa role dan ownership di setiap operasi privat.
-- Batasi upload berdasarkan ukuran, ekstensi, MIME type, dan validasi konten.
+- Role dan ownership diperiksa di setiap operasi privat. Perubahan listing memeriksa ulang status akun pemilik di bawah kunci database.
+- Upload dibatasi berdasarkan ukuran, ekstensi, MIME type, dan validasi konten.
 - Jangan mencatat password, token, session ID, atau data pribadi sensitif dalam log.
 - Sediakan mekanisme pelaporan listing dan moderasi jika disepakati.
 - Terapkan HTTPS di lingkungan staging/production.
@@ -101,8 +103,7 @@ Tersedia: lint/typecheck, tes unit dan API, build web, migration terhadap Postgr
 ## 10. Keputusan yang belum final
 - Hosting produksi, domain, dan strategi deployment.
 - Provider peta dan kebijakan API key/biayanya.
-- Chat internal atau kontak eksternal.
-- Kanal notifikasi.
+- Kanal notifikasi, termasuk pemulihan password lewat email.
 - Target performa, availability, RPO/RTO.
 - Kebijakan retensi dan privasi, termasuk data listing yang diarsipkan setelah akunnya dihapus.
 

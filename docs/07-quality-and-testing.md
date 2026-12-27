@@ -15,7 +15,7 @@ Memastikan fitur sesuai acceptance criteria, data terlindungi, dan increment dap
 
 ## 3. Skenario smoke test minimum
 
-Skenario 14 ditunda bersama SPEC-060 (DEC-014).
+Skenario 14 ditunda bersama SPEC-060 (DEC-014); logging pada skenario 13 baru mencakup kegagalan penyimpanan foto.
 
 1. Pengunjung membuka daftar kos.
 2. Pengunjung membuka detail listing yang disetujui.
@@ -31,6 +31,17 @@ Skenario 14 ditunda bersama SPEC-060 (DEC-014).
 12. Error server tidak mengungkap stack trace atau rahasia.
 13. Health check dan logging dasar bekerja.
 14. Backup database dapat dipulihkan ke lingkungan uji.
+15. Nomor WhatsApp hanya terlihat setelah masuk.
+16. Akun dengan password sementara wajib mengganti password sebelum memakai fitur lain.
+17. Akun yang dinonaktifkan atau dihapus kehilangan akses dan listingnya hilang dari publik.
+18. Admin terakhir tidak dapat kehilangan akses, dan tindakan admin muncul di Riwayat akun.
+
+### Alat yang dipakai
+
+- API: Ruff dan pytest (SQLite terisolasi). Aturan penguncian diuji terpisah pada PostgreSQL.
+- Web: TypeScript dan Vitest. E2E: Playwright dengan Chromium, dijalankan manual.
+- Tampilan: lebar 1366, 900, 390, dan 320px tanpa overflow horizontal, serta pemeriksaan axe.
+- Belum tercakup: Safari, Firefox, ponsel fisik, uji beban, dan security scan.
 
 ## 4. Definition of Ready (DoR)
 Item siap diambil jika tujuan, acceptance criteria, dependensi, rancangan yang dibutuhkan, dan estimasi cukup jelas; item dapat diselesaikan atau telah dipecah sesuai kapasitas sprint. Untuk implementasi, item juga harus menunjuk `SPEC-NNN` pada [registry](specs/README.md), berstatus `Ready`, telah disetujui klien, dan memiliki rencana validasi yang sesuai risiko. Spec `Blocked`, `Proposed`, atau `Deferred` tidak boleh dianggap siap coding.

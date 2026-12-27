@@ -1,6 +1,6 @@
 # Product Backlog — Aplikasi Kostara
 
-**Status:** aktif; diperbarui 2026-12-23  
+**Status:** aktif; diperbarui 2026-12-27  
 **Prioritas:** P0 = wajib untuk MVP, P1 = penting setelah alur inti, P2 = lanjutan  
 **Estimasi:** story point belum diisi; tim perlu memperkirakan bersama. Urutan adalah usulan, bukan komitmen.
 
@@ -23,6 +23,9 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
 | KOS-020 | SPEC-030, SPEC-050 | Selesai; perubahan pemilik dan keputusan moderasi tercatat |
 | KOS-021 | SPEC-060 | Sebagian; hanya health check, sisanya ditunda |
 | KOS-022 | SPEC-010, SPEC-040, SPEC-060 | Sebagian; diuji per fitur, audit menyeluruh ditunda bersama SPEC-060 |
+| KOS-023 | SPEC-090 | Selesai |
+| KOS-024 | SPEC-100 | Selesai |
+| KOS-025 | SPEC-110 | Selesai |
 
 ## Epic dan backlog
 
@@ -56,6 +59,21 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
   - Pemilik tidak dapat mengubah listing milik pemilik lain.
   - Admin memiliki akses moderasi sesuai kebijakan.
   - Akses yang ditolak menghasilkan respons yang sesuai dan tercatat bila relevan.
+
+#### KOS-023 — Akun saya
+- **Prioritas:** P0
+- **Story:** Sebagai pengguna, saya ingin mengubah nama, email, dan password sendiri.
+- **Acceptance criteria:** lihat [SPEC-090](specs/SPEC-090-my-account.md).
+
+#### KOS-024 — Kelola user
+- **Prioritas:** P0
+- **Story:** Sebagai admin, saya ingin membuat, mengubah, menonaktifkan, dan mereset password akun dari dashboard.
+- **Acceptance criteria:** lihat [SPEC-100](specs/SPEC-100-user-management.md).
+
+#### KOS-025 — Hapus akun dan riwayat tindakan
+- **Prioritas:** P0
+- **Story:** Sebagai admin, saya ingin menghapus akun dan melihat siapa melakukan apa terhadap akun.
+- **Acceptance criteria:** lihat [SPEC-110](specs/SPEC-110-user-deletion-history.md).
 
 ### EPIC E02 — Penemuan dan detail kos
 

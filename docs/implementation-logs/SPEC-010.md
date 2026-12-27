@@ -2,7 +2,7 @@
 
 **Spec:** [Penemuan Kos Publik](../specs/SPEC-010-public-discovery.md)
 **Status:** Verified
-**Implementer:** belum ditetapkan
+**Implementer:** GitHub Copilot; Claude Code (sejak v1.3)
 
 ## Riwayat
 
@@ -131,3 +131,8 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}`.
 - **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Header pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Penerimaan klien (v1.5–1.8)
+
+- Klien menyatakan perapian ponsel, pop-up masuk, menu akun, dan tombol "Masuk" tunggal sudah cocok dan sesuai; keempat amendment ditandai diterima dengan bukti tes pada entri di atas.
+- **Belum diuji:** Safari, Firefox, dan ponsel fisik.

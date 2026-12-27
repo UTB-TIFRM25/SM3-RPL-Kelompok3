@@ -41,15 +41,18 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-000, SPEC-010, SPEC-020, SPEC-030, SPEC-040, SPEC-050.
+- SPEC-000 sampai SPEC-050 dan SPEC-080 sampai SPEC-110; semuanya sudah `Verified`.
 - Hosting, target performa, RPO/RTO, contact operator, kebijakan retensi, dan kriteria pilot disetujui sebelum go/no-go.
 
-## Temuan deployment uji 2026-12-23
+## Temuan deployment uji
 
-- Deployment masih memakai HTTP dan cookie sesi tanpa `Secure`; perlu HTTPS dan `KOSTARA_ENV=production` sebelum dibuka ke publik.
+Dicatat 2026-12-23 dan diperiksa lagi 2026-12-27.
+
+- Deployment masih memakai HTTP; perlu HTTPS dan `KOSTARA_ENV=production` sebelum dibuka ke publik.
 - `/api/docs` dan `/api/openapi.json` dapat diakses tanpa login.
-- Sebagian pesan API dan label status masih berbahasa Inggris.
-- axe melaporkan kontras kurang pada label langkah pencarian dan nama aksesibel yang tidak cocok dengan teks, antara lain pada logo.
+- Pesan error API berbahasa Inggris; sebagian masih tampil apa adanya di dashboard pemilik.
+- Selesai: label status berbahasa Indonesia, dan axe tidak lagi melaporkan pelanggaran pada keadaan halaman yang diperiksa.
+- Batas laju disimpan di memori per proses, sehingga tidak dibagi bila API berjalan lebih dari satu.
 
 ## Risiko dan batasan
 
@@ -63,3 +66,4 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 | 0.1 | 2026-12-10 | Draft kriteria pilot awal | Menunggu review |
 | 0.2 | 2026-12-23 | Mencatat temuan deployment uji sebagai masukan; acceptance criteria tidak berubah. | Menunggu review |
 | 0.3 | 2026-12-27 | Ditunda karena aplikasi belum direncanakan untuk dipublikasikan; isi spec tidak berubah. | Klien (DEC-014) |
+| 0.4 | 2026-12-27 | Temuan deployment diperiksa ulang dan dependensi diperbarui; acceptance criteria tidak berubah. | Penyelarasan dokumen |

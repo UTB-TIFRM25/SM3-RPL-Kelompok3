@@ -2,7 +2,7 @@
 
 **Spec:** [Hapus user dan riwayat tindakan admin](../specs/SPEC-110-user-deletion-history.md)
 **Status:** Verified
-**Implementer:** belum ditetapkan
+**Implementer:** Claude Code
 
 ## Riwayat
 
@@ -24,3 +24,8 @@
 - **Validasi server oleh implementer (hanya membaca):** health dan database `ok`; berkas JavaScript yang disajikan bernama sama dengan build lokal; `GET /admin/accounts`, `GET /admin/account-events`, dan `DELETE /admin/accounts/{id}` tanpa sesi ditolak `401`; riwayat dikirim dengan `no-store`.
 - **Tes ulang pada kode `main`:** Ruff bersih; pytest 89, Vitest 29, dan Playwright E2E 6 tes lulus. Pada PostgreSQL 17 lokal, 25 penghapusan bersamaan dengan perubahan listing bersih tanpa deadlock.
 - **Belum diuji oleh implementer di server:** alur admin setelah login, karena tidak ada akun admin khusus tes.
+
+### 2026-12-27 — Penyelarasan seluruh dokumentasi
+
+- **Perubahan:** README, dokumen 01–10, dan spec dicocokkan dengan kode serta skema OpenAPI. Kebutuhan akun mendapat ID FR-13–14 dan KOS-023–025. Tidak ada perubahan kode.
+- **Tidak diubah:** isi log lama dan decision log, karena keduanya catatan sejarah.

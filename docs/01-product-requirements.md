@@ -1,9 +1,9 @@
 # Product Requirements Document (PRD)
 ## Aplikasi Kostara
 
-- **Status:** Acuan produk; sebagian kebutuhan sudah diimplementasikan (lihat bagian 7.1)
-- **Diperbarui:** 2026-12-23
-- **Versi:** 0.1
+- **Status:** Acuan produk; semua kebutuhan `Must` sudah tersedia (lihat bagian 7.1)
+- **Diperbarui:** 2026-12-27
+- **Versi:** 0.2
 - **Pemilik produk:** belum ditetapkan
 - **Stakeholder utama:** pencari kos, pemilik kos, admin
 - **Metode pengembangan:** Scrum dengan sprint awal 1–2 minggu
@@ -46,6 +46,7 @@ Materi awal mengidentifikasi masalah berikut:
 ### 4.3 Admin
 - Meninjau listing yang diajukan.
 - Menyetujui, menolak, atau meminta perbaikan data.
+- Menyetujui akun pemilik dan mengelola akun semua pengguna.
 - Menangani laporan listing yang tidak akurat atau melanggar kebijakan (fitur ini perlu disepakati lebih lanjut).
 
 ## 5. Ruang lingkup
@@ -58,10 +59,12 @@ Materi awal mengidentifikasi masalah berikut:
 - Unggah foto kos.
 - Informasi jumlah/ketersediaan kamar.
 - Verifikasi listing oleh admin.
+- Kontak pemilik lewat WhatsApp (DEC-013).
+- Pengelolaan akun sendiri dan pengelolaan akun oleh admin (DEC-015).
 
 ### 5.2 Fitur lanjutan dalam rencana awal
 - Peta lokasi dan informasi jarak ke kampus.
-- Chat dengan pemilik.
+- Chat dengan pemilik di dalam aplikasi.
 - Ulasan dan rating dari penghuni sebelumnya.
 
 Presentasi awal membagi fitur ke empat sprint. Pembagian ini adalah baseline awal; prioritas dan kapasitas harus divalidasi sebelum komitmen sprint.
@@ -84,11 +87,11 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 3. Mengisi kata kunci/filter.
 4. Membuka detail kos.
 5. Melihat foto, harga, fasilitas, lokasi, dan ketersediaan.
-6. Menghubungi pemilik melalui kanal yang tersedia.
+6. Masuk ke akun, lalu menghubungi pemilik lewat WhatsApp.
 7. Jika memenuhi syarat, memberi ulasan setelah tinggal (aturan verifikasi perlu ditentukan).
 
 ### 6.2 Pemilik kos
-1. Mendaftar dan login.
+1. Mendaftar, login, dan menunggu akun disetujui admin.
 2. Membuka dashboard pemilik.
 3. Membuat listing kos dan melengkapi informasi.
 4. Mengunggah foto dan memasukkan data kamar.
@@ -102,6 +105,7 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 3. Meninjau kelengkapan dan kepatuhan data.
 4. Menyetujui, menolak, atau meminta perbaikan.
 5. Sistem mencatat status dan waktu perubahan.
+6. Menyetujui akun pemilik baru serta membuat, mengubah, menonaktifkan, mereset password, atau menghapus akun; setiap tindakan tercatat.
 
 ## 7. Kebutuhan fungsional
 
@@ -119,8 +123,10 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-10 | Pencari dan pemilik dapat berkomunikasi melalui chat | Should |
 | FR-11 | Pengguna yang memenuhi syarat dapat memberi ulasan dan rating | Should |
 | FR-12 | Sistem menampilkan status verifikasi listing | Must |
+| FR-13 | Pengguna dapat mengubah nama, email, dan password sendiri | Must |
+| FR-14 | Admin dapat mengelola dan menghapus akun serta melihat riwayat tindakannya | Must |
 
-### 7.1 Status pemenuhan per 2026-12-23
+### 7.1 Status pemenuhan per 2026-12-27
 
 | Kebutuhan | Status | Catatan |
 |---|---|---|
@@ -128,8 +134,11 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-05 | Tersedia | SPEC-030, termasuk fasilitas (amendment v1.0) |
 | FR-06–07 | Tersedia | SPEC-030 |
 | FR-08 | Tersedia | SPEC-050 |
-| FR-09–11 | Belum | Kontak pemilik lewat WhatsApp tersedia (SPEC-080); sisanya ditunda pada SPEC-070 |
+| FR-09, FR-11 | Belum | Ditunda pada SPEC-070 |
+| FR-10 | Sebagian | Kontak lewat WhatsApp tersedia (SPEC-080); chat di dalam aplikasi ditunda |
 | FR-12 | Tersedia | Status dan alasan keputusan terlihat oleh pemilik (SPEC-030, SPEC-050) |
+| FR-13 | Tersedia | SPEC-090 |
+| FR-14 | Tersedia | SPEC-100, SPEC-110 |
 
 ## 8. Kebutuhan nonfungsional awal
 Angka target di bawah adalah **usulan untuk dibahas**, bukan SLA yang sudah disepakati.
@@ -171,7 +180,7 @@ Tetapkan baseline dan target numerik setelah pilot. Metrik yang disarankan:
 | Listing palsu/tidak akurat | Kepercayaan turun | Moderasi admin, pelaporan, audit perubahan |
 | Ruang lingkup melebar | MVP terlambat | Prioritaskan backlog dan gunakan change review |
 | Data foto besar | Performa/biaya meningkat | Batasi ukuran, kompresi, object storage |
-| Chat menjadi kompleks | Jadwal dan keamanan bertambah | Putuskan MVP chat sederhana vs tautan kontak |
+| Chat menjadi kompleks | Jadwal dan keamanan bertambah | MVP memakai tautan WhatsApp (DEC-013) |
 | Ulasan palsu | Rating tidak tepercaya | Tetapkan aturan kelayakan ulasan sebelum implementasi |
 
 ## 12. Kriteria penerimaan produk

@@ -1,6 +1,6 @@
 # Roadmap Implementasi Kostara
 
-**Status:** aktif; fase 1–6 selesai.
+**Status:** aktif; fase 1–6c selesai, fase 7–8 ditunda.
 **Tanggal diperbarui:** 2026-12-27
 **Acuan:** PRD, Product Backlog, Architecture Overview, Data Model, API Outline, dan Quality Plan.
 
@@ -34,8 +34,10 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 4. Pengelolaan listing pemilik | Memungkinkan pemilik memasukkan dan memperbarui data yang menjadi miliknya. | SPEC-030; KOS-008–011, KOS-020; object storage harus tersedia sebelum upload foto dipakai di lingkungan bersama. | Pemilik mengelola listing, foto, kamar, dan ketersediaan; status dan waktu pembaruan jelas. | Validasi upload, ownership, konsistensi jumlah kamar, dan transisi status teruji. |
 | 5. Dashboard berdasarkan role | Memisahkan pekerjaan owner/admin dari discovery dan membuat alur approval owner dapat digunakan. | SPEC-040; KOS-001–003, KOS-008. | Owner aktif mengelola listing di `/owner`; admin menyetujui akun owner di `/admin`; seeker tetap pada discovery. | Role routing, API approval, route guards, dan alur pending/active owner diuji. |
 | 6. Moderasi admin | Mengendalikan publikasi dan jejak keputusan. | SPEC-050; KOS-012–013, KOS-020. | Admin meninjau antrean listing, menyetujui/menolak/meminta revisi dengan alasan; hanya approved tampil publik. | Transisi status, audit trail, role admin, serta kasus perubahan listing approved diuji. |
+| 6b. Kontak pemilik | Memberi jalur bertanya tanpa membangun chat. | SPEC-080; KOS-016. | Pencari yang sudah masuk membuka WhatsApp dari detail kos. | Nomor tidak pernah dikirim kepada pengunjung anonim. |
+| 6c. Pengelolaan akun | Mengelola akun tanpa perintah di server. | SPEC-090, SPEC-100, SPEC-110; KOS-023–025. | Semua role mengubah akunnya sendiri; admin mengelola dan menghapus akun serta melihat riwayatnya. | Selalu ada minimal satu admin; akun nonaktif atau terhapus kehilangan akses dan listingnya hilang dari publik. |
 | 7. Hardening dan pilot | Memastikan increment dapat diuji dengan stakeholder dan dipulihkan bila gagal. | SPEC-060; KOS-021–022, defect triage, smoke/security/performance/recovery test, UAT. | Staging berjalan dengan konfigurasi terpisah, panduan operasi dasar, bukti UAT, dan daftar known issues. | Checklist pilot pada quality plan disetujui; blocker/critical ditutup; backup restore dan rollback dibuktikan. |
-| 8. Fitur lanjutan | Mengembangkan fitur di luar alur inti berdasarkan bukti kebutuhan. | SPEC-070; KOS-014–018: peta/jarak, kanal kontak atau chat, ulasan/rating. | Setiap fitur memiliki provider, aturan privasi, biaya, scope, dan hasil tes yang disepakati. | Tidak dimulai sebelum keputusan produk/provider dan risiko fiturnya disetujui. |
+| 8. Fitur lanjutan | Mengembangkan fitur di luar alur inti berdasarkan bukti kebutuhan. | SPEC-070; KOS-014–015, KOS-017–018, dan chat internal dari KOS-016. | Setiap fitur memiliki provider, aturan privasi, biaya, scope, dan hasil tes yang disepakati. | Tidak dimulai sebelum keputusan produk/provider dan risiko fiturnya disetujui. |
 
 **Urutan penyesuaian:** jika keputusan autentikasi/storage belum siap, pekerjaan terkait ditahan; pekerjaan yang tidak bergantung padanya boleh maju. Peta, chat internal, ulasan, dan pembayaran bukan prasyarat pilot MVP.
 

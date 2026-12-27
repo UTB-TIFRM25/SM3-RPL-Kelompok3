@@ -20,8 +20,8 @@
 - Data jumlah kamar agregat lama dimigrasikan tanpa menganggap unit yang tidak tersedia sebagai occupied: unit tersebut berstatus sementara `needs_reconciliation` sampai owner memperbarui inventaris.
 - Kamar yang tidak lagi dipakai diberi status `retired`; row dan audit tetap ada tetapi tidak dihitung pada ketersediaan.
 - Migrasi memakai label deterministik sementara, menyalin harga/periode properti lama ke tipe kamar hasil impor, mempertahankan jumlah tersedia, dan menandai unit lain `needs_reconciliation`.
-- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif yang sudah direkonsiliasi (`available`, `occupied`, atau `maintenance`). Alamat lengkap dan foto opsional.
-- Retensi audit event ditetapkan pada SPEC-050.
+- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif yang sudah direkonsiliasi (`available`, `occupied`, atau `maintenance`), ditambah minimal satu fasilitas (v1.0) dan nomor WhatsApp (SPEC-080). Alamat lengkap dan foto opsional.
+- Masa retensi audit event belum ditetapkan; data tidak dihapus otomatis.
 
 ## Tujuan
 
@@ -43,7 +43,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 
 ## Aturan dan data
 
-- Hanya owner resource atau role admin yang diberi wewenang dapat memodifikasi listing/foto/kamar.
+- Hanya pemilik listing yang aktif dapat mengubah listing/foto/kamar. Admin mengubah status lewat moderasi (SPEC-050) dan mengarsipkan listing saat menghapus akun (SPEC-110).
 - Satu properti memiliki satu periode harga `day|week|month`; setiap tipe kamar memiliki harga non-negatif sendiri.
 - Setiap kamar fisik terhubung ke satu tipe, memiliki label unik dalam properti, dan status `available`, `occupied`, `maintenance`, `needs_reconciliation` (sementara hasil migrasi), atau `retired`.
 - Jumlah tersedia untuk API publik dihitung dari status `available`; `needs_reconciliation` tidak dianggap tersedia dan `retired` dikecualikan dari jumlah total.
@@ -52,7 +52,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 - File disimpan pada bucket privat Backblaze B2, bukan di web root/filesystem ephemeral; foto draft/pending tidak dapat dibaca publik dan foto listing approved memperoleh akses baca publik terbatas tanpa mengekspos credential.
 - Alamat lengkap tidak boleh dikirim ke request anonim atau akun nonaktif; hanya akun berstatus `active` yang mendapatkannya. Detail personal tidak boleh disimpan pada shared cache.
 - Audit event mencatat aktor, resource, aksi, timestamp, dan nama field yang berubah; tidak menyimpan nilai lama/baru atau rahasia.
-- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif berstatus `available`, `occupied`, atau `maintenance`; alamat lengkap dan foto opsional.
+- Sebelum submit review wajib ada nama, deskripsi, area, minimal satu tipe kamar dengan harga, dan minimal satu unit aktif berstatus `available`, `occupied`, atau `maintenance`, minimal satu fasilitas, dan nomor WhatsApp; alamat lengkap dan foto opsional.
 
 ## Kontrak API / integrasi
 
@@ -86,7 +86,7 @@ Pemilik terautentikasi melihat listing sendiri, membuat draft, menyimpan perubah
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-000 dan SPEC-020.
-- Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-050; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik. Retensi audit ditetapkan pada SPEC-050.
+- Approval dan penayangan kembali setelah moderator menyetujui berada pada SPEC-050; SPEC-030 hanya bertanggung jawab membuat perubahan konten approved berstatus `pending_review` dan tidak publik.
 - Verifikasi kode memakai mock provider/client. Pada deployment uji 2026-12-23, upload dan hapus satu foto PNG berhasil; pembacaan lewat URL sementara belum diuji live karena belum ada listing pemilik yang approved.
 
 ## Amendment v1.0 — fasilitas listing
@@ -119,4 +119,5 @@ Disetujui klien pada 2026-12-23 (DEC-011).
 | 0.7 | 2026-12-23 | Memperluas seeder development-only untuk role `seeker` dan `owner`, keduanya berstatus active; role admin tetap menggunakan `bootstrap_admin`. | Klien |
 | 0.8 | 2026-12-23 | Review seeder dan validasi selesai; seluruh acceptance criteria terpenuhi dan SPEC-030 ditandai Verified. | Analyst/QA |
 | 0.9 | 2026-12-23 | Penyelarasan dokumen tanpa perubahan perilaku: rujukan moderasi dan retensi audit diperbarui ke SPEC-050 sesuai penomoran DEC-009 (baris 0.5 memakai nomor lama), serta celah fasilitas dan hasil uji upload live dicatat. | Penyelarasan dokumen |
-| 1.0 | 2026-12-23 | Menambahkan input fasilitas dari katalog tetap dan mewajibkan minimal satu fasilitas sebelum submit review. | Klien (scope); implementasi menunggu review |
+| 1.0 | 2026-12-23 | Menambahkan input fasilitas dari katalog tetap dan mewajibkan minimal satu fasilitas sebelum submit review. | Klien (scope); hasil diterima 2026-12-23 |
+| 1.1 | 2026-12-27 | Syarat kirim, hak ubah listing, dan retensi audit disesuaikan dengan aplikasi; tanpa perubahan perilaku. | Penyelarasan dokumen |

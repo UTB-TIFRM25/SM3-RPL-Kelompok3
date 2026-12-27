@@ -4,7 +4,7 @@
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** Permintaan klien, DEC-015
+**Sumber:** KOS-023, FR-13, DEC-015
 
 ## Tujuan
 
@@ -12,7 +12,7 @@ Pencari, pemilik, dan admin dapat mengubah data akun dan password sendiri dari s
 
 ## Aktor dan alur utama
 
-1. Pengguna membuka menu "Akun saya" pada dashboard, atau dari jendela akun di halaman awal.
+1. Pengguna membuka menu "Akun saya" pada dashboard, atau dari menu ikon akun di halaman awal.
 2. Pengguna mengubah nama atau email. Perubahan email meminta password saat ini.
 3. Pengguna mengganti password dengan mengisi password saat ini dan password baru. Sesi di perangkat lain berakhir; sesi ini tetap aktif.
 

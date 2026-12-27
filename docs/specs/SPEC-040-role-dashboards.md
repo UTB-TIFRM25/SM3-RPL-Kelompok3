@@ -25,7 +25,7 @@ Pengguna memakai satu form login dan sesi yang sama. Setelah autentikasi, seeker
 - UI route guard, loading/error/empty/success state, serta aksesibilitas dan layout responsif.
 
 ### Tidak termasuk
-- Moderasi listing (SPEC-050), audit dashboard, atau pengelolaan semua akun/role.
+- Moderasi listing (SPEC-050) serta pengelolaan semua akun dan riwayatnya (SPEC-100, SPEC-110).
 - Login/credential terpisah untuk admin dan owner, pendaftaran admin, atau perubahan mekanisme autentikasi.
 - Perubahan kebijakan verifikasi owner atau bukti apa yang harus diperiksa admin sebelum approval.
 
@@ -133,7 +133,7 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, hak akses, atau syarat 
 
 - Route guard frontend hanya meningkatkan UX; semua data dan aksi tetap harus dilindungi server-side.
 - Menampilkan data berlebihan di antrean admin meningkatkan paparan informasi pribadi; endpoint dibatasi ke field minimum yang disetujui.
-- Scope admin saat ini hanya persetujuan owner; jangan menganggap portal ini mencakup moderasi listing.
+- Menu admin lain diatur oleh spec-nya sendiri: moderasi listing (SPEC-050), Kelola user (SPEC-100), dan Riwayat akun (SPEC-110).
 
 ## Riwayat perubahan spec
 
@@ -151,5 +151,6 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, hak akses, atau syarat 
 | 1.0 | 2026-12-23 | Implementasi penolakan dan pengajuan ulang lulus tes API, UI, migration, dan E2E; seluruh acceptance criteria SPEC-040 terpenuhi. | QA |
 | 1.1 | 2026-12-23 | Tata letak dashboard admin menjadi sidebar + headbar + konten penuh; alasan penolakan diisi lewat pop-up; perbaikan link "Jelajahi kos" yang selalu kembali ke dashboard. | Klien (permintaan tata letak); perbaikan link menunggu review |
 | 1.2 | 2026-12-23 | Klien menerima amendment v1.1, termasuk perbaikan link "Jelajahi kos"; seluruh acceptance criteria memiliki bukti tes dan SPEC-040 ditandai Verified. | Klien |
-| 1.3 | 2026-12-23 | Desain ulang visual dashboard admin: banner rumah kos, antrean, panduan keputusan, sidebar terang, dan pop-up penolakan. | Klien (permintaan); hasil menunggu review |
-| 1.4 | 2026-12-23 | Desain ulang tampilan dan alur dashboard pemilik: kerangka bersama admin, gambar bangunan per listing, tiga bagian pengelolaan, daftar kesiapan, dan konfirmasi arsip. | Klien (permintaan); hasil menunggu review |
+| 1.3 | 2026-12-23 | Desain ulang visual dashboard admin: banner rumah kos, antrean, panduan keputusan, sidebar terang, dan pop-up penolakan. | Klien (permintaan); hasil diterima 2026-12-23 |
+| 1.4 | 2026-12-23 | Desain ulang tampilan dan alur dashboard pemilik: kerangka bersama admin, gambar bangunan per listing, tiga bagian pengelolaan, daftar kesiapan, dan konfirmasi arsip. | Klien (permintaan); hasil diterima 2026-12-23 |
+| 1.5 | 2026-12-27 | Batas scope dirujuk ke spec yang sudah tersedia; tanpa perubahan perilaku. | Penyelarasan dokumen |

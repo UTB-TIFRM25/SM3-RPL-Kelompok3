@@ -52,15 +52,16 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 
 ## Dependensi dan pertanyaan terbuka
 
-- SPEC-020, SPEC-030, dan SPEC-040 sudah tersedia; dashboard admin memiliki sidebar tempat menu moderasi dapat ditambahkan.
+- SPEC-020, SPEC-030, dan SPEC-040 sudah tersedia.
 - Kebijakan moderasi disetujui klien melalui DEC-012; data wajib mengikuti DEC-011.
 
 ### Keputusan yang diterapkan
 
-- **Checklist:** nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, dan minimal satu fasilitas diperiksa lagi oleh server saat menyetujui; foto disarankan.
+- **Checklist:** nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, minimal satu fasilitas, dan nomor WhatsApp (SPEC-080) diperiksa lagi oleh server saat menyetujui; foto disarankan.
 - **Alasan:** wajib untuk penolakan dan permintaan revisi, maksimal 500 karakter, terlihat oleh pemilik listing. Nama admin tidak dikirim ke pemilik.
 - **Tolak dan revisi:** keduanya dapat diperbaiki lalu diajukan ulang.
 - **Pembatalan:** semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan.
+- **Akun dihapus:** listing diarsipkan dan riwayat moderasinya tetap ada (SPEC-110).
 - **Riwayat:** disimpan di tabel `moderation_events` tanpa endpoint ubah/hapus. Masa retensi belum ditetapkan; data tidak dihapus otomatis.
 - **Perubahan kamar:** mengubah status kamar tidak membatalkan peninjauan yang sedang berjalan.
 
@@ -76,3 +77,4 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan kontrak awal | Menunggu review |
 | 0.2 | 2026-12-23 | Mencatat kondisi dependensi dan kode saat ini serta usulan keputusan moderasi; status tetap Blocked. | Menunggu persetujuan klien |
 | 1.0 | 2026-12-23 | Kebijakan DEC-012 dimasukkan, kontrak API dan conflict ditetapkan, lalu diimplementasikan. | Klien (DEC-012; hasil diterima 2026-12-27) |
+| 1.1 | 2026-12-27 | Checklist dan dampak penghapusan akun disesuaikan dengan aplikasi; tanpa perubahan perilaku. | Penyelarasan dokumen |

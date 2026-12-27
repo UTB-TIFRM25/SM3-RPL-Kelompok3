@@ -17,7 +17,7 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 
 ### Termasuk
 - Daftar publik, detail, kata kunci, filter harga/lokasi/fasilitas, sort yang didukung, pagination, empty/error/loading state, responsive UI, dan label waktu pembaruan jika datanya tersedia.
-- Hanya listing status `approved` dan memenuhi aturan publikasi yang boleh dibaca melalui endpoint publik.
+- Hanya listing status `approved` yang pemiliknya aktif (SPEC-100), atau data demo, yang boleh dibaca melalui endpoint publik.
 - Harga dikirim dalam IDR dengan periode eksplisit per listing (`day`, `week`, atau `month`); filter rentang hanya membandingkan listing pada periode yang dipilih.
 - Area dicari sebagai teks generik tanpa mengunci kota peluncuran; kata kunci cocok pada nama, area, dan nama fasilitas.
 - Sort yang didukung: `newest` (default), `price_asc`, dan `price_desc`; tie-breaker selalu ID agar urutan stabil.
@@ -41,7 +41,7 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 
 - Tautan ke `GET /properties`, `GET /properties/{propertyId}`, dan `GET /facilities` pada API Outline.
 - `GET /properties?q=&area=&min_price=&max_price=&price_period=&facility_ids=&sort=&page=&limit=`; `facility_ids` boleh diulang dan hasil harus memenuhi semua ID.
-- Respons daftar memiliki `data`, `pagination` (`page`, `limit`, `total`, `pages`); item memuat ID, nama, deskripsi ringkas, area/alamat, harga/currency/periode, ketersediaan, fasilitas, foto utama, updated time, dan `is_demo`.
+- Respons daftar memiliki `data`, `pagination` (`page`, `limit`, `total`, `pages`); item memuat ID, nama, deskripsi ringkas, area, harga/currency/periode, ketersediaan, fasilitas, foto utama, updated time, dan `is_demo`.
 - `GET /properties/{propertyId}` mengembalikan detail approved; non-approved dan ID tidak dikenal sama-sama menghasilkan `404`.
 - `GET /facilities` hanya mengembalikan fasilitas yang dipakai listing approved.
 - Parameter numerik invalid, halaman/limit di luar batas, periode/sort tak dikenal, atau facility ID invalid menghasilkan `422`.
@@ -69,7 +69,7 @@ Pengunjung membuka daftar, mengisi kata kunci dan filter, meninjau hasil/paginat
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-000 dan model data listing.
-- Keputusan bisnis kota peluncuran, daftar periode yang nantinya diizinkan, metode pencarian area formal, provider gambar, dan prioritas urutan masih terbuka; kontrak ini tidak mengunci jawabannya.
+- Keputusan bisnis kota peluncuran, daftar periode yang nantinya diizinkan, metode pencarian area formal, dan prioritas urutan masih terbuka; kontrak ini tidak mengunci jawabannya.
 - Pilihan default periode filter adalah `month` untuk pengalaman awal; pengguna dapat memilih periode lain yang tersedia pada hasil.
 
 ## Amendment v1.3–1.4 — desain halaman awal
@@ -79,7 +79,7 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 - [x] Hero dan panel pencarian memakai desain awal pilihan klien (foto ruangan, judul "Cari ruang untuk tumbuh.", kolom pencarian bergaris), sedangkan daftar kos dan bagian di bawahnya memakai desain baru.
 - [x] Kartu listing menampilkan harga dan jumlah kamar kosong; listing tanpa foto memakai ilustrasi dengan keterangan "Belum ada foto", baik di kartu maupun di dialog detail.
 - [x] Penjelasan cara kerja dan ajakan untuk pemilik kos hanya menyebut fitur yang tersedia.
-- [x] Header hanya berisi logo, akun, dan tombol dashboard atau "Pasang listing"; logo dan tautan lompat tidak memindahkan owner/admin yang sedang menjelajah ke dashboard.
+- [x] Header hanya berisi logo dan satu tombol: "Masuk" untuk pengunjung, atau ikon akun dengan menu untuk pengguna yang sudah masuk (v1.7–1.8). Logo dan tautan lompat tidak memindahkan owner/admin yang sedang menjelajah ke dashboard.
 - [x] Teks minimal 13px, termasuk di ponsel; tidak ada overflow pada lebar 1366, 900, 390, dan 320px.
 
 ## Risiko dan batasan
@@ -95,9 +95,10 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 | 1.0 | 2026-12-16 | Kriteria implementasi publik disepakati: query generik, periode per listing, filter AND, sort/pagination bounded, demo data eksplisit dev-only | Klien melalui permintaan implementasi SPEC-010 |
 | 1.1 | 2026-12-16 | Menambahkan Docker runtime config untuk API dan web serta ketentuan image publish | Klien |
 | 1.2 | 2026-12-17 | Semua acceptance criteria API, UI, container, dan aksesibilitas dasar diverifikasi | System analyst; workflow CI dikonfirmasi klien |
-| 1.3 | 2026-12-23 | Desain ulang halaman awal, kartu listing, dan dialog detail. | Klien (permintaan); hasil menunggu review |
-| 1.4 | 2026-12-23 | Hero dan panel pencarian kembali ke desain awal; ilustrasi listing tanpa foto juga tampil di dialog detail. | Klien (permintaan); hasil menunggu review |
-| 1.5 | 2026-12-27 | Perapian tampilan ponsel dan penggantian kontrol bawaan browser di seluruh aplikasi, termasuk dashboard; alur dan API tidak berubah. | Klien (permintaan); hasil menunggu review |
-| 1.6 | 2026-12-27 | Pop-up masuk dan daftar di beranda memakai tata letak berilustrasi yang sama dengan halaman masuk. | Klien (permintaan); hasil menunggu review |
-| 1.7 | 2026-12-27 | Tombol nama dan dashboard di header beranda digabung menjadi satu ikon akun dengan menu; pop-up akun dihapus. | Klien (permintaan); hasil menunggu review |
-| 1.8 | 2026-12-27 | Header untuk pengunjung yang belum masuk hanya berisi tombol Masuk. | Klien (permintaan); hasil menunggu review |
+| 1.3 | 2026-12-23 | Desain ulang halaman awal, kartu listing, dan dialog detail. | Klien (permintaan); hasil diterima 2026-12-23 |
+| 1.4 | 2026-12-23 | Hero dan panel pencarian kembali ke desain awal; ilustrasi listing tanpa foto juga tampil di dialog detail. | Klien (permintaan); hasil diterima 2026-12-23 |
+| 1.5 | 2026-12-27 | Perapian tampilan ponsel dan penggantian kontrol bawaan browser di seluruh aplikasi, termasuk dashboard; alur dan API tidak berubah. | Klien (permintaan); hasil diterima 2026-12-27 |
+| 1.6 | 2026-12-27 | Pop-up masuk dan daftar di beranda memakai tata letak berilustrasi yang sama dengan halaman masuk. | Klien (permintaan); hasil diterima 2026-12-27 |
+| 1.7 | 2026-12-27 | Tombol nama dan dashboard di header beranda digabung menjadi satu ikon akun dengan menu; pop-up akun dihapus. | Klien (permintaan); hasil diterima 2026-12-27 |
+| 1.8 | 2026-12-27 | Header untuk pengunjung yang belum masuk hanya berisi tombol Masuk. | Klien (permintaan); hasil diterima 2026-12-27 |
+| 1.9 | 2026-12-27 | Aturan tayang, isi respons daftar, dan header disesuaikan dengan aplikasi; tanpa perubahan perilaku. | Penyelarasan dokumen |

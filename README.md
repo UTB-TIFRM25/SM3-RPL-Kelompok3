@@ -13,9 +13,9 @@ Mempertemukan pencari kos dan pemilik kos melalui informasi kos yang lengkap dan
 | [01-product-requirements.md](docs/01-product-requirements.md)                         | PRD: tujuan, pengguna, ruang lingkup, kebutuhan, dan metrik keberhasilan |
 | [02-product-backlog.md](docs/02-product-backlog.md)                                   | Product Backlog terurut dengan user story dan acceptance criteria        |
 | [03-sprint-roadmap.md](docs/03-sprint-roadmap.md)                                     | Rencana awal empat sprint dan aktivitas Scrum                            |
-| [04-architecture-overview.md](docs/04-architecture-overview.md)                       | Gambaran arsitektur awal dan pertimbangan teknis                         |
-| [05-data-model.md](docs/05-data-model.md)                                             | Entitas data dan relasi awal                                             |
-| [06-api-outline.md](docs/06-api-outline.md)                                           | Kontrak API awal untuk diskusi tim                                       |
+| [04-architecture-overview.md](docs/04-architecture-overview.md)                       | Arsitektur, stack, keamanan, dan operasional                             |
+| [05-data-model.md](docs/05-data-model.md)                                             | Entitas data dan relasi                                                  |
+| [06-api-outline.md](docs/06-api-outline.md)                                           | Daftar endpoint, akses, dan aturan API                                   |
 | [07-quality-and-testing.md](docs/07-quality-and-testing.md)                           | Quality plan, strategi pengujian, dan Definition of Done                 |
 | [08-decisions-and-open-questions.md](docs/08-decisions-and-open-questions.md)         | Asumsi, keputusan yang perlu disepakati, risiko, dan pertanyaan terbuka  |
 | [09-uml-diagrams.md](docs/09-uml-diagrams.md)                                         | Use case, class, sequence, dan activity diagram untuk alur MVP           |
@@ -36,8 +36,8 @@ Instruksi kerja Copilot untuk workflow spec-first dan log wajib: [.github/copilo
 
 ## Status dokumen
 
-- Status: **MVP dalam pengembangan** — SPEC-000 sampai SPEC-050 dan SPEC-080 selesai; SPEC-090 (akun saya), SPEC-100 (kelola user), dan SPEC-110 (hapus akun dan riwayat) selesai; SPEC-060 dan SPEC-070 ditunda. Status terkini ada di [spec registry](docs/specs/README.md).
-- Diperbarui: 2026-12-23
+- Status: **fitur MVP selesai** — SPEC-000 sampai SPEC-050 dan SPEC-080 sampai SPEC-110 `Verified`; SPEC-060 (kesiapan publikasi) dan SPEC-070 (fitur lanjutan) ditunda. Status terkini ada di [spec registry](docs/specs/README.md).
+- Diperbarui: 2026-12-27
 - Dasar: materi presentasi “Aplikasi Kos-kosan Online — Metode Scrum”.
 - Catatan: detail teknis, kebijakan bisnis, dan angka target yang tidak disebutkan dalam presentasi ditulis sebagai usulan/asumsi, bukan keputusan final.
 
@@ -142,6 +142,14 @@ cd ../api
 uv run ruff check . && uv run pytest
 ```
 
+E2E Playwright menyalakan API dan web sendiri dengan database SQLite sementara:
+
+```bash
+cd apps/web
+npx playwright install chromium   # sekali saja
+npm run test:e2e
+```
+
 Migration check memakai database lokal yang sudah dinyalakan:
 
 ```bash
@@ -165,26 +173,31 @@ Jangan simpan PAT sebagai Actions variable atau di repository. Migration harus d
 
 Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau pada `environment:` di Compose, tanpa rebuild image:
 
-- API: `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
+- API:
+  - `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
+  - `KOSTARA_ENV`: tanpa nilai ini API memakai mode production dan cookie sesi hanya dikirim lewat HTTPS, sehingga login lewat HTTP biasa gagal. Isi `development` hanya untuk pemakaian lokal.
+  - `KOSTARA_TRUST_PROXY`: isi `true` hanya bila API berada di belakang proxy tepercaya, agar batas pendaftaran dihitung per alamat pengunjung.
 - Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
 
 Contoh Compose untuk deployment:
 
 ```yaml
 services:
-	api:
-		image: <username>/kostara-api:latest
-		environment:
-			DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-			PORT: "8000"
-	web:
-		image: <username>/kostara-web:latest
-		environment:
-			API_UPSTREAM: api:8000
-		ports:
-			- "80:80"
-		depends_on:
-			- api
+  api:
+    image: <username>/kostara-api:latest
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      KOSTARA_ENV: production
+      KOSTARA_TRUST_PROXY: "true"
+      PORT: "8000"
+  web:
+    image: <username>/kostara-web:latest
+    environment:
+      API_UPSTREAM: api:8000
+    ports:
+      - "80:80"
+    depends_on:
+      - api
 ```
 
 Simpan `DATABASE_URL` deployment di secret manager atau environment host; jangan commit nilai produksi ke file Compose.
@@ -204,6 +217,8 @@ Setelah migration selesai, buat admin pertama sekali saja dari `apps/api`. Masuk
 cd apps/api
 uv run python -m app.bootstrap_admin --name "Nama Admin" --email admin@example.com
 ```
+
+Akun berikutnya, termasuk admin lain, dibuat dari menu **Kelola user** di dashboard admin.
 
 ### Membuat akun development
 
