@@ -1,7 +1,7 @@
 # Roadmap Implementasi Kostara
 
-**Status:** aktif; fase 1–5 selesai; fase 6 (SPEC-050) menunggu review.
-**Tanggal diperbarui:** 2026-12-23
+**Status:** aktif; fase 1–6 selesai.
+**Tanggal diperbarui:** 2026-12-27
 **Acuan:** PRD, Product Backlog, Architecture Overview, Data Model, API Outline, dan Quality Plan.
 
 ## 1. Tujuan dan cara menggunakan dokumen
@@ -44,8 +44,7 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | Fase | Spec | Status |
 |---|---|---|
 | 1 | SPEC-000 | `Verified` |
-| 2–5 | SPEC-010, 020, 030, 040 | `Verified` |
-| 6 | SPEC-050 | `Implemented`; menunggu review |
+| 2–6 | SPEC-010, 020, 030, 040, 050 | `Verified` |
 | 7 | SPEC-060 | `Proposed` |
 | 8 | SPEC-070 | `Deferred` |
 
