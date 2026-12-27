@@ -2159,7 +2159,7 @@ export default function App() {
       )}
 
       <dialog
-        className="auth-dialog"
+        className={`auth-dialog${authUser ? "" : " auth-dialog-wide"}`}
         ref={authDialogRef}
         onCancel={() => authDialogRef.current?.close()}
         aria-labelledby="auth-title"
@@ -2185,7 +2185,12 @@ export default function App() {
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
           </div>
-        ) : isDiscoveryRoute && renderAuthForm("h2")}
+        ) : isDiscoveryRoute && (
+          <div className="auth-gate">
+            {renderAuthForm("h2")}
+            <div className="auth-scene"><KosStreet /></div>
+          </div>
+        )}
       </dialog>
 
       <dialog

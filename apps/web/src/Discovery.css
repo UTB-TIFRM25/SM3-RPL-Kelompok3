@@ -1310,6 +1310,14 @@ summary:focus-visible {
   color: var(--ink);
 }
 
+.auth-dialog-wide {
+  width: min(960px, calc(100% - 28px));
+}
+
+.auth-dialog .auth-gate {
+  border: 0;
+}
+
 .auth-dialog::backdrop {
   background: rgb(14 35 28 / 66%);
   backdrop-filter: blur(3px);
