@@ -100,3 +100,13 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 ### 2026-12-23 — Penerimaan klien (v1.4)
 
 - Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment desain halaman awal ditandai `Verified` dengan bukti tes pada entri di atas.
+
+### 2026-12-27 — Kontrol bertema dan perapian ponsel (amendment v1.5)
+
+- **Branch:** `spec/SPEC-010-ui-polish`; mencakup halaman publik serta dashboard SPEC-030, 040, 050, dan 080.
+- **Kontrol bawaan yang diganti:** empat dropdown (`Select.tsx`, dapat dipakai dengan keyboard), pesan validasi (`fieldErrors.ts`, berbahasa Indonesia), pemilih foto, radio, panah angka, warna isi otomatis, scrollbar, seleksi teks, sudut textarea, dan ikon tab.
+- **Ponsel:** tombol Dashboard tidak lagi dua baris; menu admin berdampingan; nama panjang dipotong tanpa mendorong tombol Keluar; area sentuh kolom harga menjadi 44px; kolom form 16px agar iPhone tidak memperbesar halaman.
+- **Area/file:** `apps/web/index.html`, `apps/web/src/{App.tsx,Select.tsx,fieldErrors.ts,favicon.svg,Discovery.css,App.test.tsx}`, `apps/web/e2e/owner-listings.spec.ts`.
+- **Validasi:** `npm test` 25 tes lulus; `npm run build` lulus; Playwright E2E 5 tes lulus. Data tiruan, 19 keadaan halaman pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Belum diuji:** Safari/iPhone dan Firefox; pemeriksaan memakai Chromium.
+- **Status:** Implemented; menunggu review klien.

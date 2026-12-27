@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
+import Select from "./Select";
+import { installFieldErrors } from "./fieldErrors";
 import "./Discovery.css";
 
 type PricePeriod = "day" | "week" | "month";
@@ -662,6 +664,8 @@ export default function App() {
       setOwnerListState("error");
     }
   }
+
+  useEffect(installFieldErrors, []);
 
   useEffect(() => {
     if (!isDiscoveryRoute) return;
@@ -1454,7 +1458,7 @@ export default function App() {
           <h1 id="dash-title">{title}</h1>
           <div className="dash-account">
             <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
-            <button type="button" onClick={() => openAuth("login")}><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span>{user.name}</button>
+            <button type="button" onClick={() => openAuth("login")}><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span><span className="dash-user-name">{user.name}</span></button>
             <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
           </div>
         </header>
@@ -1652,7 +1656,7 @@ export default function App() {
               </label>
               <div className="owner-contact is-wide">
                 <label htmlFor="contact-phone">Nomor WhatsApp <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></label>
-                <input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={ownerForm.contact_phone} onChange={(event) => setOwnerForm({ ...ownerForm, contact_phone: event.target.value })} placeholder="0812 3456 7890" maxLength={30} pattern="\s*(\+?62|0)[\s\-]*8[\d\s\-]{8,18}" title="Nomor seluler Indonesia, misalnya 0812 3456 7890" aria-describedby="contact-hint" />
+                <input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={ownerForm.contact_phone} onChange={(event) => setOwnerForm({ ...ownerForm, contact_phone: event.target.value })} placeholder="0812 3456 7890" maxLength={30} pattern="\s*(\+?62|0)[\s\-]*8[\d\s\-]{8,18}" data-error="Tulis nomor seluler Indonesia, misalnya 0812 3456 7890." aria-describedby="contact-hint" />
                 <p id="contact-hint">Pencari yang sudah masuk bisa melihat nomor ini dan menghubungimu lewat WhatsApp.</p>
               </div>
               {!property && (
@@ -1661,15 +1665,13 @@ export default function App() {
                     <input value={ownerForm.room_type_name} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_name: event.target.value })} maxLength={100} required />
                   </label>
                   <label>Harga tipe kamar (IDR)
-                    <input type="number" min="0" value={ownerForm.room_type_price} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_price: event.target.value })} required />
+                    <input type="number" inputMode="numeric" min="0" value={ownerForm.room_type_price} onChange={(event) => setOwnerForm({ ...ownerForm, room_type_price: event.target.value })} required />
                   </label>
                 </>
               )}
-              <label>Periode harga
-                <select value={ownerForm.price_period} onChange={(event) => setOwnerForm({ ...ownerForm, price_period: event.target.value as PricePeriod })}>
-                  <option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option>
-                </select>
-              </label>
+              <div className="owner-field"><span aria-hidden="true">Periode harga</span>
+                <Select label="Periode harga" value={ownerForm.price_period} options={[["day", "Per hari"], ["week", "Per minggu"], ["month", "Per bulan"]]} onChange={(price_period) => setOwnerForm({ ...ownerForm, price_period })} />
+              </div>
               <fieldset className="owner-facilities is-wide">
                 <legend>Fasilitas <span className="owner-optional">(minimal satu sebelum dikirim untuk ditinjau)</span></legend>
                 {facilityCatalogState === "loading" ? <p role="status">Memuat fasilitas...</p>
@@ -1705,7 +1707,7 @@ export default function App() {
                     <section className="owner-type" key={roomType.id} aria-label={`Tipe ${roomType.name}`}>
                       <form className="owner-inline-form" onSubmit={(event) => void saveRoomType(event, roomType.id)}>
                         <label>Tipe kamar<input name="name" defaultValue={roomType.name} maxLength={100} required /></label>
-                        <label>Harga per {PERIOD_LABELS[property.price_period]} (IDR)<input name="price_amount" type="number" min="0" defaultValue={roomType.price_amount} required /></label>
+                        <label>Harga per {PERIOD_LABELS[property.price_period]} (IDR)<input name="price_amount" type="number" inputMode="numeric" min="0" defaultValue={roomType.price_amount} required /></label>
                         <button type="submit" className="dash-button dash-button-outline" disabled={ownerLoading}>Simpan tipe</button>
                       </form>
                       {roomType.rooms.length > 0 && (
@@ -1714,9 +1716,7 @@ export default function App() {
                             <li key={room.id}>
                               <span className={`room-swatch is-${room.availability_status}`} aria-hidden="true" />
                               <strong>{room.label}</strong>
-                              <select aria-label={`Status ${room.label}`} value={room.availability_status} onChange={(event) => void changeRoomStatus(room.id, event.target.value)}>
-                                {Object.entries(ROOM_LABELS).map(([status, label]) => <option value={status} key={status}>{label}</option>)}
-                              </select>
+                              <Select label={`Status ${room.label}`} className="is-end" value={room.availability_status} options={Object.entries(ROOM_LABELS)} onChange={(status) => void changeRoomStatus(room.id, status)} />
                             </li>
                           ))}
                         </ul>
@@ -1731,7 +1731,7 @@ export default function App() {
                     <h3 id="owner-new-type">Punya tipe kamar lain?</h3>
                     <form className="owner-inline-form" onSubmit={(event) => void createRoomType(event)}>
                       <label>Tipe kamar baru<input value={newRoomTypeName} onChange={(event) => setNewRoomTypeName(event.target.value)} maxLength={100} required /></label>
-                      <label>Harga (IDR)<input type="number" min="0" value={newRoomTypePrice} onChange={(event) => setNewRoomTypePrice(event.target.value)} required /></label>
+                      <label>Harga (IDR)<input type="number" inputMode="numeric" min="0" value={newRoomTypePrice} onChange={(event) => setNewRoomTypePrice(event.target.value)} required /></label>
                       <button type="submit" className="dash-button dash-button-outline" disabled={ownerLoading}>Tambah tipe</button>
                     </form>
                   </section>
@@ -1751,10 +1751,16 @@ export default function App() {
                   )}
                   {property.photos.length < 10 && (
                     <form className="owner-form" onSubmit={(event) => void uploadOwnerPhoto(event)}>
-                      <label>Unggah foto (JPEG, PNG, atau WebP, maks. 10 MB)
-                        <input id="owner-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
-                      </label>
-                      <label><span>Teks alternatif <span className="owner-optional">(opsional, menjelaskan isi foto)</span></span>
+                      <div className="owner-field is-wide">
+                        <label htmlFor="owner-photo-file">Unggah foto (JPEG, PNG, atau WebP, maks. 10 MB)</label>
+                        {/* The invisible input covers the box, so clicking and dropping a file both keep working. */}
+                        <div className="file-picker">
+                          <span className="dash-button dash-button-outline" aria-hidden="true">Pilih foto</span>
+                          <span id="owner-photo-name">{photoFile?.name ?? "Belum ada foto dipilih"}</span>
+                          <input id="owner-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="owner-photo-name" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
+                        </div>
+                      </div>
+                      <label className="is-wide"><span>Teks alternatif <span className="owner-optional">(opsional, menjelaskan isi foto)</span></span>
                         <input value={photoAlt} onChange={(event) => setPhotoAlt(event.target.value)} maxLength={240} />
                       </label>
                       <button type="submit" className="dash-button dash-button-primary" disabled={ownerLoading || !photoFile}>Simpan foto</button>
@@ -1940,8 +1946,8 @@ export default function App() {
             {authUser
               ? <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
               : <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>Masuk</button>}
-            {authUser?.role === "owner" && <Link className="dash-button dash-button-primary" to="/owner">Dashboard pemilik</Link>}
-            {authUser?.role === "admin" && <Link className="dash-button dash-button-primary" to="/admin">Dashboard admin</Link>}
+            {authUser?.role === "owner" && <Link className="dash-button dash-button-primary" to="/owner">Dashboard<span className="header-role"> pemilik</span></Link>}
+            {authUser?.role === "admin" && <Link className="dash-button dash-button-primary" to="/admin">Dashboard<span className="header-role"> admin</span></Link>}
             {!authUser && <button type="button" className="dash-button dash-button-outline" onClick={() => openAuth("register", "owner")}>Pasang listing</button>}
           </div>
         </div>
@@ -1980,9 +1986,7 @@ export default function App() {
                   <input id="min-price" inputMode="numeric" type="number" min="0" value={formMinPrice} onChange={(event) => setFormMinPrice(event.target.value)} placeholder="Min" />
                   <span aria-hidden="true">—</span>
                   <input aria-label="Harga maksimal" inputMode="numeric" type="number" min="0" value={formMaxPrice} onChange={(event) => setFormMaxPrice(event.target.value)} placeholder="Maks" />
-                  <select aria-label="Periode harga" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value as PricePeriod)}>
-                    <option value="day">/ hari</option><option value="week">/ minggu</option><option value="month">/ bulan</option>
-                  </select>
+                  <Select label="Periode harga" className="is-end" value={formPeriod} options={[["day", "/ hari"], ["week", "/ minggu"], ["month", "/ bulan"]]} onChange={setFormPeriod} />
                 </div>
               </div>
               <button className="search-submit" type="submit"><Icon name="search" size={18} /><span>Cari kos</span></button>
@@ -2004,15 +2008,12 @@ export default function App() {
         <section className="results-section" id="listing-results" tabIndex={-1} aria-labelledby="results-title">
           <div className="results-topline">
             <h2 id="results-title">Pilihan kos{results && <span>{results.pagination.total} tempat</span>}</h2>
-            <label className="sort-select">Urutkan
-              <select aria-label="Urutkan hasil" value={selectedSort} onChange={(event) => updateParams((params) => {
-                const sort = event.target.value as SortOrder;
+            <div className="sort-select"><span aria-hidden="true">Urutkan</span>
+              <Select label="Urutkan hasil" className="is-end" value={selectedSort} options={[["newest", "Terbaru"], ["price_asc", "Harga terendah"], ["price_desc", "Harga tertinggi"]]} onChange={(sort) => updateParams((params) => {
                 params.set("sort", sort);
                 if (sort !== "newest" && !params.has("price_period")) params.set("price_period", formPeriod);
-              })}>
-                <option value="newest">Terbaru</option><option value="price_asc">Harga terendah</option><option value="price_desc">Harga tertinggi</option>
-              </select>
-            </label>
+              })} />
+            </div>
           </div>
 
           {apiState === "error" && (

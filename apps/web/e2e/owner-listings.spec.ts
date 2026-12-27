@@ -55,13 +55,15 @@ test("owner creates, edits, uploads, repairs validation, and submits a listing",
   await page.getByRole("button", { name: "Tambah kamar" }).click();
   await expect(page.getByText("E2E-01")).toBeVisible();
   await expect(page.locator(".kos-window")).toHaveCount(1);
-  await page.getByLabel("Status E2E-01").selectOption("occupied");
+  await page.getByRole("combobox", { name: "Status E2E-01" }).click();
+  await page.getByRole("option", { name: "Terisi" }).click();
   await expect(page.locator(".kos-window.is-occupied")).toHaveCount(1);
   await expect(submitButton).toBeDisabled();
   await page.getByRole("button", { name: /Nomor WhatsApp/ }).click();
   await page.getByLabel(/Nomor WhatsApp/).fill("0812");
   await page.getByRole("button", { name: "Simpan listing" }).click();
   expect(await page.getByLabel(/Nomor WhatsApp/).evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
+  await expect(page.getByText("Tulis nomor seluler Indonesia, misalnya 0812 3456 7890.")).toBeVisible();
   await page.getByLabel(/Nomor WhatsApp/).fill("+62 812-3456-7890");
   await page.getByRole("button", { name: /Minimal satu fasilitas/ }).click();
   await page.getByRole("checkbox", { name: "Dapur bersama" }).check();
