@@ -1,6 +1,6 @@
 # SPEC-100 — Kelola User
 
-**Status:** Ready
+**Status:** Implemented — menunggu review klien
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -29,7 +29,7 @@ Admin dapat mengelola akun dari dashboard tanpa menjalankan perintah di server.
 
 - Role: `seeker`, `owner`, `admin`. Selalu ada minimal satu admin aktif; admin terakhir tidak dapat dicabut atau dinonaktifkan.
 - Admin tidak mengubah akunnya sendiri dari halaman ini; pakai "Akun saya" (SPEC-090).
-- Tindakan bersamaan antar-admin dikunci agar aturan admin terakhir tetap berlaku.
+- Admin terakhir terlindungi karena admin tidak dapat mengubah akunnya sendiri. Tindakan bersamaan antar-admin dikunci, dan akses pelaku diperiksa lagi setelah kunci didapat.
 - Mengganti role akun `pending_owner` atau `rejected` membuatnya aktif. Persetujuan pemilik tetap melalui antrean SPEC-040.
 - Hanya akun aktif yang dapat dinonaktifkan. Semua sesinya berakhir.
 - Listing milik akun yang nonaktif atau bukan lagi pemilik tidak tampil di publik, dan tampil kembali bila aksesnya dipulihkan.
@@ -40,15 +40,16 @@ Admin dapat mengelola akun dari dashboard tanpa menjalankan perintah di server.
 ## Kontrak API / integrasi
 
 - `GET /admin/accounts` (`q`, `role`, `status`, `page`, `limit`), `POST /admin/accounts`, `PATCH /admin/accounts/{id}`, `POST /admin/accounts/{id}/reset-password`.
-- `403` bukan admin, `404` akun tidak ada, `409` akun sendiri, admin terakhir, atau email terpakai.
+- `GET` mengembalikan `role_counts` (mengikuti `q` dan `status`) dan `live_listings` per akun. `PATCH` hanya mengubah field yang dikirim: `name`, `email`, `role`, `status` (`active` atau `disabled`).
+- `403` bukan admin atau password sementara belum diganti, `404` akun tidak ada, `409` akun sendiri, email terpakai, atau perubahan status yang tidak diizinkan.
 
 ## Acceptance criteria
 
-- [ ] Pencarian, filter, dan halaman menampilkan akun yang tepat; role lain ditolak API.
-- [ ] Akun baru dan akun yang direset wajib mengganti password sebelum memakai endpoint lain.
-- [ ] Admin aktif terakhir tidak dapat kehilangan akses, termasuk saat dua admin bertindak bersamaan.
-- [ ] Akun nonaktif langsung kehilangan akses dan listingnya hilang dari publik sampai diaktifkan.
-- [ ] Setiap tindakan tercatat tanpa password.
+- [x] Pencarian, filter, dan halaman menampilkan akun yang tepat; role lain ditolak API.
+- [x] Akun baru dan akun yang direset wajib mengganti password sebelum memakai endpoint lain.
+- [x] Admin aktif terakhir tidak dapat kehilangan akses, termasuk saat dua admin bertindak bersamaan.
+- [x] Akun nonaktif langsung kehilangan akses dan listingnya hilang dari publik sampai diaktifkan.
+- [x] Setiap tindakan tercatat tanpa password.
 
 ## Rencana validasi
 
@@ -67,3 +68,4 @@ Admin dapat mengelola akun dari dashboard tanpa menjalankan perintah di server.
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 1.0 | 2026-12-27 | Scope awal; dipecah dari permintaan manajemen user. | Klien (DEC-015) |
+| 1.1 | 2026-12-27 | Implementasi; kontrak API diperjelas dan aturan admin terakhir disederhanakan. | Menunggu review klien |

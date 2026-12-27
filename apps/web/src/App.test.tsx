@@ -733,6 +733,84 @@ describe("Kostara foundation page", () => {
     ]);
   });
 
+  it("creates, disables, and filters accounts from the user management page", async () => {
+    const owner = { id: 7, name: "Rani", email: "rani@example.com", role: "owner", status: "active", must_change_password: false, live_listings: 2 };
+    const sent: unknown[] = [];
+    const lists: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: true, json: async () => ({ id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", status: "active" }) };
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "token" }) };
+      if (init?.method) {
+        sent.push([init.method, url, init.body && JSON.parse(String(init.body))]);
+        if (sent.length === 1) return { ok: false, json: async () => ({ detail: "Email already registered" }) };
+        if (init.method === "POST") return { ok: true, json: async () => ({ user: { ...owner, id: 8, name: "Sari", email: "sari@example.com" }, temporary_password: "abcd-efgh-jkmn-pqrs" }) };
+        return { ok: true, json: async () => ({ ...owner, status: "disabled" }) };
+      }
+      if (url.startsWith("/api/admin/accounts")) {
+        lists.push(url);
+        return { ok: true, json: async () => ({ data: [owner, { ...owner, id: 1, name: "Admin Kostara", email: "admin@example.com", role: "admin", live_listings: 0 }], role_counts: { seeker: 4, owner: 1, admin: 1 }, pagination: { page: 1, limit: 20, total: 6, pages: 1 } }) };
+      }
+      if (url.startsWith("/api/admin/properties")) return { ok: true, json: async () => ({ data: [], pagination: { page: 1, limit: 1, total: 0, pages: 0 } }) };
+      return { ok: true, json: async () => [] };
+    }));
+    const user = userEvent.setup();
+    renderApp("/admin/users");
+
+    expect(await screen.findByRole("link", { name: "Akunmu" })).toHaveAttribute("href", "/akun");
+    expect(screen.queryByRole("button", { name: "Kelola Admin Kostara" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Buat akun" }));
+    const dialog = screen.getByRole("dialog", { name: "Buat akun" });
+    await user.type(within(dialog).getByLabelText("Nama"), "Sari");
+    await user.type(within(dialog).getByLabelText("Email"), "sari@example.com");
+    await user.click(within(dialog).getByRole("radio", { name: /Pemilik/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Buat akun" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Email ini sudah dipakai akun lain.");
+    expect(within(dialog).getByLabelText("Nama")).toHaveValue("Sari");
+    await user.click(within(dialog).getByRole("button", { name: "Buat akun" }));
+    expect(await screen.findByText("abcd-efgh-jkmn-pqrs")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sudah saya catat" }));
+    expect(screen.queryByText("abcd-efgh-jkmn-pqrs")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Kelola Rani" }));
+    await user.click(screen.getByRole("radio", { name: /Pencari/ }));
+    expect(screen.getByText("2 listing yang tayang akan hilang dari pencarian.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nonaktifkan akun" }));
+    await user.click(screen.getByRole("button", { name: "Nonaktifkan" }));
+    expect(await screen.findByText("Akun Rani dinonaktifkan.")).toBeInTheDocument();
+    const body = { name: "Sari", email: "sari@example.com", role: "owner" };
+    expect(sent).toEqual([
+      ["POST", "/api/admin/accounts", body],
+      ["POST", "/api/admin/accounts", body],
+      ["PATCH", "/api/admin/accounts/7", { status: "disabled" }],
+    ]);
+
+    await user.click(screen.getByRole("link", { name: /Pemilik/ }));
+    await user.type(screen.getByRole("searchbox"), "rani{Enter}");
+    await vi.waitFor(() => expect(lists.at(-1)).toBe("/api/admin/accounts?q=rani&role=owner&page=1"));
+  });
+
+  it("asks for a new password before opening anything after a temporary password", async () => {
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      requested.push(url);
+      if (url === "/api/users/me") return { ok: true, json: async () => ({ id: 4, name: "Rani", email: "rani@example.com", role: "owner", status: "active", must_change_password: true }) };
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "token" }) };
+      return { ok: true, json: async () => url === "/api/owner/properties" ? [] : null };
+    }));
+    const user = userEvent.setup();
+    renderApp("/owner");
+
+    expect(await screen.findByRole("heading", { name: "Buat password baru" })).toBeInTheDocument();
+    expect(requested).not.toContain("/api/owner/properties");
+    await user.type(screen.getByLabelText("Password sementara"), "abcd-efgh-jkmn-pqrs");
+    await user.type(screen.getByLabelText("Password baru"), "password-milik-rani");
+    await user.click(screen.getByRole("button", { name: "Ganti password" }));
+    expect(await screen.findByRole("heading", { name: "Listing saya" })).toBeInTheDocument();
+    expect(requested).toContain("/api/owner/properties");
+  });
+
   it("does not render a dashboard or request admin data for anonymous visitors", async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

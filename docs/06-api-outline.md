@@ -25,7 +25,13 @@ Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx 
 | GET | `/admin/users?role=owner&status=pending_owner` | Admin | Mengembalikan akun owner pending dengan field `id`, `name`, `email`, `status` |
 | POST | `/admin/users/{userId}/approve-owner` | Admin | Mengaktifkan akun pemilik pending |
 | POST | `/admin/users/{userId}/reject-owner` | Admin | Menolak owner pending; alasan opsional, maksimal 500 karakter |
+| GET | `/admin/accounts` | Admin | Daftar akun; `q`, `role`, `status`, `page`, `limit`; menyertakan jumlah per role |
+| POST | `/admin/accounts` | Admin | Membuat akun aktif; password sementara dikembalikan satu kali |
+| PATCH | `/admin/accounts/{userId}` | Admin; bukan akun sendiri | Mengubah nama, email, role, atau status `active`/`disabled` |
+| POST | `/admin/accounts/{userId}/reset-password` | Admin; bukan akun sendiri | Membuat password sementara dan mengakhiri semua sesi akun |
 | POST | `/owner/account/resubmit` | Owner rejected | Secara atomik memperbarui nama/email dan mengirim ulang; perubahan email memerlukan password saat ini |
+
+Akun dengan `must_change_password` hanya dapat memakai `GET /users/me`, `GET /auth/csrf`, `POST /auth/logout`, dan `POST /users/me/password`; endpoint lain yang memerlukan login memberi `403`.
 
 Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Login/register diberi rate limit.
 
@@ -47,7 +53,7 @@ Parameter pencarian:
 
 Jangan menerima nama kolom SQL mentah dari parameter `sort`.
 
-Endpoint publik hanya membaca listing berstatus `approved`. Detail listing dengan status lain dan ID yang tidak dikenal sama-sama memberi `404`. Katalog fasilitas hanya berisi fasilitas yang dipakai listing approved. Listing dengan `is_demo=true` harus ditampilkan sebagai data contoh dan hanya boleh dibuat eksplisit pada environment development.
+Endpoint publik hanya membaca listing berstatus `approved` yang pemiliknya aktif, atau data demo tanpa pemilik. Detail listing dengan status lain dan ID yang tidak dikenal sama-sama memberi `404`. Katalog fasilitas hanya berisi fasilitas yang dipakai listing approved. Listing dengan `is_demo=true` harus ditampilkan sebagai data contoh dan hanya boleh dibuat eksplisit pada environment development.
 
 Harga publik daftar menampilkan harga terendah per properti beserta periode properti. `price_asc`/`price_desc` mencocokkan harga tipe kamar dengan `price_period` yang dipilih; API tidak menggandakan satu properti bila beberapa tipe kamar cocok. Jumlah tersedia dihitung dari kamar fisik berstatus `available`, dan respons detail mengagregasikannya per tipe tanpa mengekspos label kamar individual. Alamat lengkap dan `contact_phone` tidak muncul pada daftar atau respons anonim; `has_contact` pada detail menandai apakah nomor tersedia.
 

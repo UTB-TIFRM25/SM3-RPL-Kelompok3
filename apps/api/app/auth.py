@@ -105,6 +105,33 @@ class ProfileUpdate(BaseModel):
         return value.strip().lower() if value else None
 
 
+class AccountCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    role: Literal["seeker", "owner", "admin"]
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("name is required")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class AccountUpdate(AccountCreate):
+    # Left out means unchanged; an explicit null is still refused.
+    name: str = Field(default=None, min_length=1, max_length=120)
+    email: EmailStr = None
+    role: Literal["seeker", "owner", "admin"] = None
+    status: Literal["active", "disabled"] = None
+
+
 class PasswordChange(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=12, max_length=128)
@@ -112,6 +139,12 @@ class PasswordChange(BaseModel):
 
 def hash_password(password: str) -> str:
     return PASSWORD_HASHER.hash(password)
+
+
+def temporary_password() -> str:
+    # No look-alike characters: an admin may have to read this out loud.
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(4))
 
 
 def verify_password(password: str, stored_hash: str | None) -> bool:
