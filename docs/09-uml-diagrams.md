@@ -2,7 +2,7 @@
 
 Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan empat tipe diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
 
-> **Kondisi 2026-12-23:** alur registrasi/login, pencarian, dan pengelolaan listing, dan moderasi admin sudah diimplementasikan. Menghubungi pemilik (UC6) masih rancangan.
+> **Kondisi 2026-12-23:** alur registrasi/login, pencarian, pengelolaan listing, moderasi admin, dan kontak pemilik lewat WhatsApp sudah diimplementasikan.
 
 ## 1. Use Case Diagram
 
@@ -431,7 +431,7 @@ flowchart TD
 - Ada jalur khusus untuk error request, daftar kosong, hasil pencarian kosong, dan parameter tidak valid. Keempat kondisi ini penting agar pengguna tidak melihat halaman kosong tanpa informasi.
 - Setelah pengguna memilih listing, backend tetap memeriksa status publik. Pemeriksaan kedua mencegah listing yang berubah status atau tidak berwenang tetap tampil melalui URL langsung.
 - Detail kos memuat informasi utama: nama, deskripsi, harga, fasilitas, foto, lokasi, ketersediaan, dan waktu pembaruan jika tersedia.
-- Kanal kontak dibuat sebagai langkah terpisah karena keputusan produk belum final: dapat berupa nomor/link eksternal atau chat internal.
+- Kanal kontak adalah WhatsApp dan hanya terlihat setelah masuk (DEC-013).
 
 ## 8. Activity Diagram — Pemilik Mengelola Listing
 

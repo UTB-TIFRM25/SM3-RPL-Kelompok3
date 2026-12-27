@@ -35,7 +35,7 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
     };
     const facilities = (await (await fetch("/api/owner/facilities")).json()).data;
     const created = await send("", {
-      name, description: "Kamar terang", area: "Dago", price_period: "month",
+      name, description: "Kamar terang", area: "Dago", contact_phone: "0812-3456-7890", price_period: "month",
       room_types: [{ name: "Standard", price_amount: 1200000 }], facility_ids: [facilities[0].id],
     });
     await send(`/${created.id}/rooms`, { room_type_id: created.room_types[0].id, label: "M-01" });
@@ -49,6 +49,19 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
   await admin.getByRole("button", { name: "Setujui dan tayangkan" }).click();
   await expect(admin.getByRole("status")).toContainText("sudah tayang");
   expect(await isPublic(admin)).toBe(true);
+
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto("/");
+  await visitor.getByRole("button", { name: listing }).click();
+  await visitor.getByRole("button", { name: "Masuk untuk menghubungi" }).click();
+  await visitor.getByLabel("Email").fill("spec050-owner-e2e@example.com");
+  await visitor.getByLabel("Password").fill("spec050-e2e-owner-password");
+  await visitor.locator(".auth-submit").click();
+  await expect(visitor.getByRole("link", { name: "Tanya lewat WhatsApp" })).toHaveAttribute(
+    "href",
+    /^https:\/\/wa\.me\/6281234567890\?text=/,
+  );
+  await expect(visitor).toHaveURL("/");
 
   await admin.getByRole("button", { name: "Turunkan listing" }).click();
   const dialog = admin.getByRole("dialog");

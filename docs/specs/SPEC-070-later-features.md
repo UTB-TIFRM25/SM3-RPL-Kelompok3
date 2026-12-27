@@ -12,7 +12,7 @@ Mengelompokkan peta/jarak, komunikasi, dan ulasan sebagai pilihan setelah MVP, m
 ## Scope kandidat
 
 - Peta dan jarak ke kampus (KOS-014–015): butuh provider, sumber koordinat, definisi jarak rute vs garis lurus, privasi, biaya, dan fallback.
-- Kontak/chat (KOS-016): klien memilih tautan/nomor eksternal atau chat internal. Chat internal memerlukan spec terpisah untuk anggota percakapan, abuse/report, retensi, dan notifikasi.
+- Chat (KOS-016): kontak WhatsApp sudah dipisahkan ke [SPEC-080](SPEC-080-owner-contact.md). Chat internal memerlukan spec terpisah untuk anggota percakapan, abuse/report, retensi, dan notifikasi.
 - Ulasan/rating (KOS-017–018): butuh kebijakan kelayakan penghuni, anti-duplikasi, moderasi, pelaporan, dan retensi.
 
 ## Acceptance gate sebelum dipecah

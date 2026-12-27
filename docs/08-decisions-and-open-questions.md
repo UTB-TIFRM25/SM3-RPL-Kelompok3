@@ -24,7 +24,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 7. [Diputuskan DEC-005/006] Status kamar adalah available, occupied, maintenance, needs_reconciliation, atau retired.
 8. [Diputuskan DEC-011/012] Checklist dan aturan keputusan admin diterapkan pada SPEC-050.
 9. [Diputuskan DEC-005/006] Edit konten/harga/foto/tipe pada listing approved masuk review ulang dan listing disembunyikan; perubahan inventaris saja tidak.
-10. Bagaimana pencari dapat menghubungi pemilik pada MVP: nomor/tautan kontak atau chat internal?
+10. [Diputuskan DEC-013] Pencari menghubungi pemilik lewat WhatsApp; nomor terlihat setelah masuk.
 11. Apakah ulasan hanya boleh dibuat oleh penghuni terverifikasi?
 12. Apakah ada fitur pelaporan listing dan proses penanganannya?
 13. Apakah ada pembayaran/booking di fase berikutnya?
@@ -48,6 +48,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-013 | 2026-12-27 | Pencari menghubungi pemilik lewat tombol WhatsApp; satu nomor per listing; nomor hanya terlihat oleh pengguna yang sudah masuk. Chat internal tetap ditunda. | Memberi jalur kontak sebelum pilot tanpa membangun chat, dan membatasi penyebaran nomor. | Klien | SPEC-080 dipisahkan dari SPEC-070; migration `0008_property_contact`. |
 | DEC-012 | 2026-12-23 | Kebijakan moderasi SPEC-050: tolak dan minta revisi wajib beralasan (maks. 500 karakter, terlihat oleh pemilik listing); keduanya dapat diperbaiki dan diajukan ulang; semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan. | Memberi pemilik jalur koreksi dan memungkinkan admin menarik listing bermasalah. | Klien | SPEC-050 diperbarui menjadi Ready pada branch-nya sendiri setelah amendment SPEC-030 merge. |
 | DEC-011 | 2026-12-23 | Fasilitas dipilih dari katalog tetap berisi sepuluh nama; minimal satu fasilitas wajib sebelum listing dikirim untuk ditinjau, foto tetap opsional. | Memenuhi aturan PRD dan menjaga filter pencarian konsisten. | Klien | SPEC-030 v1.0; migration `0006_facility_catalog`, API, dan form pemilik. |
 | DEC-010 | 2026-12-23 | Admin dapat menolak akun owner pending dengan alasan opsional (maks. 500 karakter). Akun rejected tetap dapat login, melihat alasan, memperbarui nama/email, lalu mengirim ulang setelah minimal satu perubahan dalam satu aksi atomik. Perubahan email meminta password saat ini tetapi tidak memerlukan verifikasi alamat baru. Pengajuan ulang menghapus alasan terakhir; riwayat atau snapshot profil tidak disimpan. | Memberi pemilik jalur koreksi yang dapat dilakukan sendiri, menjaga integritas sesi saat email login berubah, dan membatasi data alasan yang disimpan. | Klien | SPEC-040 v0.9 disetujui; status akun dan alasan memerlukan migration, approval UI/API mendapatkan aksi reject, dan owner memperoleh alur pengajuan ulang atomik. |
@@ -73,5 +74,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Putuskan kanal kontak pemilik (pertanyaan produk 10).
+1. Review, merge, dan deploy SPEC-080.
 2. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.

@@ -248,6 +248,8 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                     summary.model_dump()
                     | {"address_text": property_record.address_text if user else None}
                 ),
+                has_contact=property_record.contact_phone is not None,
+                contact_phone=property_record.contact_phone if user else None,
                 photos=[
                     {
                         "url": app.state.photo_storage.read_url(photo.storage_key),
@@ -776,6 +778,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 description=payload.description,
                 area=payload.area,
                 address_text=payload.address_text,
+                contact_phone=payload.contact_phone,
                 price_amount=min(room_type.price_amount for room_type in payload.room_types),
                 price_period=payload.price_period,
                 status="draft",
@@ -799,6 +802,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                         "description",
                         "area",
                         "address_text",
+                        "contact_phone",
                         "price_period",
                         "room_types",
                         "facilities",
@@ -832,12 +836,17 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             changed_fields = [
                 field for field, value in fields.items() if getattr(property_record, field) != value
             ]
+            submitted = property_record.status in {"pending_review", "approved"}
+            if submitted and "contact_phone" in changed_fields and not fields["contact_phone"]:
+                raise HTTPException(
+                    status_code=422, detail="Submitted listings need a WhatsApp number"
+                )
             for field in changed_fields:
                 setattr(property_record, field, fields[field])
             if facility_ids is not None and set(facility_ids) != {
                 facility.id for facility in property_record.facilities
             }:
-                if not facility_ids and property_record.status in {"pending_review", "approved"}:
+                if not facility_ids and submitted:
                     raise HTTPException(
                         status_code=422, detail="Submitted listings need at least one facility"
                     )
@@ -1354,6 +1363,8 @@ def _require_reviewable(session: Session, property_record: Property) -> None:
             status_code=422,
             detail="Add a priced room type and at least one reconciled room before review",
         )
+    if not property_record.contact_phone:
+        raise HTTPException(status_code=422, detail="Add a WhatsApp number before review")
     if not property_record.facilities:
         raise HTTPException(
             status_code=422, detail="Select at least one facility before review"
@@ -1464,6 +1475,7 @@ def _owner_property_payload(session: Session, property_record: Property) -> dict
         "description": property_record.description,
         "area": property_record.area,
         "address_text": property_record.address_text,
+        "contact_phone": property_record.contact_phone,
         "price_amount": property_record.price_amount,
         "price_period": property_record.price_period,
         "status": property_record.status,

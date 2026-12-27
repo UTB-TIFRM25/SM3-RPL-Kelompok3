@@ -39,20 +39,17 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 
 **Urutan penyesuaian:** jika keputusan autentikasi/storage belum siap, pekerjaan terkait ditahan; pekerjaan yang tidak bergantung padanya boleh maju. Peta, chat internal, ulasan, dan pembayaran bukan prasyarat pilot MVP.
 
-### Kondisi per 2026-12-23
+### Kondisi per 2026-12-27
 
 | Fase | Spec | Status |
 |---|---|---|
 | 1 | SPEC-000 | `Verified` |
 | 2–6 | SPEC-010, 020, 030, 040, 050 | `Verified` |
+| 6b | SPEC-080 | `Implemented`; menunggu review |
 | 7 | SPEC-060 | `Proposed` |
 | 8 | SPEC-070 | `Deferred` |
 
-**Celah yang masih terbuka:**
-
-- **Kontak pemilik:** pencari diminta mengonfirmasi ke pemilik tanpa ada kanal kontak. Usulan: pisahkan kontak eksternal sederhana dari SPEC-070 menjadi spec sendiri sebelum pilot; chat internal tetap ditunda.
-
-Usulan kontak belum menjadi keputusan. Urutan yang disarankan: kontak → SPEC-060.
+Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013). Urutan berikutnya: SPEC-060.
 
 ## 4. Rencana sprint awal
 
@@ -63,7 +60,7 @@ Mapping ini memperluas baseline empat sprint di [Sprint Roadmap](03-sprint-roadm
 | 1 | Kerangka proyek, pipeline tes, dan daftar/detail publik berjalan pada data dev. | SPEC-000, SPEC-010 | Selesaikan keputusan data listing yang diperlukan untuk kontrak read-only. |
 | 2 | Pencari dapat menemukan listing melalui kata kunci, filter, pagination, dan detail. | SPEC-010 | UI publik tetap bisa dipakai tanpa login. |
 | 3 | Pengguna dapat login dan pemilik mengelola draft listing. | SPEC-020, SPEC-030 | Auth dan ownership harus siap sebelum endpoint pemilik. |
-| 4 | Owner mengelola listing di portal; admin menyetujui akun owner. | SPEC-030, SPEC-040 | SPEC-020 dan SPEC-030 harus siap; moderasi listing tetap menunggu SPEC-050. |
+| 4 | Owner mengelola listing di portal; admin menyetujui akun owner. | SPEC-030, SPEC-040 | SPEC-020 dan SPEC-030 harus siap; moderasi listing dikerjakan pada SPEC-050. |
 | 5 | Admin memoderasi listing dan status publik konsisten. | SPEC-050 | Checklist dan kebijakan moderasi disetujui sebelum implementasi. |
 | 6 / buffer pilot | Increment lolos hardening, UAT, backup/restore, dan keputusan go/no-go. | SPEC-060 | Fitur P1 tidak mengambil kapasitas perbaikan blocker/critical. |
 

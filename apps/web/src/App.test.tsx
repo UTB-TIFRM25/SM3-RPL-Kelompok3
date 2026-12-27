@@ -134,6 +134,36 @@ describe("Kostara foundation page", () => {
     expect(screen.getByText("2 dari 4 tersedia")).toBeInTheDocument();
   });
 
+  it("reveals the WhatsApp contact after signing in without leaving the listing", async () => {
+    const user = userEvent.setup();
+    let signedIn = false;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/users/me") return { ok: false, status: 401, json: async () => ({}) };
+      if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [] }) };
+      if (url === "/api/owner/properties") return { ok: true, json: async () => [] };
+      if (url === "/api/auth/login") {
+        signedIn = true;
+        return { ok: true, json: async () => ({ user: { id: 2, name: "Owner", email: "o@example.com", role: "owner", status: "active" }, csrf_token: "t" }) };
+      }
+      if (/\/api\/properties\/\d+$/.test(url)) return { ok: true, json: async () => ({ ...listing, photos: [], rooms: [], has_contact: true, contact_phone: signedIn ? "6281234567890" : null }) };
+      return { ok: true, json: async () => ({ data: [listing], pagination: { page: 1, limit: 12, total: 1, pages: 1 } }) };
+    }));
+    renderApp();
+    await user.click(await screen.findByRole("button", { name: "Rumah Rindang" }));
+    await user.click(await screen.findByRole("button", { name: "Masuk untuk menghubungi" }));
+    await user.type(screen.getByLabelText("Email"), "o@example.com");
+    await user.type(screen.getByLabelText("Password"), "valid-password-123");
+    await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
+
+    const link = await screen.findByRole("link", { name: "Tanya lewat WhatsApp" });
+    const href = new URL(link.getAttribute("href")!);
+    expect(href.origin + href.pathname).toBe("https://wa.me/6281234567890");
+    expect(href.searchParams.get("text")).toContain("Rumah Rindang");
+    expect(screen.getByText("081234567890")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Halo, Owner." })).not.toBeInTheDocument();
+  });
+
   it("closes listing details when Escape is pressed", async () => {
     const user = userEvent.setup();
     mockApi();
@@ -287,7 +317,7 @@ describe("Kostara foundation page", () => {
         return {
           ok: true,
           json: async () => [{
-            id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null,
+            id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null, contact_phone: "6281234567890",
             price_amount: 900000, price_period: "month", status: "draft", facilities: [], photos: [], moderation_history: [],
             room_types: [{ id: 4, name: "Standard", price_amount: 900000, rooms: [
               { id: 1, room_type_id: 4, label: "A-01", availability_status: "occupied" },
@@ -342,7 +372,7 @@ describe("Kostara foundation page", () => {
       name: "Kos Lama",
       description: "Listing migrasi",
       area: "Dago",
-      address_text: null,
+      address_text: null, contact_phone: "6281234567890",
       price_amount: 900000,
       price_period: "month",
       status: "draft",
@@ -379,7 +409,7 @@ describe("Kostara foundation page", () => {
       name: "Kos Baru",
       description: "Dekat kampus",
       area: "Dago",
-      address_text: null,
+      address_text: null, contact_phone: "6281234567890",
       price_amount: 1500000,
       price_period: "month",
       status: "draft",
@@ -413,7 +443,7 @@ describe("Kostara foundation page", () => {
         return { ok: true, json: async () => property };
       }
       if (url === "/api/owner/properties/21" && init?.method === "PATCH") {
-        property = { ...property, ...JSON.parse(String(init.body)) };
+        property = { ...property, ...JSON.parse(String(init.body)), contact_phone: "6281234567890" };
         return { ok: true, json: async () => property };
       }
       if (url === "/api/owner/properties") return { ok: true, json: async () => [property] };
@@ -443,6 +473,7 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getAllByLabelText("Area").at(-1)!, "Dago");
     await user.clear(screen.getByLabelText("Harga tipe kamar (IDR)"));
     await user.type(screen.getByLabelText("Harga tipe kamar (IDR)"), "1500000");
+    await user.type(screen.getByLabelText(/Nomor WhatsApp/), "0812-3456-7890");
     expect(await screen.findByRole("alert")).toHaveTextContent("Daftar fasilitas belum dapat dimuat.");
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     await user.click(await screen.findByRole("checkbox", { name: "Parkir" }));
@@ -458,7 +489,7 @@ describe("Kostara foundation page", () => {
     const submitButton = screen.getByRole("button", { name: "Kirim untuk ditinjau" });
     expect(submitButton).toBeDisabled();
     const createCall = fetchMock.mock.calls.filter(([url, init]) => url === "/api/owner/properties" && init?.method === "POST").at(-1);
-    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id] });
+    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id], contact_phone: "0812-3456-7890" });
 
     await user.click(screen.getByRole("button", { name: "Info kos" }));
     await user.clear(screen.getByLabelText("Nama listing"));
@@ -609,7 +640,7 @@ describe("Kostara foundation page", () => {
 
   it("moderates a listing, requires a reason, and reloads after a conflict", async () => {
     const pending = {
-      id: 9, owner_id: 2, name: "Kos Melati", description: "Kamar terang", area: "Dago", address_text: null,
+      id: 9, owner_id: 2, name: "Kos Melati", description: "Kamar terang", area: "Dago", address_text: null, contact_phone: "6281234567890",
       price_amount: 900000, price_period: "month", status: "pending_review", is_demo: false, version: 4,
       owner: { name: "Rani", email: "rani@example.com" }, photos: [], moderation_history: [],
       facilities: [{ id: 1, name: "Wi-Fi" }],
