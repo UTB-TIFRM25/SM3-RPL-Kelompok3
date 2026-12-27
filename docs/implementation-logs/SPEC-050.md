@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-050
 
 **Spec:** [Moderasi dan Audit](../specs/SPEC-050-moderation.md)
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Implementer:** Claude Code
 
 ## Riwayat
@@ -18,3 +18,12 @@
 - **Belum diuji:** migration dan penguncian baris pada PostgreSQL yang berjalan. Tes lokal memakai SQLite; untuk PostgreSQL hanya SQL migration yang diperiksa.
 - **Deploy:** jalankan `alembic upgrade head`, lalu perbarui image API dan web bersamaan karena web baru memerlukan `moderation_history` dari API.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Verifikasi pada server klien
+
+- **Lingkungan:** hasil merge PR #21 di server LAN klien dengan PostgreSQL dan penyimpanan foto aktif.
+- **Validasi API:** 27 pemeriksaan lulus: akses per role, CSRF, alasan wajib, conflict `409`, visibilitas publik, riwayat, dan pengajuan ulang.
+- **Penguncian baris:** enam kali persetujuan dan perubahan isi dikirim bersamaan; isi yang belum ditinjau tidak pernah tayang.
+- **Validasi browser:** setujui, turunkan, kirim ulang, dan deteksi perubahan saat ditinjau berjalan tanpa error server.
+- **Data uji:** satu akun pemilik dan satu listing uji yang sudah diarsipkan tertinggal di server.
+- **Status:** klien menyetujui hasilnya; SPEC-050 `Verified`.

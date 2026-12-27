@@ -70,9 +70,8 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-04 | Ulasan tidak autentik | Sedang | Sedang | Tentukan bukti kelayakan dan moderasi |
 | R-05 | Upload foto berisiko atau mahal | Sedang | Sedang | Batas ukuran/jenis, validasi konten, kompresi, lifecycle storage |
 | R-06 | Kebutuhan hosting produksi belum jelas | Sedang | Sedang | Spike teknis singkat sebelum komitmen implementasi |
-| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Rendah | Tinggi | Ditangani SPEC-050; tutup setelah review dan deploy |
+| R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review, merge, dan deploy SPEC-050.
-2. Putuskan kanal kontak pemilik (pertanyaan produk 10).
-3. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.
+1. Putuskan kanal kontak pemilik (pertanyaan produk 10).
+2. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.

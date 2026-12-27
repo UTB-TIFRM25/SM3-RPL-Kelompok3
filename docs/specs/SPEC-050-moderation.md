@@ -1,8 +1,8 @@
 # SPEC-050 — Moderasi dan Audit
 
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Fase:** 6 — Moderasi admin
-**Tanggal diperbarui:** 2026-12-23
+**Tanggal diperbarui:** 2026-12-27
 **Sumber:** KOS-012–013, KOS-020, FR-08/12, Data Model, API Outline
 
 ## Tujuan
@@ -75,4 +75,4 @@ Admin membuka antrean, memeriksa detail/foto, lalu menyetujui, menolak, atau mem
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft berdasarkan backlog dan kontrak awal | Menunggu review |
 | 0.2 | 2026-12-23 | Mencatat kondisi dependensi dan kode saat ini serta usulan keputusan moderasi; status tetap Blocked. | Menunggu persetujuan klien |
-| 1.0 | 2026-12-23 | Kebijakan DEC-012 dimasukkan, kontrak API dan conflict ditetapkan, lalu diimplementasikan. | Kebijakan: klien (DEC-012); hasil menunggu review |
+| 1.0 | 2026-12-23 | Kebijakan DEC-012 dimasukkan, kontrak API dan conflict ditetapkan, lalu diimplementasikan. | Klien (DEC-012; hasil diterima 2026-12-27) |
