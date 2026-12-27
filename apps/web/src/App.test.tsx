@@ -85,7 +85,13 @@ describe("Kostara foundation page", () => {
     await screen.findByRole("heading", { name: "Rumah Rindang" });
     await user.type(screen.getByLabelText("Harga mulai"), "1000000");
     await user.type(screen.getByLabelText("Harga maksimal"), "2000000");
-    await user.selectOptions(screen.getByLabelText("Periode harga"), "month");
+    const period = screen.getByRole("combobox", { name: "Periode harga" });
+    await user.click(period);
+    await user.click(screen.getByRole("option", { name: "/ hari" }));
+    expect(period).toHaveTextContent("/ hari");
+    await user.keyboard("{Enter}{End}{Enter}");
+    expect(period).toHaveTextContent("/ bulan");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Cari kos/ }));
     await user.click(screen.getByText("Fasilitas pilihan"));
     await user.click(screen.getByLabelText("Wi-Fi"));
@@ -162,6 +168,22 @@ describe("Kostara foundation page", () => {
     expect(href.searchParams.get("text")).toContain("Rumah Rindang");
     expect(screen.getByText("081234567890")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Halo, Owner." })).not.toBeInTheDocument();
+  });
+
+  it("explains the first invalid field in Indonesian instead of the browser bubble", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getAllByRole("button", { name: "Masuk" })[0]);
+    const submit = screen.getAllByRole("button", { name: "Masuk" }).at(-1)!;
+    await user.click(submit);
+    const email = screen.getByLabelText("Email");
+    expect(screen.getByText("Bagian ini wajib diisi.")).toHaveAttribute("role", "alert");
+    expect(email).toHaveFocus();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    await user.type(email, "salah");
+    expect(screen.queryByText("Bagian ini wajib diisi.")).not.toBeInTheDocument();
+    await user.click(submit);
+    expect(screen.getByText(/Tulis alamat email yang lengkap/)).toBeInTheDocument();
   });
 
   it("closes listing details when Escape is pressed", async () => {

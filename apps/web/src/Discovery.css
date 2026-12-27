@@ -13,6 +13,9 @@
   --white: #fffefa;
   color: var(--ink);
   background: var(--paper);
+  color-scheme: only light;
+  caret-color: var(--green);
+  scrollbar-color: #8fa396 transparent;
   font-family: "DM Sans", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -39,14 +42,54 @@ body {
 
 button,
 input,
-select {
+textarea {
   font: inherit;
+}
+
+/* Keeps a focused field clear of the sticky headers. */
+input,
+textarea {
+  scroll-margin-block: 96px;
+}
+
+::selection {
+  background: var(--lime);
+  color: var(--forest);
+}
+
+::placeholder {
+  color: #64736a;
+  opacity: 1;
+}
+
+input[type="number"] {
+  appearance: textfield;
+}
+
+input::-webkit-inner-spin-button,
+input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+/* Browsers paint their own color on autofilled fields; an inset shadow is the only way to cover it. */
+input:-webkit-autofill {
+  box-shadow: inset 0 0 0 100px #edf3e9 !important;
+  -webkit-text-fill-color: var(--ink);
+}
+
+/* Grows with its content where supported, instead of showing the browser's resize handle. */
+@supports (field-sizing: content) {
+  textarea {
+    field-sizing: content;
+    max-height: 50vh;
+    resize: none !important;
+  }
 }
 
 button,
 a,
 input,
-select,
 summary {
   -webkit-tap-highlight-color: transparent;
 }
@@ -63,10 +106,128 @@ a {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--coral);
   outline-offset: 3px;
+}
+
+.select {
+  min-width: 0;
+  position: relative;
+}
+
+.select > button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid #bac6bb;
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+  transition: border-color 150ms ease;
+}
+
+.select > button:hover,
+.select > button[aria-expanded="true"] {
+  border-color: var(--green);
+}
+
+.select > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select > button svg {
+  flex: none;
+  color: var(--green);
+  transition: transform 150ms ease;
+}
+
+.select > button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.select ul {
+  width: max-content;
+  min-width: 100%;
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 12px 32px rgb(23 60 49 / 16%);
+  list-style: none;
+}
+
+.select ul.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.select.is-end ul {
+  right: 0;
+  left: auto;
+}
+
+.select li {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.select li.is-active {
+  background: var(--paper-deep);
+}
+
+.select li[aria-selected="true"] {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.select li[aria-selected="true"]::after {
+  margin-left: auto;
+  padding-left: 16px;
+  content: "✓" / "";
+}
+
+.field-error {
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #a33c2b;
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+[aria-invalid="true"] {
+  border-color: #a33c2b !important;
 }
 
 .discovery-app {
@@ -338,8 +499,7 @@ summary:focus-visible {
   color: var(--green);
 }
 
-.search-field input,
-.search-field select {
+.search-field input {
   width: 100%;
   min-width: 0;
   min-height: 32px;
@@ -351,12 +511,7 @@ summary:focus-visible {
   outline: 0;
 }
 
-.search-field input::placeholder {
-  color: #64736a;
-}
-
-.search-field input:focus-visible,
-.search-field select:focus-visible {
+.search-field input:focus-visible {
   outline: 2px solid var(--coral);
   outline-offset: 3px;
 }
@@ -379,8 +534,11 @@ summary:focus-visible {
   color: var(--muted);
 }
 
-.price-inputs select {
-  width: auto;
+.price-inputs .select > button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--green);
   font-size: 14px;
   font-weight: 700;
@@ -435,15 +593,8 @@ summary:focus-visible {
   font-weight: 700;
 }
 
-.sort-select select {
-  min-height: 46px;
-  padding: 0 12px;
-  border: 1px solid #bac6bb;
-  border-radius: 8px;
-  background: var(--white);
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 400;
+.sort-select .select {
+  width: 172px;
 }
 
 .facility-options {
@@ -1304,7 +1455,14 @@ summary:focus-visible {
   height: 18px;
   flex: none;
   margin: 1px 0 0;
-  accent-color: var(--green);
+  border: 2px solid #8fa396;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--white);
+}
+
+.auth-roles input:checked {
+  border: 5px solid var(--green);
 }
 
 .auth-roles small {
@@ -2114,6 +2272,7 @@ summary:focus-visible {
 }
 
 .owner-form > label,
+.owner-field,
 .owner-contact,
 .owner-inline-form > label {
   display: grid;
@@ -2125,9 +2284,7 @@ summary:focus-visible {
 
 .owner-form input:not([type="file"], [type="checkbox"]),
 .owner-form textarea,
-.owner-form select,
-.owner-inline-form input,
-.owner-rooms select {
+.owner-inline-form input {
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
@@ -2149,14 +2306,46 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 
-.owner-form input[type="file"] {
-  width: 100%;
-  min-height: 46px;
+.owner-form textarea {
+  min-height: 118px;
+}
+
+.file-picker {
+  min-height: 62px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 8px;
   border: 1px dashed #8fa396;
   border-radius: 8px;
-  font-size: 14px;
   font-weight: 400;
+}
+
+.file-picker:hover {
+  border-color: var(--green);
+}
+
+.file-picker:has(input:focus-visible) {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.file-picker > .dash-button {
+  flex: none;
+}
+
+.file-picker > :nth-child(2) {
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .owner-contact p {
@@ -2233,7 +2422,7 @@ summary:focus-visible {
   margin-top: 18px;
 }
 
-.owner-rooms li {
+.owner-rooms > li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 138px;
   align-items: center;
@@ -2248,8 +2437,8 @@ summary:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.owner-rooms select {
-  padding: 0 8px;
+.owner-rooms .select > button {
+  padding: 0 10px;
   font-size: 14px;
 }
 
@@ -2691,6 +2880,8 @@ summary:focus-visible {
   }
 
   .dash-sidebar nav {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     margin-top: 12px;
   }
 
@@ -2806,6 +2997,70 @@ summary:focus-visible {
 
   .header-actions .dash-button {
     padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  /* Shorter button on phones; screen readers still get the full name. */
+  .header-role {
+    width: 1px;
+    height: 1px;
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .brand {
+    min-height: 44px;
+  }
+
+  .search-field input,
+  .price-inputs .select > button {
+    min-height: 44px;
+  }
+
+  /* iPhones zoom the page when a focused field is smaller than 16px. */
+  .owner-form input,
+  .owner-form textarea,
+  .owner-inline-form input,
+  .pending-owner-reason textarea {
+    font-size: 16px !important;
+  }
+
+  .dash-account {
+    min-width: 0;
+    max-width: calc(100% + 24px);
+    gap: 0;
+  }
+
+  .dash-account a,
+  .dash-account button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .dash-account button:has(.dash-avatar) {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .dash-user-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dash-sidebar nav a {
+    padding: 0 10px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  .dash-sidebar nav a:not(:only-child) svg {
+    display: none;
+  }
+
+  .dash-queue-heading .dash-button {
+    flex: none;
+    white-space: nowrap;
   }
 
   .header-actions .auth-link {
@@ -2908,6 +3163,33 @@ summary:focus-visible {
 
   .site-footer {
     padding-inline: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-actions .dash-button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .header-actions .auth-link {
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .dash-account {
+    margin-left: -8px;
+  }
+
+  .dash-account a,
+  .dash-account button {
+    padding: 0 8px;
+    font-size: 13px;
   }
 }
 

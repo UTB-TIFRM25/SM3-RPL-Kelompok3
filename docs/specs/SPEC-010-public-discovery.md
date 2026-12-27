@@ -2,7 +2,7 @@
 
 **Status:** Verified
 **Fase:** 2 — Penemuan kos publik
-**Tanggal diperbarui:** 2026-12-23
+**Tanggal diperbarui:** 2026-12-27
 **Sumber:** KOS-004–007, FR-02–04, API Outline, Data Model, mockup pencarian
 
 ## Tujuan
@@ -97,3 +97,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 | 1.2 | 2026-12-17 | Semua acceptance criteria API, UI, container, dan aksesibilitas dasar diverifikasi | System analyst; workflow CI dikonfirmasi klien |
 | 1.3 | 2026-12-23 | Desain ulang halaman awal, kartu listing, dan dialog detail. | Klien (permintaan); hasil menunggu review |
 | 1.4 | 2026-12-23 | Hero dan panel pencarian kembali ke desain awal; ilustrasi listing tanpa foto juga tampil di dialog detail. | Klien (permintaan); hasil menunggu review |
+| 1.5 | 2026-12-27 | Perapian tampilan ponsel dan penggantian kontrol bawaan browser di seluruh aplikasi, termasuk dashboard; alur dan API tidak berubah. | Klien (permintaan); hasil menunggu review |
