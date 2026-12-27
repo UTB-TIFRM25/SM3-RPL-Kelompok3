@@ -1,6 +1,6 @@
 # SPEC-080 — Kontak Pemilik lewat WhatsApp
 
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Fase:** 6b — Kontak sebelum pilot
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -56,7 +56,7 @@ Pencari dapat bertanya langsung kepada pengelola kos tanpa Kostara perlu menyedi
 ## Dependensi dan pertanyaan terbuka
 
 - SPEC-010, 020, 030, dan 050 sudah `Verified`.
-- Kewajiban mengisi nomor adalah usulan implementasi agar setiap listing baru dapat dihubungi; menunggu konfirmasi klien saat review.
+- Kewajiban mengisi nomor diusulkan saat implementasi agar setiap listing baru dapat dihubungi; diterima klien bersama hasil review 2026-12-27.
 
 ## Risiko dan batasan
 
@@ -67,4 +67,4 @@ Pencari dapat bertanya langsung kepada pengelola kos tanpa Kostara perlu menyedi
 
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
-| 1.0 | 2026-12-27 | Kontak eksternal dipisahkan dari SPEC-070: tombol WhatsApp, satu nomor per listing, hanya untuk pengguna yang sudah masuk. | Klien (DEC-013) |
+| 1.0 | 2026-12-27 | Kontak eksternal dipisahkan dari SPEC-070: tombol WhatsApp, satu nomor per listing, hanya untuk pengguna yang sudah masuk. | Klien (DEC-013; hasil diterima 2026-12-27) |

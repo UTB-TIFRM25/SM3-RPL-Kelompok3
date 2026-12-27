@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-080
 
 **Spec:** [Kontak Pemilik lewat WhatsApp](../specs/SPEC-080-owner-contact.md)
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Implementer:** Claude Code
 
 ## Riwayat
@@ -17,3 +17,12 @@
 - **Belum diuji:** migration pada PostgreSQL yang berjalan (SQL-nya sudah diperiksa) dan membuka WhatsApp dengan nomor asli.
 - **Deploy:** jalankan `alembic upgrade head`, lalu perbarui image API dan web bersamaan.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Verifikasi pada server klien
+
+- **Lingkungan:** hasil merge PR #23 di server LAN klien; migration `0008_property_contact` sudah aktif pada PostgreSQL.
+- **Validasi API:** 22 pemeriksaan lulus: format nomor, syarat kirim, akses anonim dan pencari, serta tinjau ulang setelah nomor diganti.
+- **Validasi browser:** 9 pemeriksaan lulus pada 1366 dan 390px, termasuk masuk dari detail kos dan isi tautan WhatsApp.
+- **Belum diuji:** percakapan WhatsApp dengan nomor asli; hanya tautannya yang diperiksa.
+- **Data uji:** satu akun pemilik, satu akun pencari, dan satu listing uji yang sudah diarsipkan tertinggal di server.
+- **Status:** klien menerima hasilnya; SPEC-080 `Verified`.

@@ -128,7 +128,7 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-05 | Tersedia | SPEC-030, termasuk fasilitas (amendment v1.0) |
 | FR-06–07 | Tersedia | SPEC-030 |
 | FR-08 | Tersedia | SPEC-050 |
-| FR-09–11 | Belum | Kontak pemilik lewat WhatsApp tersedia (SPEC-080, menunggu review); sisanya ditunda pada SPEC-070 |
+| FR-09–11 | Belum | Kontak pemilik lewat WhatsApp tersedia (SPEC-080); sisanya ditunda pada SPEC-070 |
 | FR-12 | Tersedia | Status dan alasan keputusan terlihat oleh pemilik (SPEC-030, SPEC-050) |
 
 ## 8. Kebutuhan nonfungsional awal
