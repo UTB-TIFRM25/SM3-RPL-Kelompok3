@@ -26,6 +26,7 @@ interface PropertySummary {
   area: string;
   address_text: string | null;
   price_amount: number;
+  price_max_amount: number;
   currency: string;
   price_period: PricePeriod;
   available_rooms: number;
@@ -125,6 +126,11 @@ function formatPrice(amount: number, currency: string) {
     currency,
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+function formatPriceRange({ price_amount, price_max_amount, currency }: PropertySummary) {
+  const lowest = formatPrice(price_amount, currency);
+  return price_max_amount > price_amount ? `${lowest} - ${formatPrice(price_max_amount, currency)}` : lowest;
 }
 
 function formatDistance(km: number) {
@@ -2292,7 +2298,7 @@ export default function App() {
                     <span className="property-copy">
                       <span className="property-area"><Icon name="pin" size={16} />{property.area}{property.distance_km != null && <span className="property-distance">{formatDistance(property.distance_km)}</span>}</span>
                       <h3 className="property-name"><button className="property-open" type="button" onClick={() => void openDetails(property)}>{property.name}</button></h3>
-                      <span className="property-price">{formatPrice(property.price_amount, property.currency)}<small> per {PERIOD_LABELS[property.price_period]}</small></span>
+                      <span className="property-price">{formatPriceRange(property)}<small> per&nbsp;{PERIOD_LABELS[property.price_period]}</small></span>
                       <span className="property-description">{property.description}</span>
                       <span className="property-facilities">{property.facilities.slice(0, 3).map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</span>
                       <span className="property-bottom">
@@ -2424,7 +2430,7 @@ export default function App() {
             <h2 id="detail-title">{selectedProperty.name}</h2>
             {selectedProperty.address_text && <p className="dialog-address"><strong>Alamat lengkap</strong>{selectedProperty.address_text}</p>}
             <p className="dialog-description">{selectedProperty.description}</p>
-            <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>per {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
+            <p className="dialog-price">{formatPriceRange(selectedProperty)} <small>per&nbsp;{PERIOD_LABELS[selectedProperty.price_period]}</small></p>
             <div className="dialog-facilities">{selectedProperty.facilities.map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</div>
             <div className="dialog-location">
               <h3>Lokasi</h3>

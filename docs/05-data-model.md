@@ -39,7 +39,7 @@ Mewakili listing kos.
 - `is_demo` — penanda data contoh.
 - `created_at`, `updated_at`, `last_availability_update_at`.
 
-Harga listing publik `price_amount` diturunkan dari tipe kamar dengan harga terendah; `price_period` berasal dari properti. Filter harga mencocokkan tipe kamar yang memenuhi rentang dan menggunakan periode bersama properti. `price_amount` pada kontrak API bukan sumber harga kanonis.
+Harga listing publik `price_amount` diturunkan dari tipe kamar dengan harga terendah, dan `price_max_amount` dari yang tertinggi; `price_period` berasal dari properti. Filter harga mencocokkan tipe kamar yang memenuhi rentang dan menggunakan periode bersama properti. `price_amount` pada kontrak API bukan sumber harga kanonis.
 
 ### room_types
 Mewakili jenis kamar pada satu properti; harga ditetapkan pada level tipe kamar.

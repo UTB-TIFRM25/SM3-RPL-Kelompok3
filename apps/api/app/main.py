@@ -1659,13 +1659,18 @@ def _property_summaries(
             .group_by(Room.property_id)
         ).all()
     )
-    cheapest_by_property = dict(
-        session.execute(
-            select(RoomType.property_id, func.min(RoomType.price_amount))
+    prices_by_property = {
+        property_id: (lowest, highest)
+        for property_id, lowest, highest in session.execute(
+            select(
+                RoomType.property_id,
+                func.min(RoomType.price_amount),
+                func.max(RoomType.price_amount),
+            )
             .where(RoomType.property_id.in_(property_ids))
             .group_by(RoomType.property_id)
-        ).all()
-    )
+        )
+    }
     photos_by_property: dict[int, PropertyPhoto] = {}
     photo_rows = session.scalars(
         select(PropertyPhoto)
@@ -1681,6 +1686,9 @@ def _property_summaries(
     summaries = []
     for property_record in properties:
         photo = photos_by_property.get(property_record.id)
+        lowest_price, highest_price = prices_by_property.get(
+            property_record.id, (property_record.price_amount, property_record.price_amount)
+        )
         summaries.append(
             PropertySummary(
                 id=property_record.id,
@@ -1688,9 +1696,8 @@ def _property_summaries(
                 description=property_record.description,
                 area=property_record.area,
                 address_text=None,
-                price_amount=cheapest_by_property.get(
-                    property_record.id, property_record.price_amount
-                ),
+                price_amount=lowest_price,
+                price_max_amount=highest_price,
                 currency=property_record.currency,
                 price_period=property_record.price_period,
                 available_rooms=available_by_property.get(property_record.id, 0),

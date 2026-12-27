@@ -27,6 +27,7 @@ describe("Kostara foundation page", () => {
     area: "Dago, Coblong",
     address_text: "Dago, Bandung",
     price_amount: 1500000,
+    price_max_amount: 1500000,
     currency: "IDR",
     price_period: "month",
     available_rooms: 2,
@@ -98,6 +99,14 @@ describe("Kostara foundation page", () => {
 
     await user.click(screen.getByRole("button", { name: "Hapus titik" }));
     await vi.waitFor(() => expect(lastSearch()).toBe("/api/properties?q=Rindang"));
+  });
+
+  it("shows a price range only when room prices differ", async () => {
+    mockApi([listing, { ...listing, id: 11, name: "Paviliun", price_max_amount: 2750000 }]);
+    renderApp();
+    const prices = async (name: string) => (await screen.findByRole("heading", { name })).closest("article, button, li")!.querySelector(".property-price")!.textContent!.replace(/\s/g, " ");
+    expect(await prices("Rumah Rindang")).toBe("Rp 1.500.000 per bulan");
+    expect(await prices("Paviliun")).toBe("Rp 1.500.000 - Rp 2.750.000 per bulan");
   });
 
   it("suggests areas while typing and marks the chosen one on the map", async () => {

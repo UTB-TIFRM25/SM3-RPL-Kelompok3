@@ -46,6 +46,7 @@ class PropertySummary(BaseModel):
     area: str
     address_text: str | None = None
     price_amount: int = Field(ge=0)
+    price_max_amount: int = Field(ge=0)
     currency: str
     price_period: PricePeriod
     available_rooms: int = Field(ge=0)
