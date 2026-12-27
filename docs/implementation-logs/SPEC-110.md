@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-110
 
 **Spec:** [Hapus user dan riwayat tindakan admin](../specs/SPEC-110-user-deletion-history.md)
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Implementer:** belum ditetapkan
 
 ## Riwayat
@@ -17,3 +17,10 @@
 - **Validasi web:** Vitest 29 tes, build, dan Playwright E2E 6 tes lulus. Empat keadaan pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.
 - **Batasan:** alamat, deskripsi, dan foto listing yang diarsipkan tetap tersimpan sesuai scope. Alasan penolakan listing yang ditulis admin juga tetap ada.
+
+### 2026-12-27 — Diterima klien
+
+- PR #32 sudah di-merge dan di-deploy. Klien menghapus beberapa akun di server, menyatakan berhasil, dan menyetujui status `Verified`.
+- **Validasi server oleh implementer (hanya membaca):** health dan database `ok`; berkas JavaScript yang disajikan bernama sama dengan build lokal; `GET /admin/accounts`, `GET /admin/account-events`, dan `DELETE /admin/accounts/{id}` tanpa sesi ditolak `401`; riwayat dikirim dengan `no-store`.
+- **Tes ulang pada kode `main`:** Ruff bersih; pytest 89, Vitest 29, dan Playwright E2E 6 tes lulus. Pada PostgreSQL 17 lokal, 25 penghapusan bersamaan dengan perubahan listing bersih tanpa deadlock.
+- **Belum diuji oleh implementer di server:** alur admin setelah login, karena tidak ada akun admin khusus tes.
