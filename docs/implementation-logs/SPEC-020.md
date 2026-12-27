@@ -65,3 +65,11 @@
 ### 2026-12-23 — Penerimaan klien (v1.5)
 
 - Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment form masuk dan daftar ditandai `Verified` dengan bukti tes pada entri di atas.
+
+### 2026-12-27 — Login lewat tunnel HTTPS diperbaiki
+
+- **Laporan klien:** login lewat Cloudflare Tunnel ditolak `403`.
+- **Penyebab:** nginx menimpa `X-Forwarded-Proto` dari tunnel dengan `http`, sehingga API menganggap origin `https` berbeda dari alamat aplikasi.
+- **Perbaikan:** `apps/web/nginx.conf` meneruskan nilai `https` dari proxy di depannya; nilai lain diabaikan. Pemeriksaan origin dan CSRF di API tidak berubah. README menjelaskan syarat proxy.
+- **Validasi:** nginx 1.24 lokal dengan API tes. Konfigurasi lama menolak login lewat simulasi tunnel (`403`); konfigurasi baru menerimanya beserta perubahan data. HTTP langsung tetap berfungsi, sedangkan origin situs lain dan origin `http` pada alamat `https` ditolak `403`.
+- **Belum diuji:** tunnel Cloudflare yang sebenarnya.
