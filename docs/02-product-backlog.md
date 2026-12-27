@@ -17,7 +17,8 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
 | KOS-009 | SPEC-030 | Selesai; input fasilitas ditambahkan pada amendment v1.0 |
 | KOS-010–011 | SPEC-030 | Selesai |
 | KOS-012–013 | SPEC-050 | Selesai |
-| KOS-014–018 | SPEC-070 | Ditunda |
+| KOS-014–015, KOS-017–018 | SPEC-070 | Ditunda |
+| KOS-016 | SPEC-080 | Kontak WhatsApp selesai dikerjakan, menunggu review; chat internal ditunda |
 | KOS-019 | SPEC-000, SPEC-020, SPEC-060 | Sebagian; ID korelasi error belum ada |
 | KOS-020 | SPEC-030, SPEC-050 | Selesai; perubahan pemilik dan keputusan moderasi tercatat |
 | KOS-021 | SPEC-060 | Sebagian; hanya health check |
@@ -174,7 +175,7 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
   - Hanya kontak yang disetujui untuk ditampilkan yang tersedia.
   - Jika berupa chat internal, hanya pihak yang terlibat dapat membaca percakapan.
   - Jika berupa tautan/nomor kontak eksternal, pengguna diberi tahu bahwa komunikasi terjadi di luar aplikasi.
-- **Catatan:** putuskan apakah MVP memakai kontak langsung sederhana atau chat internal.
+- **Catatan:** MVP memakai WhatsApp (DEC-013).
 
 ### EPIC E06 — Ulasan dan rating
 

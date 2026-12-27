@@ -29,6 +29,8 @@ interface PropertySummary {
 }
 
 interface PropertyDetail extends PropertySummary {
+  has_contact: boolean;
+  contact_phone: string | null;
   photos: { url: string; alt: string }[];
   rooms: { name: string; price_amount: number; quantity_total: number; quantity_available: number }[];
 }
@@ -54,6 +56,7 @@ interface OwnerProperty {
   description: string;
   area: string;
   address_text: string | null;
+  contact_phone: string | null;
   price_amount: number;
   price_period: PricePeriod;
   status: "draft" | "pending_review" | "approved" | "rejected" | "needs_revision" | "archived";
@@ -108,6 +111,16 @@ function formatPrice(amount: number, currency: string) {
     currency,
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+// Numbers are stored as 628...; people in Indonesia write them as 08...
+function localPhone(phone: string | null) {
+  return phone ? `0${phone.slice(2)}` : "";
+}
+
+function whatsappLink(property: PropertyDetail) {
+  const message = `Halo, saya melihat ${property.name} di Kostara. Apakah masih ada kamar kosong?`;
+  return `https://wa.me/${property.contact_phone}?text=${encodeURIComponent(message)}`;
 }
 
 function formatUpdatedAt(value: string) {
@@ -189,6 +202,7 @@ function reviewSteps(property: OwnerProperty | ModerationListing): { tab: OwnerT
   return [
     { tab: "rooms", label: "Tipe kamar dan harga", short: "tipe kamar", done: property.room_types.length > 0, required: true },
     { tab: "rooms", label: "Minimal satu kamar", short: "kamar", done: roomStatuses(property).some((status) => status !== "needs_reconciliation"), required: true },
+    { tab: "info", label: "Nomor WhatsApp", short: "nomor WhatsApp", done: Boolean(property.contact_phone), required: true },
     { tab: "info", label: "Minimal satu fasilitas", short: "fasilitas", done: property.facilities.length > 0, required: true },
     { tab: "photos", label: "Foto kos", short: "foto", done: property.photos.some((photo) => !("available_in_storage" in photo) || photo.available_in_storage), required: false },
   ];
@@ -484,6 +498,7 @@ function AdminListings({ request, onDecided }: {
               <dl>
                 <div><dt>Area</dt><dd>{listing.area}</dd></div>
                 <div><dt>Alamat lengkap</dt><dd>{listing.address_text ?? "Tidak diisi"}</dd></div>
+                <div><dt>Nomor WhatsApp</dt><dd>{localPhone(listing.contact_phone) || "Belum diisi"}</dd></div>
                 <div><dt>Pemilik</dt><dd>{listing.owner ? <>{listing.owner.name}<br />{listing.owner.email}</> : "Tanpa pemilik"}</dd></div>
                 <div><dt>Fasilitas</dt><dd>{listing.facilities.map((facility) => facility.name).join(", ") || "Belum ada"}</dd></div>
               </dl>
@@ -593,6 +608,7 @@ export default function App() {
     description: "",
     area: "",
     address_text: "",
+    contact_phone: "",
     price_period: "month" as PricePeriod,
     room_type_name: "Standard",
     room_type_price: "",
@@ -799,14 +815,25 @@ export default function App() {
     setSelectedProperty(null);
     setDetailState("loading");
     dialogRef.current?.showModal();
+    await loadDetails(property.id);
+  }
+
+  async function loadDetails(propertyId: number) {
     try {
-      const response = await fetch(`/api/properties/${property.id}`);
+      const response = await fetch(`/api/properties/${propertyId}`);
       if (!response.ok) throw new Error("Detail request failed");
       setSelectedProperty((await response.json()) as PropertyDetail);
       setDetailState("idle");
     } catch {
+      setSelectedProperty(null);
       setDetailState("error");
     }
+  }
+
+  function signInToContact() {
+    // Keep owners and admins on this listing instead of sending them to their dashboard.
+    navigate({ search: location.search }, { replace: true, state: { browse: true } });
+    openAuth("login");
   }
 
   function retrySearch() {
@@ -990,6 +1017,8 @@ export default function App() {
       setAuthPassword("");
       setShowPassword(false);
       authDialogRef.current?.close();
+      // Signing in reveals the address and contact of the listing that is still open.
+      if (selectedProperty && dialogRef.current?.open) void loadDetails(selectedProperty.id);
       if (user?.role === "owner" && user.status === "active") {
         await loadOwnerProperties();
       } else {
@@ -1086,6 +1115,7 @@ export default function App() {
       description: "",
       area: "",
       address_text: "",
+      contact_phone: "",
       price_period: "month",
       room_type_name: "Standard",
       room_type_price: "",
@@ -1103,6 +1133,7 @@ export default function App() {
       description: property.description,
       area: property.area,
       address_text: property.address_text ?? "",
+      contact_phone: localPhone(property.contact_phone),
       price_period: property.price_period,
       room_type_name: "Standard",
       room_type_price: "",
@@ -1125,6 +1156,7 @@ export default function App() {
         description: ownerForm.description,
         area: ownerForm.area,
         address_text: ownerForm.address_text || null,
+        contact_phone: ownerForm.contact_phone.trim() || null,
         price_period: ownerForm.price_period,
         facility_ids: ownerForm.facility_ids,
       };
@@ -1142,6 +1174,7 @@ export default function App() {
         );
         setEditingPropertyId(created.id);
         updateOwnerProperty(created);
+        setOwnerForm((form) => ({ ...form, contact_phone: localPhone(created.contact_phone) }));
         setOwnerMode("edit");
         setOwnerTab("rooms");
         setOwnerNotice("Draft listing tersimpan. Sekarang tambahkan kamarnya.");
@@ -1152,6 +1185,7 @@ export default function App() {
           body,
         );
         updateOwnerProperty(updated);
+        setOwnerForm((form) => ({ ...form, contact_phone: localPhone(updated.contact_phone) }));
         setOwnerNotice("Perubahan listing tersimpan.");
       }
     } catch (error) {
@@ -1576,6 +1610,7 @@ export default function App() {
       || ownerForm.description !== property.description
       || ownerForm.area !== property.area
       || ownerForm.address_text !== (property.address_text ?? "")
+      || ownerForm.contact_phone !== localPhone(property.contact_phone)
       || ownerForm.price_period !== property.price_period
       || [...ownerForm.facility_ids].sort().join() !== property.facilities.map((facility) => facility.id).sort().join()
     );
@@ -1615,6 +1650,11 @@ export default function App() {
               <label><span>Alamat lengkap <span className="owner-optional">(opsional)</span></span>
                 <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
               </label>
+              <div className="owner-contact is-wide">
+                <label htmlFor="contact-phone">Nomor WhatsApp <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></label>
+                <input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={ownerForm.contact_phone} onChange={(event) => setOwnerForm({ ...ownerForm, contact_phone: event.target.value })} placeholder="0812 3456 7890" maxLength={30} pattern="\s*(\+?62|0)[\s\-]*8[\d\s\-]{8,18}" title="Nomor seluler Indonesia, misalnya 0812 3456 7890" aria-describedby="contact-hint" />
+                <p id="contact-hint">Pencari yang sudah masuk bisa melihat nomor ini dan menghubungimu lewat WhatsApp.</p>
+              </div>
               {!property && (
                 <>
                   <label>Tipe kamar awal
@@ -2144,6 +2184,20 @@ export default function App() {
               {selectedProperty.last_availability_update_at && <>Ketersediaan diperbarui {formatUpdatedAt(selectedProperty.last_availability_update_at)}. </>}
               Ketersediaan dapat berubah. Konfirmasikan langsung dengan pemilik.
             </p>
+          </div>
+          <div className="dialog-contact">
+            {selectedProperty.contact_phone ? (
+              <>
+                <a className="dash-button dash-button-primary" href={whatsappLink(selectedProperty)} target="_blank" rel="noopener noreferrer">Tanya lewat WhatsApp</a>
+                <p><strong>{localPhone(selectedProperty.contact_phone)}</strong> Percakapan berlangsung di WhatsApp, di luar Kostara.</p>
+              </>
+            ) : !selectedProperty.has_contact ? <p>Belum ada nomor kontak untuk kos ini.</p>
+              : authUser ? <p>Nomor WhatsApp terlihat setelah akunmu aktif.</p> : (
+                <>
+                  <button type="button" className="dash-button dash-button-primary" onClick={signInToContact}>Masuk untuk menghubungi</button>
+                  <p>Nomor WhatsApp hanya terlihat oleh pengguna yang sudah masuk.</p>
+                </>
+              )}
           </div>
         </>}
       </dialog>

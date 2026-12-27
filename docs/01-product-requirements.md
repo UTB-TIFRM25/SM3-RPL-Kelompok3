@@ -127,9 +127,9 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-01–04 | Tersedia | SPEC-010, SPEC-020 |
 | FR-05 | Tersedia | SPEC-030, termasuk fasilitas (amendment v1.0) |
 | FR-06–07 | Tersedia | SPEC-030 |
-| FR-08 | Belum | Menunggu SPEC-050; listing yang diajukan belum dapat disetujui, ditolak, atau diterbitkan dari aplikasi |
-| FR-09–11 | Belum | Ditunda pada SPEC-070; kanal kontak pemilik juga belum ada |
-| FR-12 | Sebagian | Status terlihat oleh pemilik; alasan keputusan menunggu SPEC-050 |
+| FR-08 | Tersedia | SPEC-050 |
+| FR-09–11 | Belum | Kontak pemilik lewat WhatsApp tersedia (SPEC-080, menunggu review); sisanya ditunda pada SPEC-070 |
+| FR-12 | Tersedia | Status dan alasan keputusan terlihat oleh pemilik (SPEC-030, SPEC-050) |
 
 ## 8. Kebutuhan nonfungsional awal
 Angka target di bawah adalah **usulan untuk dibahas**, bukan SLA yang sudah disepakati.
@@ -152,7 +152,7 @@ Angka target di bawah adalah **usulan untuk dibahas**, bukan SLA yang sudah dise
 5. Ulasan tidak boleh dibuat berkali-kali untuk transaksi/pengalaman yang sama; mekanisme verifikasi perlu disepakati.
 6. Penolakan listing harus memiliki alasan agar pemilik dapat memperbaiki data.
 
-Aturan 1 dan 2 sudah diterapkan. Definisi status kamar (aturan 4) ditetapkan DEC-005/006. Aturan 3 diterapkan saat listing dikirim untuk ditinjau, aturan 5 menunggu SPEC-070, dan aturan 6 menunggu SPEC-050.
+Aturan 1 dan 2 sudah diterapkan. Definisi status kamar (aturan 4) ditetapkan DEC-005/006. Aturan 3 diterapkan saat listing dikirim untuk ditinjau, aturan 5 menunggu SPEC-070, dan aturan 6 diterapkan oleh SPEC-050.
 
 ## 10. Metrik keberhasilan awal
 Tetapkan baseline dan target numerik setelah pilot. Metrik yang disarankan:

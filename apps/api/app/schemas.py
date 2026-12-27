@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 PricePeriod = Literal["day", "week", "month"]
 RoomStatus = Literal["available", "occupied", "maintenance", "needs_reconciliation", "retired"]
@@ -12,6 +13,21 @@ def _clean_required(value: str) -> str:
     if not cleaned:
         raise ValueError("This field is required")
     return cleaned
+
+
+def _clean_phone(value: str) -> str | None:
+    """Normalize an Indonesian mobile number to the digits wa.me expects."""
+    if not value.strip():
+        return None
+    digits = re.sub(r"[\s().-]", "", value).removeprefix("+")
+    if digits.startswith("0"):
+        digits = "62" + digits[1:]
+    if not re.fullmatch(r"628[0-9]{8,11}", digits):
+        raise ValueError("Use an Indonesian mobile number such as 081234567890")
+    return digits
+
+
+ContactPhone = Annotated[str, Field(max_length=30), AfterValidator(_clean_phone)]
 
 
 class FacilityOut(BaseModel):
@@ -40,6 +56,8 @@ class PropertySummary(BaseModel):
 
 
 class PropertyDetail(PropertySummary):
+    has_contact: bool
+    contact_phone: str | None
     photos: list["PhotoOut"]
     rooms: list["RoomOut"]
 
@@ -71,6 +89,7 @@ class PropertyCreate(BaseModel):
     description: str = Field(min_length=1, max_length=10000)
     area: str = Field(min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
+    contact_phone: ContactPhone | None = None
     price_period: PricePeriod
     room_types: list[RoomTypeInput] = Field(min_length=1, max_length=50)
     facility_ids: list[int] = Field(default_factory=list, max_length=50)
@@ -91,6 +110,7 @@ class PropertyUpdate(BaseModel):
     description: str | None = Field(default=None, min_length=1, max_length=10000)
     area: str | None = Field(default=None, min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
+    contact_phone: ContactPhone | None = None
     price_period: PricePeriod | None = None
     facility_ids: list[int] | None = Field(default=None, max_length=50)
 

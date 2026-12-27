@@ -19,7 +19,7 @@ flowchart TD
     API --> DB[(PostgreSQL)]
     API --> OBJ[Backblaze B2 - foto privat]
     API -.-> MAP[Provider Peta - belum ada]
-    API -.-> MSG[Chat / Kanal Kontak - belum ada]
+    API -.-> MSG[Chat internal - belum ada]
     CI[GitHub Actions - tes dan image Docker] --> FE
     CI --> API
 ```

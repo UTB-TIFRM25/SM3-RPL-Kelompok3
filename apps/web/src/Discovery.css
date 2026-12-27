@@ -1047,6 +1047,34 @@ summary:focus-visible {
   line-height: 1.6;
 }
 
+/* Stays in view while the details scroll. */
+.dialog-contact {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 28px;
+  border-top: 1px solid var(--line);
+  background: var(--white);
+}
+
+.dialog-contact p {
+  min-width: 0;
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.dialog-contact strong {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+}
+
 .dialog-state {
   padding: 40px 28px;
   color: var(--muted);
@@ -2086,6 +2114,7 @@ summary:focus-visible {
 }
 
 .owner-form > label,
+.owner-contact,
 .owner-inline-form > label {
   display: grid;
   align-content: start;
@@ -2128,6 +2157,13 @@ summary:focus-visible {
   border-radius: 8px;
   font-size: 14px;
   font-weight: 400;
+}
+
+.owner-contact p {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 .owner-facilities {
@@ -2860,6 +2896,14 @@ summary:focus-visible {
   .dialog-content,
   .auth-content {
     padding: 24px 18px;
+  }
+
+  .dialog-contact {
+    padding: 12px 18px;
+  }
+
+  .dialog-contact .dash-button {
+    width: 100%;
   }
 
   .site-footer {

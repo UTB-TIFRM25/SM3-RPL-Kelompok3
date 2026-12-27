@@ -58,6 +58,11 @@ test("owner creates, edits, uploads, repairs validation, and submits a listing",
   await page.getByLabel("Status E2E-01").selectOption("occupied");
   await expect(page.locator(".kos-window.is-occupied")).toHaveCount(1);
   await expect(submitButton).toBeDisabled();
+  await page.getByRole("button", { name: /Nomor WhatsApp/ }).click();
+  await page.getByLabel(/Nomor WhatsApp/).fill("0812");
+  await page.getByRole("button", { name: "Simpan listing" }).click();
+  expect(await page.getByLabel(/Nomor WhatsApp/).evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
+  await page.getByLabel(/Nomor WhatsApp/).fill("+62 812-3456-7890");
   await page.getByRole("button", { name: /Minimal satu fasilitas/ }).click();
   await page.getByRole("checkbox", { name: "Dapur bersama" }).check();
   await page.getByRole("button", { name: "Simpan listing" }).click();

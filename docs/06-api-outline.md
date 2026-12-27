@@ -48,7 +48,7 @@ Jangan menerima nama kolom SQL mentah dari parameter `sort`.
 
 Endpoint publik hanya membaca listing berstatus `approved`. Detail listing dengan status lain dan ID yang tidak dikenal sama-sama memberi `404`. Katalog fasilitas hanya berisi fasilitas yang dipakai listing approved. Listing dengan `is_demo=true` harus ditampilkan sebagai data contoh dan hanya boleh dibuat eksplisit pada environment development.
 
-Harga publik daftar menampilkan harga terendah per properti beserta periode properti. `price_asc`/`price_desc` mencocokkan harga tipe kamar dengan `price_period` yang dipilih; API tidak menggandakan satu properti bila beberapa tipe kamar cocok. Jumlah tersedia dihitung dari kamar fisik berstatus `available`, dan respons detail mengagregasikannya per tipe tanpa mengekspos label kamar individual. Alamat lengkap tidak muncul pada daftar atau respons anonim.
+Harga publik daftar menampilkan harga terendah per properti beserta periode properti. `price_asc`/`price_desc` mencocokkan harga tipe kamar dengan `price_period` yang dipilih; API tidak menggandakan satu properti bila beberapa tipe kamar cocok. Jumlah tersedia dihitung dari kamar fisik berstatus `available`, dan respons detail mengagregasikannya per tipe tanpa mengekspos label kamar individual. Alamat lengkap dan `contact_phone` tidak muncul pada daftar atau respons anonim; `has_contact` pada detail menandai apakah nomor tersedia.
 
 Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/api` setelah migration: `KOSTARA_ENV=development uv run python -m app.seed_demo`. Perintah hanya menerima environment development dan host database lokal; seed tidak berjalan otomatis.
 
@@ -70,7 +70,9 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik listing | Menghapus foto |
 | POST | `/owner/properties/{propertyId}/submit-review` | Pemilik listing | Mengirim listing untuk verifikasi |
 
-Payload create/update listing menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
+Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia, dinormalisasi menjadi `628…`); nomor wajib ada untuk `submit-review` dan tidak dapat dikosongkan pada listing pending/approved.
+
+Payload create/update listing juga menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
 
 Server memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar dimiliki pengguna. Semua mutasi memakai CSRF + same-origin. Upload dibatasi 10 MB per foto, 10 foto per listing, dan format JPEG/PNG/WebP yang kontennya valid. Object disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto approved menerima URL baca sementara. Foto legacy yang masih berupa URL eksternal tidak disajikan oleh API baru; owner mengunggah ulang ke B2.
 
@@ -141,4 +143,3 @@ Setiap operasi wajib memastikan pengguna adalah anggota percakapan. Perlu pembat
 ## 8. Hal yang perlu diputuskan
 - Format error baku, termasuk `request_id` dan bahasa pesan.
 - Apakah endpoint perlu prefix versi sebelum pilot.
-- Apakah kontak pemilik berupa data publik, link eksternal, atau chat internal.

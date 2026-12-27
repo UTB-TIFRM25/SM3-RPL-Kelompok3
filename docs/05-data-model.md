@@ -27,6 +27,7 @@ Mewakili listing kos.
 - `owner_id` — FK ke `users.id`; nullable hanya untuk data demo/legacy tanpa pemilik.
 - `name`, `description`.
 - `address_text` — alamat lengkap; hanya diberikan kepada akun aktif yang terautentikasi pada endpoint detail.
+- `contact_phone` — satu nomor WhatsApp per listing dalam bentuk `628…`; nullable; aksesnya sama dengan `address_text`.
 - `area` — lokasi kasar yang aman ditampilkan publik.
 - `price_amount` — salinan harga tipe termurah, disinkronkan API saat tipe kamar berubah; bukan sumber harga kanonis.
 - `price_period` — satu periode bersama untuk semua tipe kamar: `day`, `week`, atau `month`.
