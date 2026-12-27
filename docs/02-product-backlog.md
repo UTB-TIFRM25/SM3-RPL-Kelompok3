@@ -18,11 +18,11 @@ Setiap item berisi ID, user story, prioritas, dependensi, dan acceptance criteri
 | KOS-010–011 | SPEC-030 | Selesai |
 | KOS-012–013 | SPEC-050 | Selesai |
 | KOS-014–015, KOS-017–018 | SPEC-070 | Ditunda |
-| KOS-016 | SPEC-080 | Kontak WhatsApp selesai dikerjakan, menunggu review; chat internal ditunda |
+| KOS-016 | SPEC-080 | Kontak WhatsApp selesai; chat internal ditunda |
 | KOS-019 | SPEC-000, SPEC-020, SPEC-060 | Sebagian; ID korelasi error belum ada |
 | KOS-020 | SPEC-030, SPEC-050 | Selesai; perubahan pemilik dan keputusan moderasi tercatat |
-| KOS-021 | SPEC-060 | Sebagian; hanya health check |
-| KOS-022 | SPEC-010, SPEC-040, SPEC-060 | Sebagian; diuji per fitur, audit menyeluruh pada SPEC-060 |
+| KOS-021 | SPEC-060 | Sebagian; hanya health check, sisanya ditunda |
+| KOS-022 | SPEC-010, SPEC-040, SPEC-060 | Sebagian; diuji per fitur, audit menyeluruh ditunda bersama SPEC-060 |
 
 ## Epic dan backlog
 

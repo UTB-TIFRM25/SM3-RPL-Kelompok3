@@ -45,11 +45,11 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 |---|---|---|
 | 1 | SPEC-000 | `Verified` |
 | 2–6 | SPEC-010, 020, 030, 040, 050 | `Verified` |
-| 6b | SPEC-080 | `Implemented`; menunggu review |
-| 7 | SPEC-060 | `Proposed` |
+| 6b | SPEC-080 | `Verified` |
+| 7 | SPEC-060 | `Deferred` |
 | 8 | SPEC-070 | `Deferred` |
 
-Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013). Urutan berikutnya: SPEC-060.
+Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013). SPEC-060 ditunda karena aplikasi belum direncanakan untuk dipublikasikan (DEC-014); tidak ada spec lain yang dijadwalkan.
 
 ## 4. Rencana sprint awal
 

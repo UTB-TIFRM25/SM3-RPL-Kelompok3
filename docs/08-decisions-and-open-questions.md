@@ -48,6 +48,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-014 | 2026-12-27 | SPEC-060 ditunda; aplikasi belum direncanakan untuk dipublikasikan. | Hosting, backup, dan hardening belum dibutuhkan untuk pemakaian di jaringan lokal. | Klien | SPEC-060 `Deferred`; wajib dibuka kembali sebelum aplikasi dibuka ke publik atau memakai data pengguna nyata. |
 | DEC-013 | 2026-12-27 | Pencari menghubungi pemilik lewat tombol WhatsApp; satu nomor per listing; nomor hanya terlihat oleh pengguna yang sudah masuk. Chat internal tetap ditunda. | Memberi jalur kontak sebelum pilot tanpa membangun chat, dan membatasi penyebaran nomor. | Klien | SPEC-080 dipisahkan dari SPEC-070; migration `0008_property_contact`. |
 | DEC-012 | 2026-12-23 | Kebijakan moderasi SPEC-050: tolak dan minta revisi wajib beralasan (maks. 500 karakter, terlihat oleh pemilik listing); keduanya dapat diperbaiki dan diajukan ulang; semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan. | Memberi pemilik jalur koreksi dan memungkinkan admin menarik listing bermasalah. | Klien | SPEC-050 diperbarui menjadi Ready pada branch-nya sendiri setelah amendment SPEC-030 merge. |
 | DEC-011 | 2026-12-23 | Fasilitas dipilih dari katalog tetap berisi sepuluh nama; minimal satu fasilitas wajib sebelum listing dikirim untuk ditinjau, foto tetap opsional. | Memenuhi aturan PRD dan menjaga filter pencarian konsisten. | Klien | SPEC-030 v1.0; migration `0006_facility_catalog`, API, dan form pemilik. |
@@ -74,5 +75,4 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review, merge, dan deploy SPEC-080.
-2. Tentukan hosting produksi, HTTPS, serta backup sebelum SPEC-060.
+1. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
