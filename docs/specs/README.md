@@ -12,7 +12,7 @@ Spec adalah kontrak kerja untuk satu scope implementasi. Spec menjabarkan kebutu
 | SPEC-030 | Pengelolaan listing pemilik | 4 | KOS-008–011, KOS-020 (sebagian) | Verified | [Spec](SPEC-030-owner-listings.md) | [Log](../implementation-logs/SPEC-030.md) |
 | SPEC-040 | Dashboard berdasarkan role | 5 | KOS-001–003, KOS-008 | Verified | [Spec](SPEC-040-role-dashboards.md) | [Log](../implementation-logs/SPEC-040.md) |
 | SPEC-050 | Moderasi dan audit | 6 | KOS-012–013, KOS-020 | Verified | [Spec](SPEC-050-moderation.md) | [Log](../implementation-logs/SPEC-050.md) |
-| SPEC-060 | Hardening dan pilot | 7 | KOS-021–022, KOS-019 | Proposed | [Spec](SPEC-060-pilot-readiness.md) | [Log](../implementation-logs/SPEC-060.md) |
+| SPEC-060 | Hardening dan pilot | 7 | KOS-021–022, KOS-019 | Deferred | [Spec](SPEC-060-pilot-readiness.md) | [Log](../implementation-logs/SPEC-060.md) |
 | SPEC-070 | Fitur lanjutan | 8 | KOS-014–015, KOS-017–018 | Deferred | [Spec](SPEC-070-later-features.md) | [Log](../implementation-logs/SPEC-070.md) |
 | SPEC-080 | Kontak pemilik lewat WhatsApp | 6b | KOS-016 | Implemented: menunggu review | [Spec](SPEC-080-owner-contact.md) | [Log](../implementation-logs/SPEC-080.md) |
 

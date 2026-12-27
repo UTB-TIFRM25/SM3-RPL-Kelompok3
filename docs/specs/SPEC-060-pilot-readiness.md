@@ -1,8 +1,8 @@
 # SPEC-060 — Hardening dan Kesiapan Pilot
 
-**Status:** Proposed; kriteria operasional final mengikuti hosting yang dipilih
+**Status:** Deferred — dibuka kembali bila aplikasi akan dipublikasikan (DEC-014)
 **Fase:** 7 — Hardening dan pilot
-**Tanggal diperbarui:** 2026-12-23
+**Tanggal diperbarui:** 2026-12-27
 **Sumber:** KOS-019, KOS-021–022, Quality Plan, Architecture Overview
 
 ## Tujuan
@@ -62,3 +62,4 @@ Membuktikan MVP cukup aman, dapat diuji, dipantau, dan dipulihkan untuk pilot te
 |---|---|---|---|
 | 0.1 | 2026-12-10 | Draft kriteria pilot awal | Menunggu review |
 | 0.2 | 2026-12-23 | Mencatat temuan deployment uji sebagai masukan; acceptance criteria tidak berubah. | Menunggu review |
+| 0.3 | 2026-12-27 | Ditunda karena aplikasi belum direncanakan untuk dipublikasikan; isi spec tidak berubah. | Klien (DEC-014) |
