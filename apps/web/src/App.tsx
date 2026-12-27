@@ -2009,10 +2009,7 @@ export default function App() {
           </Link>
           <div className="header-actions">
             {authUser ? <AccountMenu user={authUser} leaving={authLoading} error={authError} onLogout={() => void logout()} /> : (
-              <>
-                <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>Masuk</button>
-                <button type="button" className="dash-button dash-button-outline" onClick={() => openAuth("register", "owner")}>Pasang listing</button>
-              </>
+              <button type="button" className="dash-button dash-button-primary auth-link" onClick={() => openAuth("login")}>Masuk</button>
             )}
           </div>
         </div>

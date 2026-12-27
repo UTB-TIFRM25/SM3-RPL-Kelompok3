@@ -124,3 +124,10 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}`, `apps/web/e2e/{identity-access,role-dashboards}.spec.ts`.
 - **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Menu terbuka pada 1366, 900, 390, dan 320px: tanpa overflow horizontal, axe pada header tidak melaporkan pelanggaran, dan dapat dipakai dengan keyboard.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Satu tombol Masuk di header (amendment v1.8)
+
+- **Perubahan:** tombol "Pasang listing" di header dihapus. Pendaftaran pemilik tetap tersedia lewat tab Daftar dan tombol "Saya pemilik kos".
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}`.
+- **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Header pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Status:** Implemented; menunggu review klien.

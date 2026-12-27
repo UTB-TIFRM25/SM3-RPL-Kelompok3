@@ -294,18 +294,7 @@ summary:focus-visible {
 }
 
 .header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   margin-left: auto;
-}
-
-.header-actions .auth-link {
-  max-width: 220px;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .account-menu {
@@ -3446,16 +3435,6 @@ summary:focus-visible {
     gap: 8px;
   }
 
-  .header-actions {
-    min-width: 0;
-    gap: 0;
-  }
-
-  .header-actions .dash-button {
-    padding: 0 10px;
-    white-space: nowrap;
-  }
-
   .brand {
     min-height: 44px;
   }
@@ -3508,10 +3487,6 @@ summary:focus-visible {
   .dash-queue-heading .dash-button {
     flex: none;
     white-space: nowrap;
-  }
-
-  .header-actions .auth-link {
-    min-width: 68px;
   }
 
   .hero-section {
@@ -3614,16 +3589,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 360px) {
-  .header-actions .dash-button {
-    padding: 0 8px;
-    font-size: 13px;
-  }
-
-  .header-actions .auth-link {
-    min-width: 0;
-    padding: 0 6px;
-  }
-
   .brand {
     gap: 8px;
     font-size: 17px;

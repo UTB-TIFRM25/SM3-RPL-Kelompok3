@@ -332,7 +332,7 @@ describe("Kostara foundation page", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     renderApp();
-    await user.click(screen.getByRole("button", { name: "Pasang listing" }));
+    await user.click(screen.getByRole("button", { name: "Saya pemilik kos" }));
     await user.type(screen.getByLabelText("Nama"), "Pemilik Baru");
     await user.type(screen.getByLabelText("Email"), "owner@example.com");
     expect(screen.getByRole("radio", { name: /Memasang kos/ })).toBeChecked();
