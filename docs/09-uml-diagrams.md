@@ -284,6 +284,13 @@ sequenceDiagram
     API-->>UI: 200 OK + pagination
     UI-->>Pencari: Tampilkan kartu kos
 
+    opt Mengetik nama area
+        UI->>API: GET /api/areas?q=
+        API-->>UI: Saran area dari Photon beserta titiknya
+        Pencari->>UI: Memilih saran
+        UI-->>Pencari: Tandai titik di peta
+    end
+
     Pencari->>UI: Mengisi kata kunci, area, harga, fasilitas, atau titik di peta
     UI->>API: GET /api/properties?q=&area=&min_price=&max_price=&lat=&lng=&radius_km=
     API->>API: Validasi parameter yang diizinkan

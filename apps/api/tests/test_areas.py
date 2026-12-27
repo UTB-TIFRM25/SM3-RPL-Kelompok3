@@ -7,7 +7,19 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from app import areas
-from app.areas import AreaNotFound, AreaUnavailable, NominatimAreas, format_area
+from app.areas import (
+    AreaNotFound,
+    AreaUnavailable,
+    NominatimAreas,
+    format_area,
+    place_suggestions,
+    suggest_places,
+)
+from tests.test_moderation import (  # noqa: F401
+    anyio_backend,
+    owner_client,
+    owner_environment,
+)
 
 
 @pytest.mark.parametrize(
@@ -90,3 +102,58 @@ def test_a_broken_service_is_reported_and_tried_again(monkeypatch, answer) -> No
     good = io.BytesIO(b'{"address": {"suburb": "Dago", "country_code": "id"}}')
     monkeypatch.setattr(areas, "urlopen", lambda request, timeout: good)
     assert lookup(-6.9, 107.6) == "Dago"
+
+
+def feature(name, value, lat, lng, **details) -> dict:
+    properties = {"name": name, "osm_key": "place", "osm_value": value, "countrycode": "ID"}
+    return {"properties": properties | details, "geometry": {"coordinates": [lng, lat]}}
+
+
+def test_suggestions_keep_distinct_indonesian_areas() -> None:
+    bandung = {"city": "Bandung", "state": "Jawa Barat"}
+    boundary = {"osm_key": "boundary", "city": "Bandung"}
+    places = place_suggestions(
+        [
+            feature("Dago", "suburb", -6.875, 107.616, **bandung),
+            feature("Dago", "administrative", -6.88, 107.62, **boundary),
+            feature("Dago", "village", -6.406, 106.586, county="Kab Bogor", state="Jawa Barat"),
+            feature("Dago Hilir", "hamlet", -6.39, 106.58),
+            feature("RW 11 Dago", "administrative", -6.87, 107.61),
+            feature("Dago Residence", "residential", -6.87, 107.61, osm_key="landuse"),
+            feature("Dagang", "town", 3.1, 101.6, countrycode="MY"),
+            feature("Bandung", "city", -6.9, 107.6, county="Lengkong", state="Jawa Barat"),
+        ]
+    )
+    assert [(place["name"], place["detail"]) for place in places] == [
+        ("Dago", "Bandung, Jawa Barat"),
+        ("Dago", "Kab Bogor, Jawa Barat"),
+        ("Bandung", "Jawa Barat"),
+    ]
+    assert (places[0]["lat"], places[0]["lng"]) == (-6.875, 107.616)
+
+
+@pytest.mark.anyio
+async def test_area_suggestions_endpoint(monkeypatch, owner_client) -> None:  # noqa: F811
+    suggest_places.cache_clear()
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(request.full_url)
+        if "mati" in request.full_url:
+            raise TimeoutError
+        body = {"features": [feature("Dago", "suburb", -6.875, 107.616, city="Bandung")]}
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(areas, "urlopen", fake_urlopen)
+    expected = {"name": "Dago", "detail": "Bandung", "lat": -6.875, "lng": 107.616}
+    for text in ("dago", " DAGO "):
+        found = await owner_client.get("/areas", params={"q": text})
+        assert found.json() == {"data": [expected]}
+    assert len(calls) == 1
+    assert (await owner_client.get("/areas", params={"q": "da"})).status_code == 422
+    assert (await owner_client.get("/areas", params={"q": "mati"})).status_code == 503
+    codes = [
+        (await owner_client.get("/areas", params={"q": "dago"})).status_code for _ in range(118)
+    ]
+    assert codes == [200] * 117 + [429]
+    suggest_places.cache_clear()

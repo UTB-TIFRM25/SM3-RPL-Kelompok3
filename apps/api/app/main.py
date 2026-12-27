@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, aliased
 from starlette.concurrency import run_in_threadpool
 
-from app.areas import AreaNotFound, AreaUnavailable, NominatimAreas
+from app.areas import AreaNotFound, AreaUnavailable, NominatimAreas, suggest_places
 from app.auth import (
     SESSION_COOKIE_NAME,
     SESSION_LIFETIME,
@@ -346,6 +346,18 @@ def create_app(
             return FacilityPage(
                 data=[FacilityOut.model_validate(facility) for facility in facilities]
             )
+
+    @app.get("/areas", tags=["properties"])
+    def list_areas(
+        request: Request, q: str = Query(min_length=3, max_length=120)
+    ) -> dict[str, object]:
+        enforce_rate_limit("areas", trusted_client_ip(request), limit=120)
+        try:
+            return {"data": suggest_places(" ".join(q.lower().split()))}
+        except AreaUnavailable:
+            raise HTTPException(
+                status_code=503, detail="Area suggestions are unavailable. Try again later."
+            ) from None
 
     @app.post("/auth/register", status_code=201, tags=["auth"])
     def register(

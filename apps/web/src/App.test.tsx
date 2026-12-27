@@ -100,6 +100,53 @@ describe("Kostara foundation page", () => {
     await vi.waitFor(() => expect(lastSearch()).toBe("/api/properties?q=Rindang"));
   });
 
+  it("suggests areas while typing and marks the chosen one on the map", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi();
+    const answer = fetchMock.getMockImplementation()!;
+    let available = false;
+    fetchMock.mockImplementation(async (input) => {
+      if (!String(input).startsWith("/api/areas")) return answer(input);
+      return available
+        ? { ok: true, json: async () => ({ data: [
+          { name: "Dago", detail: "Bandung, Jawa Barat", lat: -6.8751, lng: 107.6162 },
+          { name: "Dago", detail: "Kab Bogor, Jawa Barat", lat: -6.406, lng: 106.586 },
+        ] }) } as never
+        : { ok: false, status: 503, json: async () => ({}) } as never;
+    });
+    const calls = (path: string) => fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith(path));
+
+    renderApp();
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    const area = screen.getByLabelText("Area");
+    await user.type(area, "Da");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(calls("/api/areas")).toEqual([]);
+    await user.type(area, "g");
+    await vi.waitFor(() => expect(calls("/api/areas")).toEqual(["/api/areas?q=Dag"]));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    available = true;
+    await user.type(area, "o");
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(area).toHaveValue("Dago");
+    await user.type(area, " ");
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    await vi.waitFor(() => expect(calls("/api/properties").at(-1)).toBe("/api/properties?lat=-6.875&lng=107.616&place=Dago&radius_km=3&sort=distance"));
+    expect(screen.getByText("3 km dari Dago")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Peta untuk memilih titik pencarian" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Pilih titik uji" }));
+    expect(await screen.findByText("3 km dari pin")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hapus titik" }));
+    await vi.waitFor(() => expect(screen.getByLabelText("Area")).toHaveFocus());
+    expect(calls("/api/properties").at(-1)).toBe("/api/properties");
+  });
+
   it("submits area and query filters to the public API", async () => {
     const user = userEvent.setup();
     const fetchMock = mockApi();
