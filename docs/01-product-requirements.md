@@ -134,7 +134,8 @@ Item di atas bukan kebutuhan yang dikonfirmasi dan tidak boleh dikerjakan tanpa 
 | FR-05 | Tersedia | SPEC-030, termasuk fasilitas (amendment v1.0) |
 | FR-06–07 | Tersedia | SPEC-030 |
 | FR-08 | Tersedia | SPEC-050 |
-| FR-09, FR-11 | Belum | Ditunda pada SPEC-070 |
+| FR-09 | Belum | Direncanakan pada SPEC-120 |
+| FR-11 | Belum | Ditunda pada SPEC-070 |
 | FR-10 | Sebagian | Kontak lewat WhatsApp tersedia (SPEC-080); chat di dalam aplikasi ditunda |
 | FR-12 | Tersedia | Status dan alasan keputusan terlihat oleh pemilik (SPEC-030, SPEC-050) |
 | FR-13 | Tersedia | SPEC-090 |

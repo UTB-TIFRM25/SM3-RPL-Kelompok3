@@ -38,7 +38,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 2. [Terselesaikan oleh DEC-004] Apakah autentikasi dibuat di aplikasi atau memakai identity provider? Untuk web browser, bagaimana strategi cookie/session, CSRF, dan CORS?
 3. Siapa yang mengelola PostgreSQL, backup, dan akses lingkungan?
 4. [Diputuskan DEC-005] Foto memakai Backblaze B2; batas 10 MB per foto, 10 foto per listing, JPEG/PNG/WebP.
-5. Provider peta dan kebijakan API key/biayanya?
+5. [Diputuskan DEC-016] Peta memakai OpenFreeMap tanpa kunci API dan tanpa biaya.
 6. Target performa dan jumlah pengguna bersamaan?
 7. Target availability, RPO, dan RTO?
 8. Apakah perlu notifikasi email/WhatsApp, termasuk lupa password lewat email? Saat ini password direset oleh admin.
@@ -49,6 +49,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-016 | 2026-12-27 | Lokasi memakai MapLibre dan OpenFreeMap (data OpenStreetMap). Titik wajib sebelum listing dikirim; listing lama tetap tayang. Pengunjung anonim hanya melihat lokasi perkiraan. Jarak berupa garis lurus. Pencarian alamat lewat ketikan ditunda. | Gratis dan tanpa kunci API; menjaga privasi yang sama dengan alamat lengkap; Nominatim publik dibatasi 1 permintaan per detik dan melarang saran otomatis. | Klien | SPEC-120 dipisahkan dari SPEC-070; membutuhkan migration baru. |
 | DEC-015 | 2026-12-27 | Admin mengelola akun dari dashboard: buat, edit, ganti role termasuk admin, nonaktifkan, reset dengan password sementara yang wajib diganti, dan hapus. Selalu ada minimal satu admin. Menghapus akun mengarsipkan listingnya dan menghapus nomor WhatsApp; riwayat moderasi tetap ada. Tindakan admin dicatat. Semua role dapat mengubah nama, email, dan password sendiri. | Pengelolaan akun sebelumnya hanya lewat perintah di server. | Klien | Dipecah menjadi SPEC-090, SPEC-100, dan SPEC-110. |
 | DEC-014 | 2026-12-27 | SPEC-060 ditunda; aplikasi belum direncanakan untuk dipublikasikan. | Hosting, backup, dan hardening belum dibutuhkan untuk pemakaian di jaringan lokal. | Klien | SPEC-060 `Deferred`; wajib dibuka kembali sebelum aplikasi dibuka ke publik atau memakai data pengguna nyata. |
 | DEC-013 | 2026-12-27 | Pencari menghubungi pemilik lewat tombol WhatsApp; satu nomor per listing; nomor hanya terlihat oleh pengguna yang sudah masuk. Chat internal tetap ditunda. | Memberi jalur kontak sebelum pilot tanpa membangun chat, dan membatasi penyebaran nomor. | Klien | SPEC-080 dipisahkan dari SPEC-070; migration `0008_property_contact`. |
@@ -78,4 +79,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 ## 6. Langkah berikutnya yang direkomendasikan
 1. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
-2. Tanpa publikasi, pilih fitur berikutnya dari SPEC-070 atau lupa password lewat email, lalu siapkan spec-nya.
+2. Tinjau dan kerjakan SPEC-120 (lokasi di peta).
+3. Setelahnya, pilih fitur berikutnya dari SPEC-070 atau lupa password lewat email, lalu siapkan spec-nya.

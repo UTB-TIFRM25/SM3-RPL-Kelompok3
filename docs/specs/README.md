@@ -13,11 +13,12 @@ Spec adalah kontrak kerja untuk satu scope implementasi. Spec menjabarkan kebutu
 | SPEC-040 | Dashboard berdasarkan role | 5 | KOS-001–003, KOS-008 | Verified | [Spec](SPEC-040-role-dashboards.md) | [Log](../implementation-logs/SPEC-040.md) |
 | SPEC-050 | Moderasi dan audit | 6 | KOS-012–013, KOS-020 | Verified | [Spec](SPEC-050-moderation.md) | [Log](../implementation-logs/SPEC-050.md) |
 | SPEC-060 | Hardening dan pilot | 7 | KOS-021–022, KOS-019 | Deferred | [Spec](SPEC-060-pilot-readiness.md) | [Log](../implementation-logs/SPEC-060.md) |
-| SPEC-070 | Fitur lanjutan | 8 | KOS-014–015, KOS-017–018 | Deferred | [Spec](SPEC-070-later-features.md) | [Log](../implementation-logs/SPEC-070.md) |
+| SPEC-070 | Fitur lanjutan | 8 | KOS-016 (chat), KOS-017–018 | Deferred | [Spec](SPEC-070-later-features.md) | [Log](../implementation-logs/SPEC-070.md) |
 | SPEC-080 | Kontak pemilik lewat WhatsApp | 6b | KOS-016 | Verified | [Spec](SPEC-080-owner-contact.md) | [Log](../implementation-logs/SPEC-080.md) |
 | SPEC-090 | Akun saya | 6c | KOS-023 | Verified | [Spec](SPEC-090-my-account.md) | [Log](../implementation-logs/SPEC-090.md) |
 | SPEC-100 | Kelola user | 6c | KOS-024 | Verified | [Spec](SPEC-100-user-management.md) | [Log](../implementation-logs/SPEC-100.md) |
 | SPEC-110 | Hapus user dan riwayat tindakan admin | 6c | KOS-025 | Verified | [Spec](SPEC-110-user-deletion-history.md) | [Log](../implementation-logs/SPEC-110.md) |
+| SPEC-120 | Lokasi di peta dan pencarian terdekat | 8a | KOS-014–015 | Ready | [Spec](SPEC-120-map-location.md) | [Log](../implementation-logs/SPEC-120.md) |
 
 Status: `Proposed` = perlu refinement; `Blocked` = menunggu keputusan/dependensi; `Ready` = klien menyetujui scope dan criteria teruji; `In progress` = implementasi berjalan; `Implemented` = kode selesai namun belum diverifikasi; `Verified` = criteria dan bukti validasi lulus; `Deferred` = sengaja tidak masuk MVP.
 
