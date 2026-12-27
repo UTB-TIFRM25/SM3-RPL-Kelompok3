@@ -37,6 +37,11 @@ services:
     environment:
       DATABASE_URL: "${DATABASE_URL:-postgresql+psycopg://kostara:local-dev-only@db:5432/kostara}"
       KOSTARA_ENV: "${KOSTARA_ENV:-development}"
+      KOSTARA_B2_ENDPOINT_URL: "${KOSTARA_B2_ENDPOINT_URL:-}"
+      KOSTARA_B2_BUCKET: "${KOSTARA_B2_BUCKET:-}"
+      KOSTARA_B2_REGION: "${KOSTARA_B2_REGION:-}"
+      KOSTARA_B2_ACCESS_KEY_ID: "${KOSTARA_B2_ACCESS_KEY_ID:-}"
+      KOSTARA_B2_SECRET_ACCESS_KEY: "${KOSTARA_B2_SECRET_ACCESS_KEY:-}"
       KOSTARA_TRUST_PROXY: "${KOSTARA_TRUST_PROXY:-true}"
       NOMINATIM_URL: "${NOMINATIM_URL:-}"
       PHOTON_URL: "${PHOTON_URL:-}"

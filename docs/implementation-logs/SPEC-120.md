@@ -1,7 +1,7 @@
 # Implementation Log — SPEC-120
 
 **Spec:** [Lokasi di Peta dan Pencarian Terdekat](../specs/SPEC-120-map-location.md)
-**Status:** Implemented
+**Status:** Verified
 **Implementer:** Claude Code
 
 ## Riwayat
@@ -39,3 +39,11 @@
 - **Validasi API:** Ruff bersih; pytest 116 tes lulus. Layanan asli dicoba dengan 7 kata kunci.
 - **Validasi web:** Vitest 35 tes, build, dan Playwright E2E 6 tes lulus. Daftar saran dan hasil pilihan pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.
+
+### 2026-12-27 — Diterima klien
+
+- PR #36, #37, dan #38 sudah di-merge dan di-deploy. Klien menyatakan fitur peta sudah cukup dan menyetujui status `Verified` bila validasi aman.
+- **Validasi server oleh implementer (hanya membaca):** health dan database `ok`; berkas JavaScript dan CSS yang disajikan bernama sama dengan build lokal; pencarian jarak menjawab `200` dan masukan salah ditolak `422`; `GET /owner/area` tanpa sesi ditolak `401`.
+- **Alur pencari di server (Chromium, 1366 dan 390px):** saran "dago" muncul, pilihan menandai peta, jarak 5 km dan hapus titik berfungsi, tanpa error atau overflow horizontal. Tombol lokasi saat ini tidak tampil karena server memakai HTTP.
+- **Tes ulang pada kode `main`:** Ruff bersih; pytest 116, Vitest 35, dan Playwright E2E 6 tes lulus. Pada PostgreSQL 17 lokal, hasil keempat radius sama dengan perhitungan acuan.
+- **Belum diuji oleh implementer di server:** hasil kos menurut jarak, karena belum ada listing publik; form pemilik setelah login; Safari, Firefox, dan ponsel fisik.

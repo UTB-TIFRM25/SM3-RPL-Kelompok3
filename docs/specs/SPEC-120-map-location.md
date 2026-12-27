@@ -1,6 +1,6 @@
 # SPEC-120 — Lokasi di Peta dan Pencarian Terdekat
 
-**Status:** Implemented — menunggu tinjauan klien
+**Status:** Verified
 **Fase:** 8a — Lokasi
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -100,5 +100,5 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 |---|---|---|---|
 | 0.1 | 2026-12-27 | Rancangan awal; dipisahkan dari SPEC-070. | Klien (rancangan, DEC-016); acceptance criteria menunggu tinjauan |
 | 1.0 | 2026-12-27 | Aturan dan acceptance criteria disetujui; syarat tombol lokasi saat ini pada HTTP diperjelas. | Klien |
-| 1.1 | 2026-12-27 | Area diambil otomatis dari pin dan tidak dapat diketik; peta pencarian disatukan dengan kolom Area. | Klien (DEC-017); hasil menunggu review |
-| 1.2 | 2026-12-27 | Saran area saat mengetik; memilih saran menandai titik di peta. | Klien (DEC-018); hasil menunggu review |
+| 1.1 | 2026-12-27 | Area diambil otomatis dari pin dan tidak dapat diketik; peta pencarian disatukan dengan kolom Area. | Klien (DEC-017); hasil diterima 2026-12-27 |
+| 1.2 | 2026-12-27 | Saran area saat mengetik; memilih saran menandai titik di peta. | Klien (DEC-018); hasil diterima 2026-12-27 |
