@@ -5,7 +5,7 @@ Materi proyek menetapkan Scrum dengan sprint 1–2 minggu, Daily Scrum 15 menit,
 
 ## 2. Rencana empat sprint (baseline awal)
 
-> **Kondisi 2026-12-27:** cakupan Sprint 1–3 dan moderasi dari Sprint 4 selesai melalui SPEC-000 sampai SPEC-050. Kontak WhatsApp (SPEC-080) dan pengelolaan akun (SPEC-090 sampai SPEC-110) ditambahkan kemudian. Peta, chat internal, ulasan, monitoring, dan backup ditunda. Bagian ini dipertahankan sebagai baseline; urutan kerja aktif ada di [roadmap implementasi](10-implementation-roadmap.md).
+> **Kondisi 2026-12-27:** cakupan Sprint 1–3 dan moderasi dari Sprint 4 selesai melalui SPEC-000 sampai SPEC-050. Kontak WhatsApp (SPEC-080), pengelolaan akun (SPEC-090 sampai SPEC-110), dan lokasi di peta (SPEC-120) ditambahkan kemudian. Chat internal, ulasan, monitoring, dan backup ditunda. Bagian ini dipertahankan sebagai baseline; urutan kerja aktif ada di [roadmap implementasi](10-implementation-roadmap.md).
 
 ### Sprint 1 — Fondasi dan alur penelusuran
 **Tujuan sprint:** pengguna dapat masuk ke aplikasi dan melihat informasi kos dasar.

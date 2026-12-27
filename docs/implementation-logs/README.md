@@ -18,7 +18,7 @@ Folder ini menyimpan riwayat implementasi append-only per `SPEC-NNN`. Log bukan 
 | SPEC-090 | [Akun saya](SPEC-090.md) | Verified |
 | SPEC-100 | [Kelola user](SPEC-100.md) | Verified |
 | SPEC-110 | [Hapus user dan riwayat tindakan admin](SPEC-110.md) | Verified |
-| SPEC-120 | [Lokasi di peta dan pencarian terdekat](SPEC-120.md) | Implemented |
+| SPEC-120 | [Lokasi di peta dan pencarian terdekat](SPEC-120.md) | Verified |
 
 ## Kapan dan bagaimana mengisi
 

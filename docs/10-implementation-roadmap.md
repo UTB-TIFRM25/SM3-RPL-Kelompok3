@@ -53,7 +53,7 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 6c | SPEC-100 | `Verified` |
 | 6c | SPEC-110 | `Verified` |
 | 7 | SPEC-060 | `Deferred` |
-| 8a | SPEC-120 | `Implemented` |
+| 8a | SPEC-120 | `Verified` |
 | 8 | SPEC-070 | `Deferred` |
 
 Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013), dan lokasi menjadi SPEC-120 (DEC-016). SPEC-060 ditunda karena aplikasi belum direncanakan untuk dipublikasikan (DEC-014). Pengelolaan akun (DEC-015) dikerjakan berurutan: SPEC-090, SPEC-100, SPEC-110.
