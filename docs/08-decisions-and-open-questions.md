@@ -79,5 +79,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 ## 6. Langkah berikutnya yang direkomendasikan
 1. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
-2. Tinjau dan kerjakan SPEC-120 (lokasi di peta).
+2. Tinjau hasil SPEC-120 (lokasi di peta).
 3. Setelahnya, pilih fitur berikutnya dari SPEC-070 atau lupa password lewat email, lalu siapkan spec-nya.

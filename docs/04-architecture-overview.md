@@ -1,6 +1,6 @@
 # Gambaran Arsitektur
 
-**Status:** diselaraskan dengan implementasi pada 2026-12-27. Stack (DEC-002/003), autentikasi (DEC-004), dan object storage (DEC-005/006) sudah diputuskan; hosting produksi, peta, dan notifikasi masih terbuka.
+**Status:** diselaraskan dengan implementasi pada 2026-12-27. Stack (DEC-002/003), autentikasi (DEC-004), dan object storage (DEC-005/006) sudah diputuskan; penyedia peta (DEC-016) juga sudah; hosting produksi dan notifikasi masih terbuka.
 
 ## 1. Prinsip arsitektur
 - Mulai sederhana untuk MVP dan hindari pemecahan microservices sebelum ada kebutuhan nyata.
@@ -18,7 +18,7 @@ flowchart TD
     FE --> API[FastAPI - Python REST API]
     API --> DB[(PostgreSQL)]
     API --> OBJ[Backblaze B2 - foto privat]
-    API -.-> MAP[Provider Peta - belum ada]
+    FE -->|gambar peta| MAP[OpenFreeMap - data OpenStreetMap]
     API -.-> MSG[Chat internal - belum ada]
     FE -->|tautan wa.me| WA[WhatsApp]
     CI[GitHub Actions - tes dan image Docker] --> FE
@@ -43,7 +43,7 @@ Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI. Saat ini seluruh 
 
 Frontend Vite menghasilkan aset statis yang dilayani container Nginx; Nginx meneruskan `/api/*` ke API dengan prefix `/api` dilepas. SSR belum direkomendasikan karena belum menjadi kebutuhan eksplisit; evaluasi Next.js/prerender bila SEO listing publik menjadi sasaran produk.
 
-Foto disimpan di bucket privat Backblaze B2 dan dibaca melalui URL sementara (5 menit). Penyedia hosting produksi, peta, dan notifikasi belum dipilih. Di lokal, gunakan layanan development yang tidak berisi data produksi.
+Foto disimpan di bucket privat Backblaze B2 dan dibaca melalui URL sementara (5 menit). Peta digambar di browser dengan MapLibre GL JS; gambarnya diambil langsung dari OpenFreeMap tanpa kunci API, sehingga perangkat pengguna membutuhkan internet. Penyedia hosting produksi dan notifikasi belum dipilih. Di lokal, gunakan layanan development yang tidak berisi data produksi.
 
 ## 4. Lingkungan
 Saat ini yang tersedia adalah `local` dan satu deployment uji di jaringan lokal melalui HTTP. Target minimum sebelum pilot:
@@ -102,7 +102,6 @@ Tersedia: lint/typecheck, tes unit dan API, build web, migration terhadap Postgr
 
 ## 10. Keputusan yang belum final
 - Hosting produksi, domain, dan strategi deployment.
-- Provider peta dan kebijakan API key/biayanya.
 - Kanal notifikasi, termasuk pemulihan password lewat email.
 - Target performa, availability, RPO/RTO.
 - Kebijakan retensi dan privasi, termasuk data listing yang diarsipkan setelah akunnya dihapus.

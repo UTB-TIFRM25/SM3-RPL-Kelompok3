@@ -1,6 +1,6 @@
 # SPEC-120 — Lokasi di Peta dan Pencarian Terdekat
 
-**Status:** Ready
+**Status:** Implemented — menunggu tinjauan klien
 **Fase:** 8a — Lokasi
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -32,7 +32,7 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - `properties.latitude` dan `properties.longitude` disimpan sebagai angka desimal; keduanya terisi atau keduanya kosong.
 - Kolom area tetap wajib dan pencarian area tetap tersedia.
 - Titik wajib ada sebelum listing dikirim atau disetujui, dan tidak dapat dikosongkan saat listing ditinjau atau tayang. Draft boleh belum mengisinya.
-- Listing lama yang sudah tayang tanpa titik tetap tayang. Titiknya wajib diisi sebelum disetujui lagi. Listing tanpa titik tidak muncul saat filter jarak dipakai, dan halaman memberitahukannya.
+- Listing lama yang sudah tayang tanpa titik tetap tayang. Titiknya wajib diisi sebelum disetujui lagi. Listing tanpa titik tidak muncul saat filter jarak dipakai, dan halaman memberitahukannya. Detailnya menyebut bahwa pemilik belum memasang titik.
 - Mengubah titik pada listing yang tayang memicu tinjau ulang, seperti info kos lainnya (DEC-005).
 - **Lokasi perkiraan** adalah titik yang dibulatkan ke kelipatan 0,005 derajat, sehingga bergeser hingga sekitar 400 meter. Pengunjung anonim hanya menerima lokasi perkiraan.
 - Titik persis hanya dikirim kepada akun aktif yang sudah masuk, sama seperti alamat lengkap.
@@ -53,14 +53,14 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 
 ## Acceptance criteria
 
-- [ ] Pemilik dapat menentukan dan mengubah titik dengan ketukan, geseran, atau keyboard; titik tersimpan dan terlihat lagi saat listing dibuka.
-- [ ] Listing tanpa titik tidak dapat dikirim atau disetujui; listing lama yang sedang tayang tidak hilang karena perubahan ini.
-- [ ] Filter jarak hanya menampilkan listing dalam radius, dapat digabung dengan filter lain, dan urutan terdekat benar.
-- [ ] Anonim tidak menerima titik persis dari API mana pun; pengguna yang masuk menerimanya pada detail; hasil pencarian tidak membocorkannya.
-- [ ] Admin melihat titik persis saat meninjau.
-- [ ] Tombol lokasi saat ini menjelaskan bila izin ditolak, dan tidak tampil bila browser tidak mendukungnya.
-- [ ] Bila peta gagal dimuat, pengguna melihat pesan dan fitur lain tetap berjalan.
-- [ ] Peta dan form dapat dipakai pada 1366, 900, 390, dan 320px serta dengan keyboard; axe tidak melaporkan pelanggaran.
+- [x] Pemilik dapat menentukan dan mengubah titik dengan ketukan, geseran, atau keyboard; titik tersimpan dan terlihat lagi saat listing dibuka.
+- [x] Listing tanpa titik tidak dapat dikirim atau disetujui; listing lama yang sedang tayang tidak hilang karena perubahan ini.
+- [x] Filter jarak hanya menampilkan listing dalam radius, dapat digabung dengan filter lain, dan urutan terdekat benar.
+- [x] Anonim tidak menerima titik persis dari API mana pun; pengguna yang masuk menerimanya pada detail; hasil pencarian tidak membocorkannya.
+- [x] Admin melihat titik persis saat meninjau.
+- [x] Tombol lokasi saat ini menjelaskan bila izin ditolak, dan tidak tampil bila browser tidak mendukungnya.
+- [x] Bila peta gagal dimuat, pengguna melihat pesan dan fitur lain tetap berjalan.
+- [x] Peta dan form dapat dipakai pada 1366, 900, 390, dan 320px serta dengan keyboard; axe tidak melaporkan pelanggaran.
 
 ## Rencana validasi
 

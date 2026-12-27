@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { stubMap } from "./map";
 
 const listing = "Kostara E2E Moderasi";
 
@@ -35,7 +36,7 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
     };
     const facilities = (await (await fetch("/api/owner/facilities")).json()).data;
     const created = await send("", {
-      name, description: "Kamar terang", area: "Dago", contact_phone: "0812-3456-7890", price_period: "month",
+      name, description: "Kamar terang", area: "Dago", contact_phone: "0812-3456-7890", latitude: -6.90512, longitude: 107.61378, price_period: "month",
       room_types: [{ name: "Standard", price_amount: 1200000 }], facility_ids: [facilities[0].id],
     });
     await send(`/${created.id}/rooms`, { room_type_id: created.room_types[0].id, label: "M-01" });
@@ -51,8 +52,15 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
   expect(await isPublic(admin)).toBe(true);
 
   const visitor = await (await browser.newContext()).newPage();
+  await stubMap(visitor);
   await visitor.goto("/");
+  await visitor.getByText("Dekat titik pilihan").click();
+  await visitor.locator(".near-search canvas").click();
+  await expect(visitor).toHaveURL(/lat=-6\.905&lng=107\.613&radius_km=3&sort=distance/);
+  await expect(visitor.getByText("kurang dari 0,5 km")).toBeVisible();
   await visitor.getByRole("button", { name: listing }).click();
+  await expect(visitor.getByText(/Masuk untuk melihat titik persisnya/)).toBeVisible();
+  await expect(visitor.locator(".dialog-location .location-pin")).toHaveCount(0);
   await visitor.getByRole("button", { name: "Masuk untuk menghubungi" }).click();
   await visitor.getByLabel("Email").fill("spec050-owner-e2e@example.com");
   await visitor.getByLabel("Password").fill("spec050-e2e-owner-password");
@@ -61,7 +69,8 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
     "href",
     /^https:\/\/wa\.me\/6281234567890\?text=/,
   );
-  await expect(visitor).toHaveURL("/");
+  await expect(visitor.locator(".dialog-location .location-pin")).toBeVisible();
+  await expect(visitor).toHaveURL(/\/\?lat=/);
 
   await admin.getByRole("button", { name: "Turunkan listing" }).click();
   const dialog = admin.getByRole("dialog");

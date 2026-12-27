@@ -103,6 +103,8 @@ def property_payload(name: str = "Rumah A") -> dict[str, object]:
         "area": "Dago",
         "address_text": "Jalan privat 12, Bandung",
         "contact_phone": "0812-3456-7890",
+        "latitude": -6.88512,
+        "longitude": 107.61378,
         "price_period": "month",
         "room_types": [{"name": "Standard", "price_amount": 1250000}],
         "facility_ids": [1],

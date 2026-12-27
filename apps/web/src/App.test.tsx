@@ -4,6 +4,14 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 
+vi.mock("./LocationMap", () => ({
+  default: ({ label, onChange }: { label: string; onChange?: (point: { lat: number; lng: number }) => void }) => (
+    <div role="region" aria-label={label}>
+      {onChange && <button type="button" onClick={() => onChange({ lat: -6.891481, lng: 107.610661 })}>Pilih titik uji</button>}
+    </div>
+  ),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -59,6 +67,34 @@ describe("Kostara foundation page", () => {
     expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
     expect(screen.getByText("Contoh data")).toBeInTheDocument();
     expect(screen.getByText(/1\.500\.000/)).toBeInTheDocument();
+  });
+
+  it("says so when a listing has no map location", async () => {
+    mockApi();
+    renderApp();
+    await userEvent.click(await screen.findByRole("button", { name: "Rumah Rindang" }));
+    expect(await screen.findByText("Pemilik belum memasang titik kos ini di peta.")).toBeInTheDocument();
+  });
+
+  it("searches around a chosen point and clears it again", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi([{ ...listing, distance_km: 1.2 } as typeof listing]);
+    const lastSearch = () => String(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/properties")).at(-1)?.[0]);
+
+    renderApp("/?q=Rindang");
+    await screen.findByRole("heading", { name: "Rumah Rindang" });
+    expect(screen.queryByRole("region", { name: "Peta untuk memilih titik pencarian" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Dekat titik pilihan"));
+    await user.click(await screen.findByRole("button", { name: "Pilih titik uji" }));
+    await vi.waitFor(() => expect(lastSearch()).toBe("/api/properties?q=Rindang&lat=-6.891&lng=107.611&radius_km=3&sort=distance"));
+    expect(await screen.findByText("sekitar 1,2 km")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Jarak dari pin" }));
+    await user.click(screen.getByRole("option", { name: "10 km" }));
+    await vi.waitFor(() => expect(lastSearch()).toContain("radius_km=10"));
+
+    await user.click(screen.getByRole("button", { name: "Hapus titik" }));
+    await vi.waitFor(() => expect(lastSearch()).toBe("/api/properties?q=Rindang"));
   });
 
   it("submits area and query filters to the public API", async () => {
@@ -366,7 +402,7 @@ describe("Kostara foundation page", () => {
         return {
           ok: true,
           json: async () => [{
-            id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null, contact_phone: "6281234567890",
+            id: 3, name: "Kos Aktif", description: "Dekat kampus", area: "Dago", address_text: null, contact_phone: "6281234567890", latitude: -6.88512, longitude: 107.61378,
             price_amount: 900000, price_period: "month", status: "draft", facilities: [], photos: [], moderation_history: [],
             room_types: [{ id: 4, name: "Standard", price_amount: 900000, rooms: [
               { id: 1, room_type_id: 4, label: "A-01", availability_status: "occupied" },
@@ -421,7 +457,7 @@ describe("Kostara foundation page", () => {
       name: "Kos Lama",
       description: "Listing migrasi",
       area: "Dago",
-      address_text: null, contact_phone: "6281234567890",
+      address_text: null, contact_phone: "6281234567890", latitude: -6.88512, longitude: 107.61378,
       price_amount: 900000,
       price_period: "month",
       status: "draft",
@@ -458,7 +494,7 @@ describe("Kostara foundation page", () => {
       name: "Kos Baru",
       description: "Dekat kampus",
       area: "Dago",
-      address_text: null, contact_phone: "6281234567890",
+      address_text: null, contact_phone: "6281234567890", latitude: -6.88512, longitude: 107.61378,
       price_amount: 1500000,
       price_period: "month",
       status: "draft",
@@ -488,7 +524,7 @@ describe("Kostara foundation page", () => {
           return { ok: false, json: async () => ({ detail: "Periksa kembali nama tipe kamar." }) };
         }
         const body = JSON.parse(String(init.body)) as typeof property;
-        property = { ...property, name: body.name, description: body.description, area: body.area, facilities: [parkingFacility] };
+        property = { ...property, name: body.name, description: body.description, area: body.area, latitude: body.latitude, longitude: body.longitude, facilities: [parkingFacility] };
         return { ok: true, json: async () => property };
       }
       if (url === "/api/owner/properties/21" && init?.method === "PATCH") {
@@ -523,6 +559,8 @@ describe("Kostara foundation page", () => {
     await user.clear(screen.getByLabelText("Harga tipe kamar (IDR)"));
     await user.type(screen.getByLabelText("Harga tipe kamar (IDR)"), "1500000");
     await user.type(screen.getByLabelText(/Nomor WhatsApp/), "0812-3456-7890");
+    await user.click(screen.getByRole("button", { name: "Pilih titik uji" }));
+    expect(screen.getByText(/Pin sudah terpasang/)).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Daftar fasilitas belum dapat dimuat.");
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));
     await user.click(await screen.findByRole("checkbox", { name: "Parkir" }));
@@ -538,7 +576,7 @@ describe("Kostara foundation page", () => {
     const submitButton = screen.getByRole("button", { name: "Kirim untuk ditinjau" });
     expect(submitButton).toBeDisabled();
     const createCall = fetchMock.mock.calls.filter(([url, init]) => url === "/api/owner/properties" && init?.method === "POST").at(-1);
-    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id], contact_phone: "0812-3456-7890" });
+    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({ facility_ids: [parkingFacility.id], contact_phone: "0812-3456-7890", latitude: -6.891481, longitude: 107.610661 });
 
     await user.click(screen.getByRole("button", { name: "Info kos" }));
     await user.clear(screen.getByLabelText("Nama listing"));
@@ -690,7 +728,7 @@ describe("Kostara foundation page", () => {
 
   it("moderates a listing, requires a reason, and reloads after a conflict", async () => {
     const pending = {
-      id: 9, owner_id: 2, name: "Kos Melati", description: "Kamar terang", area: "Dago", address_text: null, contact_phone: "6281234567890",
+      id: 9, owner_id: 2, name: "Kos Melati", description: "Kamar terang", area: "Dago", address_text: null, contact_phone: "6281234567890", latitude: -6.88512, longitude: 107.61378,
       price_amount: 900000, price_period: "month", status: "pending_review", is_demo: false, version: 4,
       owner: { name: "Rani", email: "rani@example.com" }, photos: [], moderation_history: [],
       facilities: [{ id: 1, name: "Wi-Fi" }],

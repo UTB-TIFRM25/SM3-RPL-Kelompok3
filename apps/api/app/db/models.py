@@ -6,6 +6,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
@@ -55,6 +56,8 @@ class Property(Base):
     area: Mapped[str] = mapped_column(String(120))
     address_text: Mapped[str | None] = mapped_column(String(240), nullable=True)
     contact_phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True)
     price_amount: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(3), default="IDR", server_default="IDR")
     price_period: Mapped[str] = mapped_column(String(8), default="month", server_default="month")

@@ -2,7 +2,7 @@
 
 Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan use case, class, sequence, activity, dan state diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
 
-> **Kondisi 2026-12-27:** semua alur pada dokumen ini sudah diimplementasikan, termasuk kontak lewat WhatsApp dan pengelolaan akun.
+> **Kondisi 2026-12-27:** semua alur pada dokumen ini sudah diimplementasikan, termasuk kontak lewat WhatsApp, pengelolaan akun, dan lokasi di peta.
 
 ## 1. Use Case Diagram
 
@@ -73,7 +73,7 @@ flowchart LR
 - **Admin** menyetujui atau menolak akun pemilik yang mendaftar (UC14, sudah tersedia di `/admin`). Akun admin pertama dibuat lewat perintah di server, dan berikutnya oleh admin lain dari Kelola user; registrasi publik tidak menyediakan role admin. Setelah login, admin melihat antrean listing berstatus `pending_review`, kemudian menyetujui, menolak, atau meminta revisi.
 - **Pengelolaan akun:** semua role mengubah nama, email, dan password sendiri di `/akun` (UC15). Admin membuat, mengubah, menonaktifkan, mereset, dan menghapus akun lain di `/admin/users` (UC16–17) serta membaca riwayatnya di `/admin/riwayat` (UC18).
 - Relasi putus-putus menunjukkan ketergantungan alur, bukan hak akses baru. Contohnya, pencarian bekerja terhadap daftar kos dan detail biasanya dibuka dari hasil daftar.
-- Use case ini sengaja membatasi fitur pada MVP. Peta, chat internal, ulasan, dan rating dapat ditambahkan sebagai use case lanjutan setelah keputusan produk ditetapkan.
+- Use case ini sengaja membatasi fitur pada MVP. Chat internal, ulasan, dan rating dapat ditambahkan sebagai use case lanjutan setelah keputusan produk ditetapkan.
 
 ## 2. Class Diagram
 
@@ -101,6 +101,8 @@ classDiagram
         +string area
         +string addressText
         +string contactPhone
+        +float latitude
+        +float longitude
         +int priceAmount
         +string pricePeriod
         +PropertyStatus status
@@ -282,8 +284,8 @@ sequenceDiagram
     API-->>UI: 200 OK + pagination
     UI-->>Pencari: Tampilkan kartu kos
 
-    Pencari->>UI: Mengisi kata kunci, area, harga, atau fasilitas
-    UI->>API: GET /api/properties?q=&area=&min_price=&max_price=
+    Pencari->>UI: Mengisi kata kunci, area, harga, fasilitas, atau titik di peta
+    UI->>API: GET /api/properties?q=&area=&min_price=&max_price=&lat=&lng=&radius_km=
     API->>API: Validasi parameter yang diizinkan
     API->>DB: Jalankan query terparameterisasi
     DB-->>API: Hasil yang cocok
@@ -300,9 +302,9 @@ sequenceDiagram
         API-->>UI: 200 OK + detail, foto, kamar, fasilitas
         UI-->>Pencari: Tampilkan dialog detail
         alt Sudah masuk dengan akun aktif
-            UI-->>Pencari: Tampilkan nomor dan tombol WhatsApp
+            UI-->>Pencari: Tampilkan titik persis, nomor, dan tombol WhatsApp
         else Belum masuk
-            UI-->>Pencari: Minta masuk, lalu kembali ke detail yang sama
+            UI-->>Pencari: Tampilkan lokasi perkiraan dan minta masuk, lalu kembali ke detail yang sama
         end
     else Listing tidak tersedia
         API-->>UI: 404 Not Found
@@ -315,7 +317,7 @@ sequenceDiagram
 - Endpoint publik hanya mengembalikan listing berstatus `approved` yang pemiliknya aktif, atau data contoh.
 - Semua filter divalidasi dan diproses sebagai parameter aman; frontend tidak mengirim nama kolom SQL mentah.
 - Pemeriksaan status dilakukan lagi saat detail dibuka untuk menangani listing yang berubah status setelah daftar dimuat.
-- Nomor WhatsApp dan alamat lengkap hanya dikirim kepada akun aktif yang sudah masuk (DEC-005, DEC-013).
+- Nomor WhatsApp, alamat lengkap, dan titik persis hanya dikirim kepada akun aktif yang sudah masuk (DEC-005, DEC-013, DEC-016). Jarak selalu dihitung dari lokasi perkiraan.
 
 ## 5. Sequence Diagram — Pengajuan dan Verifikasi Listing
 
@@ -553,7 +555,7 @@ flowchart TD
 - Listing dapat disimpan sebagai draft sebelum diajukan untuk verifikasi.
 - Field wajib, harga, jumlah kamar, dan file foto divalidasi sebelum disimpan.
 - Pengajuan verifikasi mengubah status listing menjadi `pending_review`. Listing belum tampil publik sampai disetujui admin.
-- Sebelum dikirim, listing wajib memiliki nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, minimal satu fasilitas, dan nomor WhatsApp. Foto dan alamat lengkap opsional.
+- Sebelum dikirim, listing wajib memiliki nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, minimal satu fasilitas, nomor WhatsApp, dan titik di peta. Foto dan alamat lengkap opsional.
 - Edit konten, harga, fasilitas, foto, atau tipe kamar pada listing approved mengembalikannya ke `pending_review`; perubahan kamar tidak (DEC-005/006).
 - Listing yang diarsipkan belum dapat dikembalikan. Semua perubahan status ada di bagian 11.
 
@@ -571,7 +573,7 @@ flowchart TD
     More -- Ya --> Filter[Pilih filter status dan buka listing]
     Filter --> Status{Status listing?}
 
-    Status -- pending_review --> Check[Periksa data wajib, foto, fasilitas, kamar, dan nomor WhatsApp]
+    Status -- pending_review --> Check[Periksa data wajib, foto, fasilitas, kamar, nomor WhatsApp, dan titik di peta]
     Check --> Decision{Keputusan?}
     Decision -- Setujui --> Approve[Kirim persetujuan]
     Decision -- Minta revisi --> Reason[Isi alasan]
@@ -663,7 +665,7 @@ stateDiagram-v2
 
 - Hanya `approved` yang tampil di publik, dan hanya selama akun pemiliknya aktif. Menonaktifkan pemilik menyembunyikan listing tanpa mengubah statusnya.
 - Pengarsipan dapat dilakukan dari semua status lain. Pelakunya pemilik, atau otomatis saat admin menghapus akunnya. Belum ada cara mengembalikan listing arsip.
-- "Mengubah isi" mencakup info kos, harga, fasilitas, foto, tipe kamar, dan nomor WhatsApp. Perubahan kamar tidak mengubah status.
+- "Mengubah isi" mencakup info kos, harga, fasilitas, foto, tipe kamar, nomor WhatsApp, dan titik di peta. Perubahan kamar tidak mengubah status.
 
 ## 12. State Diagram — Status Akun
 
@@ -752,5 +754,5 @@ sequenceDiagram
 - Diagram ini adalah rancangan konseptual dan tidak menggantikan acceptance criteria pada `02-product-backlog.md`.
 - Status listing dan entitas pada class diagram harus tetap sinkron dengan `05-data-model.md`.
 - Endpoint pada sequence diagram mengikuti `06-api-outline.md` dan ditulis dari sisi browser (dengan prefix `/api`).
-- Peta, chat internal, ulasan, dan rating belum dimasukkan sebagai alur inti karena masih termasuk fitur lanjutan atau keputusan terbuka.
+- Chat internal, ulasan, dan rating belum dimasukkan sebagai alur inti karena masih termasuk fitur lanjutan atau keputusan terbuka.
 - Setiap perubahan pada role, status listing, model kamar, atau visibilitas publik perlu memperbarui diagram dan dokumen terkait.
