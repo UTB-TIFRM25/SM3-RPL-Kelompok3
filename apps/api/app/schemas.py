@@ -28,6 +28,8 @@ def _clean_phone(value: str) -> str | None:
 
 
 ContactPhone = Annotated[str, Field(max_length=30), AfterValidator(_clean_phone)]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
 
 
 class FacilityOut(BaseModel):
@@ -53,9 +55,17 @@ class PropertySummary(BaseModel):
     updated_at: datetime
     last_availability_update_at: datetime | None
     is_demo: bool
+    distance_km: float | None = None
+
+
+class LocationOut(BaseModel):
+    lat: float
+    lng: float
+    is_exact: bool
 
 
 class PropertyDetail(PropertySummary):
+    location: LocationOut | None
     has_contact: bool
     contact_phone: str | None
     photos: list["PhotoOut"]
@@ -90,6 +100,8 @@ class PropertyCreate(BaseModel):
     area: str = Field(min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
     contact_phone: ContactPhone | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
     price_period: PricePeriod
     room_types: list[RoomTypeInput] = Field(min_length=1, max_length=50)
     facility_ids: list[int] = Field(default_factory=list, max_length=50)
@@ -111,6 +123,8 @@ class PropertyUpdate(BaseModel):
     area: str | None = Field(default=None, min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
     contact_phone: ContactPhone | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
     price_period: PricePeriod | None = None
     facility_ids: list[int] | None = Field(default=None, max_length=50)
 

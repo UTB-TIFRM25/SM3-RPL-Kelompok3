@@ -37,7 +37,8 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 6b. Kontak pemilik | Memberi jalur bertanya tanpa membangun chat. | SPEC-080; KOS-016. | Pencari yang sudah masuk membuka WhatsApp dari detail kos. | Nomor tidak pernah dikirim kepada pengunjung anonim. |
 | 6c. Pengelolaan akun | Mengelola akun tanpa perintah di server. | SPEC-090, SPEC-100, SPEC-110; KOS-023–025. | Semua role mengubah akunnya sendiri; admin mengelola dan menghapus akun serta melihat riwayatnya. | Selalu ada minimal satu admin; akun nonaktif atau terhapus kehilangan akses dan listingnya hilang dari publik. |
 | 7. Hardening dan pilot | Memastikan increment dapat diuji dengan stakeholder dan dipulihkan bila gagal. | SPEC-060; KOS-021–022, defect triage, smoke/security/performance/recovery test, UAT. | Staging berjalan dengan konfigurasi terpisah, panduan operasi dasar, bukti UAT, dan daftar known issues. | Checklist pilot pada quality plan disetujui; blocker/critical ditutup; backup restore dan rollback dibuktikan. |
-| 8. Fitur lanjutan | Mengembangkan fitur di luar alur inti berdasarkan bukti kebutuhan. | SPEC-070; KOS-014–015, KOS-017–018, dan chat internal dari KOS-016. | Setiap fitur memiliki provider, aturan privasi, biaya, scope, dan hasil tes yang disepakati. | Tidak dimulai sebelum keputusan produk/provider dan risiko fiturnya disetujui. |
+| 8a. Lokasi | Menemukan kos terdekat dari titik pilihan. | SPEC-120; KOS-014–015. | Pemilik menandai lokasi di peta; pencari menyaring menurut jarak. | Titik persis tidak pernah dikirim kepada pengunjung anonim. |
+| 8. Fitur lanjutan | Mengembangkan fitur di luar alur inti berdasarkan bukti kebutuhan. | SPEC-070; KOS-017–018 dan chat internal dari KOS-016. | Setiap fitur memiliki provider, aturan privasi, biaya, scope, dan hasil tes yang disepakati. | Tidak dimulai sebelum keputusan produk/provider dan risiko fiturnya disetujui. |
 
 **Urutan penyesuaian:** jika keputusan autentikasi/storage belum siap, pekerjaan terkait ditahan; pekerjaan yang tidak bergantung padanya boleh maju. Peta, chat internal, ulasan, dan pembayaran bukan prasyarat pilot MVP.
 
@@ -52,9 +53,10 @@ Fase boleh dipecah menjadi sprint lebih kecil. Perkiraan sprint di bawah adalah 
 | 6c | SPEC-100 | `Verified` |
 | 6c | SPEC-110 | `Verified` |
 | 7 | SPEC-060 | `Deferred` |
+| 8a | SPEC-120 | `Implemented` |
 | 8 | SPEC-070 | `Deferred` |
 
-Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013). SPEC-060 ditunda karena aplikasi belum direncanakan untuk dipublikasikan (DEC-014). Pengelolaan akun (DEC-015) dikerjakan berurutan: SPEC-090, SPEC-100, SPEC-110.
+Kontak pemilik dipisahkan dari SPEC-070 menjadi SPEC-080 (DEC-013), dan lokasi menjadi SPEC-120 (DEC-016). SPEC-060 ditunda karena aplikasi belum direncanakan untuk dipublikasikan (DEC-014). Pengelolaan akun (DEC-015) dikerjakan berurutan: SPEC-090, SPEC-100, SPEC-110.
 
 ## 4. Rencana sprint awal
 

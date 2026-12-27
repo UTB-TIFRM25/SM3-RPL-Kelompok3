@@ -3,7 +3,7 @@ import os
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
-from math import ceil
+from math import ceil, cos, radians, sqrt
 from pathlib import PurePath
 from typing import Literal
 
@@ -52,6 +52,9 @@ from app.photo_validation import InvalidPhoto, validate_photo
 from app.schemas import (
     FacilityOut,
     FacilityPage,
+    Latitude,
+    LocationOut,
+    Longitude,
     ModerationApproval,
     ModerationObjection,
     PaginationOut,
@@ -71,6 +74,10 @@ from app.storage import PhotoStorage, configured_photo_storage
 DEFAULT_DATABASE_URL = "postgresql+psycopg://kostara:local-dev-only@127.0.0.1:5432/kostara"
 logger = logging.getLogger(__name__)
 # Listings disappear from the public pages while their owner has no owner access.
+SEARCH_RADII_KM = (1, 3, 5, 10)
+KM_PER_DEGREE = 111.195
+# Public locations snap to a 1/200 degree grid (0.005), up to about 400 m from the real one.
+APPROXIMATE_STEPS = 200
 PUBLIC_LISTING = and_(
     Property.status == "approved",
     or_(
@@ -128,7 +135,10 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         max_price: int | None = Query(default=None, ge=0),
         price_period: PricePeriod | None = None,
         facility_ids: list[int] | None = Query(default=None),
-        sort: Literal["newest", "price_asc", "price_desc"] = "newest",
+        lat: Latitude | None = None,
+        lng: Longitude | None = None,
+        radius_km: int | None = None,
+        sort: Literal["newest", "price_asc", "price_desc", "distance"] = "newest",
         page: int = Query(default=1, ge=1),
         limit: int = Query(default=12, ge=1, le=24),
     ) -> PropertyPage:
@@ -143,7 +153,24 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 status_code=422, detail="price_period is required for price sorting"
             )
 
+        origin = (lat, lng) if lat is not None and lng is not None else None
+        if (lat is None) != (lng is None):
+            raise HTTPException(status_code=422, detail="lat and lng must be sent together")
+        if origin is None and (radius_km is not None or sort == "distance"):
+            raise HTTPException(
+                status_code=422, detail="lat and lng are required for distance search"
+            )
+        if radius_km is not None and radius_km not in SEARCH_RADII_KM:
+            raise HTTPException(status_code=422, detail="radius_km must be 1, 3, 5, or 10")
+
         conditions = [PUBLIC_LISTING]
+        distance_squared = _distance_squared(
+            origin or (0, 0),
+            func.round(Property.latitude * APPROXIMATE_STEPS) / APPROXIMATE_STEPS,
+            func.round(Property.longitude * APPROXIMATE_STEPS) / APPROXIMATE_STEPS,
+        )
+        if radius_km is not None:
+            conditions.append(distance_squared <= radius_km**2)
         if q:
             pattern = f"%{q.strip().replace('%', r'\%').replace('_', r'\_')}%"
             conditions.append(
@@ -211,6 +238,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                     matching_price.scalar_subquery().desc(),
                     Property.id.desc(),
                 ),
+                "distance": (distance_squared.asc().nulls_last(), Property.id.asc()),
             }[sort]
             properties = session.scalars(
                 select(Property)
@@ -220,6 +248,11 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 .limit(limit)
             ).all()
             summaries = _property_summaries(session, properties, app.state.photo_storage)
+            if origin:
+                for summary, property_record in zip(summaries, properties, strict=True):
+                    if location := _location(property_record, exact=False):
+                        squared = _distance_squared(origin, location.lat, location.lng)
+                        summary.distance_km = round(sqrt(squared), 1)
 
         return PropertyPage(
             data=summaries,
@@ -270,6 +303,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                     summary.model_dump()
                     | {"address_text": property_record.address_text if user else None}
                 ),
+                location=_location(property_record, exact=user is not None),
                 has_contact=property_record.contact_phone is not None,
                 contact_phone=property_record.contact_phone if user else None,
                 photos=[
@@ -1077,6 +1111,8 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 area=payload.area,
                 address_text=payload.address_text,
                 contact_phone=payload.contact_phone,
+                latitude=payload.latitude,
+                longitude=payload.longitude,
                 price_amount=min(room_type.price_amount for room_type in payload.room_types),
                 price_period=payload.price_period,
                 status="draft",
@@ -1087,6 +1123,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 RoomType(name=room_type.name, price_amount=room_type.price_amount)
                 for room_type in payload.room_types
             ]
+            _require_whole_location(property_record)
             session.add(property_record)
             try:
                 session.flush()
@@ -1101,6 +1138,8 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                         "area",
                         "address_text",
                         "contact_phone",
+                        "latitude",
+                        "longitude",
                         "price_period",
                         "room_types",
                         "facilities",
@@ -1139,8 +1178,16 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 raise HTTPException(
                     status_code=422, detail="Submitted listings need a WhatsApp number"
                 )
+            if submitted and any(
+                field in changed_fields and fields[field] is None
+                for field in ("latitude", "longitude")
+            ):
+                raise HTTPException(
+                    status_code=422, detail="Submitted listings need a map location"
+                )
             for field in changed_fields:
                 setattr(property_record, field, fields[field])
+            _require_whole_location(property_record)
             if facility_ids is not None and set(facility_ids) != {
                 facility.id for facility in property_record.facilities
             }:
@@ -1631,6 +1678,29 @@ def _user_payload(user: User) -> dict[str, object]:
     return payload
 
 
+def _location(property_record: Property, *, exact: bool) -> LocationOut | None:
+    lat, lng = property_record.latitude, property_record.longitude
+    if lat is None or lng is None:
+        return None
+    if not exact:
+        lat = round(lat * APPROXIMATE_STEPS) / APPROXIMATE_STEPS
+        lng = round(lng * APPROXIMATE_STEPS) / APPROXIMATE_STEPS
+    return LocationOut(lat=lat, lng=lng, is_exact=exact)
+
+
+def _distance_squared(origin: tuple[float, float], lat, lng):
+    """Square of the straight-line distance in km, for plain numbers and for SQL columns alike."""
+    # shortcut: treats the earth as flat around the origin, use haversine beyond city distances
+    north = (lat - origin[0]) * KM_PER_DEGREE
+    east = (lng - origin[1]) * KM_PER_DEGREE * cos(radians(origin[0]))
+    return north * north + east * east
+
+
+def _require_whole_location(property_record: Property) -> None:
+    if (property_record.latitude is None) != (property_record.longitude is None):
+        raise HTTPException(status_code=422, detail="Latitude and longitude belong together")
+
+
 def _mark_content_changed(property_record: Property) -> None:
     property_record.updated_at = datetime.now(UTC)
     if property_record.status == "approved":
@@ -1664,6 +1734,8 @@ def _require_reviewable(session: Session, property_record: Property) -> None:
         )
     if not property_record.contact_phone:
         raise HTTPException(status_code=422, detail="Add a WhatsApp number before review")
+    if property_record.latitude is None or property_record.longitude is None:
+        raise HTTPException(status_code=422, detail="Add a map location before review")
     if not property_record.facilities:
         raise HTTPException(
             status_code=422, detail="Select at least one facility before review"
@@ -1779,6 +1851,8 @@ def _owner_property_payload(session: Session, property_record: Property) -> dict
         "area": property_record.area,
         "address_text": property_record.address_text,
         "contact_phone": property_record.contact_phone,
+        "latitude": property_record.latitude,
+        "longitude": property_record.longitude,
         "price_amount": property_record.price_amount,
         "price_period": property_record.price_period,
         "status": property_record.status,

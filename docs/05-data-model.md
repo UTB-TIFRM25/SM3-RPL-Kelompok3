@@ -1,6 +1,6 @@
 # Model Data
 
-Diselaraskan dengan migration `0010_account_deletion` pada 2026-12-27. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
+Diselaraskan dengan migration `0011_property_location` pada 2026-12-27. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
 
 ## 1. Entitas
 
@@ -30,6 +30,7 @@ Mewakili listing kos.
 - `name`, `description`.
 - `address_text` — alamat lengkap; hanya diberikan kepada akun aktif yang terautentikasi pada endpoint detail.
 - `contact_phone` — satu nomor WhatsApp per listing dalam bentuk `628…`; nullable; aksesnya sama dengan `address_text`.
+- `latitude`, `longitude` — titik kos di peta; keduanya terisi atau keduanya kosong. Wajib sebelum listing dikirim; listing lama boleh kosong. Anonim hanya menerima titik yang dibulatkan ke kelipatan 0,005 derajat.
 - `area` — lokasi kasar yang aman ditampilkan publik.
 - `price_amount` — salinan harga tipe termurah, disinkronkan API saat tipe kamar berubah; bukan sumber harga kanonis.
 - `price_period` — satu periode bersama untuk semua tipe kamar: `day`, `week`, atau `month`.
@@ -102,8 +103,6 @@ Tindakan admin terhadap akun; ditampilkan di Riwayat akun.
 - `is_demo` membedakan seed pengembangan dari listing bisnis; demo tidak boleh dibuat otomatis pada production.
 
 ### 1.2 Belum ada di database (rancangan)
-
-Koordinat (`latitude`, `longitude`) untuk peta juga belum ada pada `properties`.
 
 ### listing_reviews (fitur lanjutan)
 - `id`, `property_id`, `reviewer_id`.

@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { stubMap } from "./map";
 
 test("owner creates, edits, uploads, repairs validation, and submits a listing", async ({
   page,
 }) => {
+  await stubMap(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Masuk" }).click();
   const dialog = page.getByRole("dialog");
@@ -65,6 +67,8 @@ test("owner creates, edits, uploads, repairs validation, and submits a listing",
   expect(await page.getByLabel(/Nomor WhatsApp/).evaluate((input: HTMLInputElement) => input.validity.patternMismatch)).toBe(true);
   await expect(page.getByText("Tulis nomor seluler Indonesia, misalnya 0812 3456 7890.")).toBeVisible();
   await page.getByLabel(/Nomor WhatsApp/).fill("+62 812-3456-7890");
+  await page.locator(".location-map canvas").click();
+  await expect(page.getByText("Pin sudah terpasang.")).toBeVisible();
   await page.getByRole("button", { name: /Minimal satu fasilitas/ }).click();
   await page.getByRole("checkbox", { name: "Dapur bersama" }).check();
   await page.getByRole("button", { name: "Simpan listing" }).click();
@@ -72,6 +76,7 @@ test("owner creates, edits, uploads, repairs validation, and submits a listing",
   await page.reload();
   await page.getByRole("button", { name: "Kelola" }).click();
   await expect(page.getByRole("checkbox", { name: "Dapur bersama" })).toBeChecked();
+  await expect(page.locator(".location-pin")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Wi-Fi" })).not.toBeChecked();
   await submitButton.click();
   await expect(page.locator(".owner-status")).toHaveText("Sedang ditinjau");

@@ -4,12 +4,14 @@ import AccountPage, { PasswordForm } from "./AccountPage";
 import AdminHistory from "./AdminHistory";
 import AdminUsers from "./AdminUsers";
 import initials from "./initials";
+import LocationMap, { type Point } from "./LocationMap";
 import Select from "./Select";
 import { installFieldErrors } from "./fieldErrors";
 import "./Discovery.css";
 
 type PricePeriod = "day" | "week" | "month";
-type SortOrder = "newest" | "price_asc" | "price_desc";
+type SortOrder = "newest" | "price_asc" | "price_desc" | "distance";
+const SEARCH_RADII = ["1", "3", "5", "10"] as const;
 
 interface Facility {
   id: number;
@@ -32,9 +34,11 @@ interface PropertySummary {
   updated_at: string;
   last_availability_update_at: string | null;
   is_demo: boolean;
+  distance_km: number | null;
 }
 
 interface PropertyDetail extends PropertySummary {
+  location: (Point & { is_exact: boolean }) | null;
   has_contact: boolean;
   contact_phone: string | null;
   photos: { url: string; alt: string }[];
@@ -64,6 +68,8 @@ interface OwnerProperty {
   area: string;
   address_text: string | null;
   contact_phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
   price_amount: number;
   price_period: PricePeriod;
   status: "draft" | "pending_review" | "approved" | "rejected" | "needs_revision" | "archived";
@@ -118,6 +124,21 @@ function formatPrice(amount: number, currency: string) {
     currency,
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+function formatDistance(km: number) {
+  // Distances start from an approximate location, so a smaller number would promise too much.
+  return km < 0.5 ? "kurang dari 0,5 km" : `sekitar ${km.toLocaleString("id-ID")} km`;
+}
+
+function pointOf({ latitude, longitude }: Pick<OwnerProperty, "latitude" | "longitude">): Point | null {
+  return latitude === null || longitude === null ? null : { lat: latitude, lng: longitude };
+}
+
+function searchPoint(params: URLSearchParams): Point | null {
+  if (!params.get("lat") || !params.get("lng")) return null;
+  const [lat, lng] = [Number(params.get("lat")), Number(params.get("lng"))];
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
 
 // Numbers are stored as 628...; people in Indonesia write them as 08...
@@ -213,6 +234,7 @@ function reviewSteps(property: OwnerProperty | ModerationListing): { tab: OwnerT
     { tab: "rooms", label: "Tipe kamar dan harga", short: "tipe kamar", done: property.room_types.length > 0, required: true },
     { tab: "rooms", label: "Minimal satu kamar", short: "kamar", done: roomStatuses(property).some((status) => status !== "needs_reconciliation"), required: true },
     { tab: "info", label: "Nomor WhatsApp", short: "nomor WhatsApp", done: Boolean(property.contact_phone), required: true },
+    { tab: "info", label: "Titik di peta", short: "titik di peta", done: pointOf(property) !== null, required: true },
     { tab: "info", label: "Minimal satu fasilitas", short: "fasilitas", done: property.facilities.length > 0, required: true },
     { tab: "photos", label: "Foto kos", short: "foto", done: property.photos.some((photo) => !("available_in_storage" in photo) || photo.available_in_storage), required: false },
   ];
@@ -512,6 +534,10 @@ function AdminListings({ request, onDecided }: {
                 <div><dt>Pemilik</dt><dd>{listing.owner ? <>{listing.owner.name}<br />{listing.owner.email}</> : "Tanpa pemilik"}</dd></div>
                 <div><dt>Fasilitas</dt><dd>{listing.facilities.map((facility) => facility.name).join(", ") || "Belum ada"}</dd></div>
               </dl>
+              <h3>Lokasi di peta</h3>
+              {pointOf(listing)
+                ? <LocationMap key={listing.id} label={`Peta lokasi ${listing.name}`} point={pointOf(listing)} />
+                : <p className="dash-hint">Pemilik belum memasang titik lokasi.</p>}
               <h3>Tipe kamar</h3>
               <ul className="moderation-types">
                 {listing.room_types.map((roomType) => (
@@ -656,6 +682,7 @@ export default function App() {
   const [adminActionId, setAdminActionId] = useState<number | null>(null);
   const [adminError, setAdminError] = useState("");
   const [adminNotice, setAdminNotice] = useState("");
+  const [nearOpen, setNearOpen] = useState(false);
   const [ownerMode, setOwnerMode] = useState<"dashboard" | "edit" | "create">("dashboard");
   const [ownerTab, setOwnerTab] = useState<OwnerTab>("info");
   const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
@@ -665,6 +692,7 @@ export default function App() {
     area: "",
     address_text: "",
     contact_phone: "",
+    location: null as Point | null,
     price_period: "month" as PricePeriod,
     room_type_name: "Standard",
     room_type_price: "",
@@ -700,6 +728,8 @@ export default function App() {
       rejectedOwnerForm.name.trim() !== authUser.name
       || rejectedOwnerForm.email.trim().toLowerCase() !== authUser.email
     );
+  const near = searchPoint(searchParams);
+  const searchRadius = SEARCH_RADII.find((radius) => radius === searchParams.get("radius_km")) ?? "3";
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminListingRoute = location.pathname === "/admin/listing";
@@ -864,6 +894,25 @@ export default function App() {
       else ids.add(facilityId);
       params.delete("facility_ids");
       [...ids].sort((a, b) => a - b).forEach((id) => params.append("facility_ids", String(id)));
+    });
+  }
+
+  function searchNear(point: Point) {
+    updateParams((params) => {
+      // Three decimals, about 100 m, is enough to search and keeps the exact position private.
+      params.set("lat", point.lat.toFixed(3));
+      params.set("lng", point.lng.toFixed(3));
+      if (!near) {
+        params.set("radius_km", searchRadius);
+        params.set("sort", "distance");
+      }
+    });
+  }
+
+  function clearNear() {
+    updateParams((params) => {
+      for (const key of ["lat", "lng", "radius_km"]) params.delete(key);
+      if (selectedSort === "distance") params.delete("sort");
     });
   }
 
@@ -1184,6 +1233,7 @@ export default function App() {
       area: "",
       address_text: "",
       contact_phone: "",
+      location: null,
       price_period: "month",
       room_type_name: "Standard",
       room_type_price: "",
@@ -1202,6 +1252,7 @@ export default function App() {
       area: property.area,
       address_text: property.address_text ?? "",
       contact_phone: localPhone(property.contact_phone),
+      location: pointOf(property),
       price_period: property.price_period,
       room_type_name: "Standard",
       room_type_price: "",
@@ -1225,6 +1276,8 @@ export default function App() {
         area: ownerForm.area,
         address_text: ownerForm.address_text || null,
         contact_phone: ownerForm.contact_phone.trim() || null,
+        latitude: ownerForm.location?.lat ?? null,
+        longitude: ownerForm.location?.lng ?? null,
         price_period: ownerForm.price_period,
         facility_ids: ownerForm.facility_ids,
       };
@@ -1730,6 +1783,8 @@ export default function App() {
       || ownerForm.area !== property.area
       || ownerForm.address_text !== (property.address_text ?? "")
       || ownerForm.contact_phone !== localPhone(property.contact_phone)
+      || (ownerForm.location?.lat ?? null) !== property.latitude
+      || (ownerForm.location?.lng ?? null) !== property.longitude
       || ownerForm.price_period !== property.price_period
       || [...ownerForm.facility_ids].sort().join() !== property.facilities.map((facility) => facility.id).sort().join()
     );
@@ -1769,6 +1824,11 @@ export default function App() {
               <label><span>Alamat lengkap <span className="owner-optional">(opsional)</span></span>
                 <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
               </label>
+              <div className="owner-location is-wide" role="group" aria-labelledby="owner-location-title">
+                <span id="owner-location-title">Titik di peta <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></span>
+                <p>{ownerForm.location ? "Pin sudah terpasang. Ketuk tempat lain atau geser pin kalau kurang tepat." : "Ketuk peta tepat di lokasi kosmu."} Pengunjung yang belum masuk hanya melihat lokasi perkiraan.</p>
+                <LocationMap key={property?.id ?? "new"} label="Peta untuk menandai lokasi kos" point={ownerForm.location} onChange={(point) => setOwnerForm((form) => ({ ...form, location: point }))} />
+              </div>
               <div className="owner-contact is-wide">
                 <label htmlFor="contact-phone">Nomor WhatsApp <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></label>
                 <input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={ownerForm.contact_phone} onChange={(event) => setOwnerForm({ ...ownerForm, contact_phone: event.target.value })} placeholder="0812 3456 7890" maxLength={30} pattern="\s*(\+?62|0)[\s\-]*8[\d\s\-]{8,18}" data-error="Tulis nomor seluler Indonesia, misalnya 0812 3456 7890." aria-describedby="contact-hint" />
@@ -2103,6 +2163,24 @@ export default function App() {
                 )) : <span className="facility-empty">Fasilitas akan tersedia saat listing dipublikasikan.</span>}
               </div>
             </details>
+            <details className="facility-filter" onToggle={(event) => setNearOpen(event.currentTarget.open)}>
+              <summary><span>Dekat titik pilihan</span><span className="facility-count">{near ? `Dalam ${searchRadius} km` : "Pilih di peta"}</span></summary>
+              {nearOpen && (
+                <div className="near-search">
+                  <LocationMap label="Peta untuk memilih titik pencarian" point={near} radiusKm={Number(searchRadius)} onChange={searchNear} />
+                  <div className="near-options">
+                    {near ? (
+                      <>
+                        <span aria-hidden="true">Jarak dari pin</span>
+                        <Select label="Jarak dari pin" value={searchRadius} options={SEARCH_RADII.map((radius) => [radius, `${radius} km`] as const)} onChange={(radius) => updateParams((params) => params.set("radius_km", radius))} />
+                        <p>Jarak dihitung garis lurus dari lokasi perkiraan kos. Kos yang belum punya titik di peta tidak ikut muncul.</p>
+                        <button type="button" className="dash-button dash-button-outline" onClick={clearNear}>Hapus titik</button>
+                      </>
+                    ) : <p>Ketuk kampus, kantor, atau tempat lain yang sering kamu datangi. Kos terdekat akan muncul lebih dulu.</p>}
+                  </div>
+                </div>
+              )}
+            </details>
           </form>
         </section>
 
@@ -2110,9 +2188,9 @@ export default function App() {
           <div className="results-topline">
             <h2 id="results-title">Pilihan kos{results && <span>{results.pagination.total} tempat</span>}</h2>
             <div className="sort-select"><span aria-hidden="true">Urutkan</span>
-              <Select label="Urutkan hasil" className="is-end" value={selectedSort} options={[["newest", "Terbaru"], ["price_asc", "Harga terendah"], ["price_desc", "Harga tertinggi"]]} onChange={(sort) => updateParams((params) => {
+              <Select label="Urutkan hasil" className="is-end" value={selectedSort} options={[...(near ? [["distance", "Terdekat"] as const] : []), ["newest", "Terbaru"], ["price_asc", "Harga terendah"], ["price_desc", "Harga tertinggi"]]} onChange={(sort) => updateParams((params) => {
                 params.set("sort", sort);
-                if (sort !== "newest" && !params.has("price_period")) params.set("price_period", formPeriod);
+                if (sort.startsWith("price") && !params.has("price_period")) params.set("price_period", formPeriod);
               })} />
             </div>
           </div>
@@ -2128,7 +2206,7 @@ export default function App() {
 
           {apiState === "ready" && results?.data.length === 0 && (
             <div className="state-panel">
-              <div><h3>Belum ketemu kos yang cocok</h3><p>Coba longgarkan area, harga, atau fasilitas pilihanmu.</p></div>
+              <div><h3>Belum ketemu kos yang cocok</h3><p>{near ? "Coba perbesar jarak dari pin, atau longgarkan filter lain. Kos yang belum punya titik di peta tidak ikut muncul." : "Coba longgarkan area, harga, atau fasilitas pilihanmu."}</p></div>
               <button type="button" className="dash-button dash-button-primary" onClick={resetSearch}>Reset pencarian</button>
             </div>
           )}
@@ -2145,7 +2223,7 @@ export default function App() {
                       {property.is_demo && <span className="demo-badge">Contoh data</span>}
                     </span>
                     <span className="property-copy">
-                      <span className="property-area"><Icon name="pin" size={16} />{property.area}</span>
+                      <span className="property-area"><Icon name="pin" size={16} />{property.area}{property.distance_km != null && <span className="property-distance">{formatDistance(property.distance_km)}</span>}</span>
                       <h3 className="property-name"><button className="property-open" type="button" onClick={() => void openDetails(property)}>{property.name}</button></h3>
                       <span className="property-price">{formatPrice(property.price_amount, property.currency)}<small> per {PERIOD_LABELS[property.price_period]}</small></span>
                       <span className="property-description">{property.description}</span>
@@ -2281,6 +2359,19 @@ export default function App() {
             <p className="dialog-description">{selectedProperty.description}</p>
             <p className="dialog-price">{formatPrice(selectedProperty.price_amount, selectedProperty.currency)} <small>per {PERIOD_LABELS[selectedProperty.price_period]}</small></p>
             <div className="dialog-facilities">{selectedProperty.facilities.map((facility) => <span className="facility-tag" key={facility.id}>{facility.name}</span>)}</div>
+            <div className="dialog-location">
+              <h3>Lokasi</h3>
+              {selectedProperty.location ? <>
+              <LocationMap
+                key={`${selectedProperty.id}-${selectedProperty.location.is_exact}`}
+                label={`Peta lokasi ${selectedProperty.name}`}
+                point={selectedProperty.location}
+                showPin={selectedProperty.location.is_exact}
+                radiusKm={selectedProperty.location.is_exact ? undefined : 0.4}
+              />
+              {!selectedProperty.location.is_exact && <p>Kos ini ada di sekitar lingkaran. {authUser ? "Titik persisnya terlihat setelah akunmu aktif." : "Masuk untuk melihat titik persisnya."}</p>}
+              </> : <p>Pemilik belum memasang titik kos ini di peta.</p>}
+            </div>
             <div className="room-list"><h3>Tipe dan ketersediaan kamar</h3>{selectedProperty.rooms.length ? selectedProperty.rooms.map((room) => <p key={room.name}><span>{room.name}<small>{formatPrice(room.price_amount, selectedProperty.currency)} per {PERIOD_LABELS[selectedProperty.price_period]}</small></span><strong>{room.quantity_available} dari {room.quantity_total} tersedia</strong></p>) : <p>Informasi kamar belum tersedia.</p>}</div>
             <p className="availability-note">
               {selectedProperty.last_availability_update_at && <>Ketersediaan diperbarui {formatUpdatedAt(selectedProperty.last_availability_update_at)}. </>}

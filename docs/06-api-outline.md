@@ -54,13 +54,15 @@ Parameter pencarian:
 - `area`: lokasi/area.
 - `facility_ids`: fasilitas yang harus tersedia; parameter berulang menggunakan semantik AND.
 - `page`, `limit`: pagination; page mulai dari 1, limit default 12 dan maksimum 24.
-- `sort`: `newest` (default), `price_asc`, atau `price_desc`; `price_period` wajib untuk sorting harga agar nominal per hari/minggu/bulan tidak dibandingkan lintas periode. ID menjadi tie-breaker deterministik.
+- `lat`, `lng`: titik pencarian, selalu dikirim berpasangan; item hasil lalu memuat `distance_km` (garis lurus dari lokasi perkiraan).
+- `radius_km`: `1`, `3`, `5`, atau `10`; memerlukan `lat` dan `lng`. Listing tanpa titik tidak ikut.
+- `sort`: `newest` (default), `price_asc`, `price_desc`, atau `distance` (memerlukan `lat` dan `lng`); `price_period` wajib untuk sorting harga agar nominal per hari/minggu/bulan tidak dibandingkan lintas periode. ID menjadi tie-breaker deterministik.
 
 Jangan menerima nama kolom SQL mentah dari parameter `sort`.
 
 Endpoint publik hanya membaca listing berstatus `approved` yang pemiliknya aktif, atau data demo tanpa pemilik. Detail listing dengan status lain dan ID yang tidak dikenal sama-sama memberi `404`. Katalog fasilitas hanya berisi fasilitas yang dipakai listing approved. Listing dengan `is_demo=true` harus ditampilkan sebagai data contoh dan hanya boleh dibuat eksplisit pada environment development.
 
-Harga publik daftar menampilkan harga terendah per properti beserta periode properti. `price_asc`/`price_desc` mencocokkan harga tipe kamar dengan `price_period` yang dipilih; API tidak menggandakan satu properti bila beberapa tipe kamar cocok. Jumlah tersedia dihitung dari kamar fisik berstatus `available`, dan respons detail mengagregasikannya per tipe tanpa mengekspos label kamar individual. Alamat lengkap dan `contact_phone` tidak muncul pada daftar atau respons anonim; `has_contact` pada detail menandai apakah nomor tersedia.
+Harga publik daftar menampilkan harga terendah per properti beserta periode properti. `price_asc`/`price_desc` mencocokkan harga tipe kamar dengan `price_period` yang dipilih; API tidak menggandakan satu properti bila beberapa tipe kamar cocok. Jumlah tersedia dihitung dari kamar fisik berstatus `available`, dan respons detail mengagregasikannya per tipe tanpa mengekspos label kamar individual. Alamat lengkap dan `contact_phone` tidak muncul pada daftar atau respons anonim; `has_contact` pada detail menandai apakah nomor tersedia. `location` pada detail memuat `lat`, `lng`, dan `is_exact`, atau `null`; anonim hanya menerima lokasi perkiraan.
 
 Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/api` setelah migration: `KOSTARA_ENV=development uv run python -m app.seed_demo`. Perintah hanya menerima environment development dan host database lokal; seed tidak berjalan otomatis.
 
@@ -82,7 +84,7 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik listing | Menghapus foto |
 | POST | `/owner/properties/{propertyId}/submit-review` | Pemilik listing | Mengirim listing untuk verifikasi |
 
-Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia, dinormalisasi menjadi `628…`); nomor wajib ada untuk `submit-review` dan tidak dapat dikosongkan pada listing pending/approved.
+Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia, dinormalisasi menjadi `628…`); nomor wajib ada untuk `submit-review` dan tidak dapat dikosongkan pada listing pending/approved. `latitude` dan `longitude` mengikuti aturan yang sama dan harus dikirim berpasangan.
 
 Payload create/update listing juga menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
 
@@ -110,8 +112,7 @@ Respons `/owner/properties` memuat `moderation_history` tanpa nama admin.
 
 ## 6. Fitur lanjutan — belum diimplementasikan
 ### Lokasi
-- `GET /properties/{propertyId}/location`
-- Integrasi peta/geocoding bergantung pada provider yang dipilih dan aturan biaya/privasi.
+- Pencarian alamat lewat ketikan (geocoding) ditunda (DEC-016).
 
 ### Chat internal (opsional)
 - `POST /conversations`

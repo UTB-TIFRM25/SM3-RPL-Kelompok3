@@ -1,0 +1,87 @@
+# SPEC-120 — Lokasi di Peta dan Pencarian Terdekat
+
+**Status:** Implemented — menunggu tinjauan klien
+**Fase:** 8a — Lokasi
+**Pemilik kebutuhan:** Klien / Product Owner
+**Tanggal diperbarui:** 2026-12-27
+**Sumber:** KOS-014–015, FR-09, DEC-016
+
+## Tujuan
+
+Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari titik yang dipilihnya, misalnya kampus.
+
+## Aktor dan alur utama
+
+1. Pemilik membuka info kos, lalu mengetuk peta atau menggeser pin ke lokasi kos. Bila tersedia, ia dapat memakai lokasi saat ini.
+2. Admin melihat titik tersebut saat meninjau listing.
+3. Pencari memilih titik di peta atau memakai lokasi saat ini, lalu memilih jarak. Hasil menampilkan jarak dan dapat diurutkan dari yang terdekat.
+4. Pencari membuka detail kos dan melihat lokasinya di peta: perkiraan bila belum masuk, titik persis bila sudah masuk.
+
+## Scope
+
+### Termasuk
+- Titik lokasi pada listing, peta pada form pemilik, tinjauan admin, dan detail kos.
+- Pencarian menurut titik dan jarak 1, 3, 5, atau 10 km, urutan terdekat, dan tampilan jarak.
+- Tombol lokasi saat ini bila browser mengizinkan.
+
+### Tidak termasuk
+- Pencarian alamat lewat ketikan, daftar kampus siap pilih, rute atau waktu tempuh, peta berisi semua hasil pencarian, dan penyimpanan riwayat lokasi pencari.
+
+## Aturan dan data
+
+- `properties.latitude` dan `properties.longitude` disimpan sebagai angka desimal; keduanya terisi atau keduanya kosong.
+- Kolom area tetap wajib dan pencarian area tetap tersedia.
+- Titik wajib ada sebelum listing dikirim atau disetujui, dan tidak dapat dikosongkan saat listing ditinjau atau tayang. Draft boleh belum mengisinya.
+- Listing lama yang sudah tayang tanpa titik tetap tayang. Titiknya wajib diisi sebelum disetujui lagi. Listing tanpa titik tidak muncul saat filter jarak dipakai, dan halaman memberitahukannya. Detailnya menyebut bahwa pemilik belum memasang titik.
+- Mengubah titik pada listing yang tayang memicu tinjau ulang, seperti info kos lainnya (DEC-005).
+- **Lokasi perkiraan** adalah titik yang dibulatkan ke kelipatan 0,005 derajat, sehingga bergeser hingga sekitar 400 meter. Pengunjung anonim hanya menerima lokasi perkiraan.
+- Titik persis hanya dikirim kepada akun aktif yang sudah masuk, sama seperti alamat lengkap.
+- Jarak dan filter selalu dihitung dari lokasi perkiraan, juga untuk pengguna yang sudah masuk, agar titik persis tidak dapat ditebak dari hasil pencarian.
+- Jarak adalah garis lurus dan ditampilkan sebagai perkiraan.
+- Lokasi pencari dibulatkan ke 3 angka desimal (sekitar 100 meter) sebelum masuk ke URL atau API, dan tidak disimpan di database.
+- Audit hanya mencatat nama field, bukan koordinatnya.
+- Saat akun dihapus, titik diperlakukan seperti alamat pada listing arsip: tetap tersimpan dan tidak tampil di publik.
+
+## Kontrak API / integrasi
+
+- `GET /properties` menerima `lat`, `lng`, dan `radius_km` (1, 3, 5, atau 10), serta `sort=distance`. `radius_km` dan `sort=distance` memerlukan `lat` dan `lng`; selain itu `422`. Item memuat `distance_km` bila titik dikirim.
+- `GET /properties/{id}` menambah `location` (`lat`, `lng`, `is_exact`) atau `null`.
+- Payload dan respons `/owner/properties` serta respons admin memuat `latitude` dan `longitude`.
+- Peta memakai MapLibre GL JS dengan OpenFreeMap: tanpa kunci API dan tanpa biaya. Atribusi OpenStreetMap dan OpenFreeMap selalu terlihat. Alamat gaya peta disimpan di satu tempat agar mudah diganti.
+- Kode peta dimuat hanya saat peta dibuka. Bila peta gagal dimuat, form dan pencarian area tetap dapat dipakai.
+- Lokasi saat ini memakai Geolocation API browser, yang hanya tersedia pada HTTPS atau `localhost`. Larangan pada HTTP ditetapkan browser dan tidak dapat dibuka lewat variabel aplikasi. Tombol muncul otomatis bila `window.isSecureContext` benar, termasuk saat perangkat uji memakai pengaturan Chrome `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+
+## Acceptance criteria
+
+- [x] Pemilik dapat menentukan dan mengubah titik dengan ketukan, geseran, atau keyboard; titik tersimpan dan terlihat lagi saat listing dibuka.
+- [x] Listing tanpa titik tidak dapat dikirim atau disetujui; listing lama yang sedang tayang tidak hilang karena perubahan ini.
+- [x] Filter jarak hanya menampilkan listing dalam radius, dapat digabung dengan filter lain, dan urutan terdekat benar.
+- [x] Anonim tidak menerima titik persis dari API mana pun; pengguna yang masuk menerimanya pada detail; hasil pencarian tidak membocorkannya.
+- [x] Admin melihat titik persis saat meninjau.
+- [x] Tombol lokasi saat ini menjelaskan bila izin ditolak, dan tidak tampil bila browser tidak mendukungnya.
+- [x] Bila peta gagal dimuat, pengguna melihat pesan dan fitur lain tetap berjalan.
+- [x] Peta dan form dapat dipakai pada 1366, 900, 390, dan 320px serta dengan keyboard; axe tidak melaporkan pelanggaran.
+
+## Rencana validasi
+
+- Tes API: akses titik, pembulatan, radius, urutan, validasi, tinjau ulang, dan migration; hasil jarak diperiksa juga pada PostgreSQL.
+- Tes UI dan E2E dengan gaya peta tiruan, agar tes tidak bergantung pada internet.
+- Pemeriksaan manual dengan peta asli.
+
+## Dependensi dan pertanyaan terbuka
+
+- SPEC-010, 030, 050, dan 110 sudah `Verified`.
+- Tidak ada pertanyaan yang menahan implementasi.
+
+## Risiko dan batasan
+
+- Server uji masih memakai HTTP, sehingga tombol lokasi saat ini belum muncul di sana. Memilih titik di peta tetap berjalan.
+- Gambar peta diambil dari internet. OpenFreeMap didanai donasi dan tidak menjamin ketersediaan; penyedia peta dapat melihat alamat IP pengguna dan wilayah yang dibuka.
+- Lokasi perkiraan mengurangi ketelitian filter 1 km.
+
+## Riwayat perubahan spec
+
+| Versi | Tanggal | Perubahan | Disetujui oleh |
+|---|---|---|---|
+| 0.1 | 2026-12-27 | Rancangan awal; dipisahkan dari SPEC-070. | Klien (rancangan, DEC-016); acceptance criteria menunggu tinjauan |
+| 1.0 | 2026-12-27 | Aturan dan acceptance criteria disetujui; syarat tombol lokasi saat ini pada HTTP diperjelas. | Klien |
