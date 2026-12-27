@@ -72,6 +72,7 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | GET | `/owner/facilities` | Pemilik disetujui | Seluruh katalog fasilitas untuk form listing |
 | GET | `/owner/properties` | Pemilik disetujui | Listing milik sendiri |
 | GET | `/owner/properties/{propertyId}` | Pemilik listing | Membaca listing milik sendiri |
+| GET | `/owner/area` | Pemilik disetujui | Nama area dari `lat` dan `lng`; `422` bila tidak ada, `503` bila layanan mati |
 | POST | `/owner/properties` | Pemilik disetujui | Membuat listing |
 | PATCH | `/owner/properties/{propertyId}` | Pemilik listing | Mengubah listing |
 | POST | `/owner/properties/{propertyId}/archive` | Pemilik listing | Mengarsipkan listing; belum ada endpoint untuk mengembalikannya |
@@ -84,7 +85,7 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 | DELETE | `/owner/properties/{propertyId}/photos/{photoId}` | Pemilik listing | Menghapus foto |
 | POST | `/owner/properties/{propertyId}/submit-review` | Pemilik listing | Mengirim listing untuk verifikasi |
 
-Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia, dinormalisasi menjadi `628…`); nomor wajib ada untuk `submit-review` dan tidak dapat dikosongkan pada listing pending/approved. `latitude` dan `longitude` mengikuti aturan yang sama dan harus dikirim berpasangan.
+Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia, dinormalisasi menjadi `628…`); nomor wajib ada untuk `submit-review` dan tidak dapat dikosongkan pada listing pending/approved. `latitude` dan `longitude` wajib saat create dan tidak dapat dikosongkan. `area` ditentukan server dari titik itu; nilai `area` dari klien diabaikan.
 
 Payload create/update listing juga menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
 

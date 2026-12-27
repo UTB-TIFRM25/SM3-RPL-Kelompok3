@@ -2,6 +2,7 @@ import logging
 import os
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
 from math import ceil, cos, radians, sqrt
 from pathlib import PurePath
@@ -13,6 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, aliased
 from starlette.concurrency import run_in_threadpool
 
+from app.areas import AreaNotFound, AreaUnavailable, NominatimAreas
 from app.auth import (
     SESSION_COOKIE_NAME,
     SESSION_LIFETIME,
@@ -96,7 +98,11 @@ PASSWORD_CHANGE_ROUTES = {
 }
 
 
-def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None = None) -> FastAPI:
+def create_app(
+    engine: Engine | None = None,
+    photo_storage: PhotoStorage | None = None,
+    area_lookup: Callable[[float, float], str] | None = None,
+) -> FastAPI:
     database_engine = engine or create_engine(
         os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL),
         pool_pre_ping=True,
@@ -106,6 +112,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     app.state.photo_storage = (
         photo_storage if photo_storage is not None else configured_photo_storage()
     )
+    app.state.area_lookup = area_lookup or NominatimAreas()
 
     @app.middleware("http")
     async def private_owner_responses(request: Request, call_next):
@@ -1098,17 +1105,36 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
             property_record = owned_property(session, property_id, owner)
             return _owner_property_payload(session, property_record)
 
+    def find_area(owner: User, latitude: float, longitude: float) -> str:
+        """Call outside a transaction: the answer comes from another server."""
+        enforce_rate_limit("area", str(owner.id), limit=30)
+        try:
+            return app.state.area_lookup(latitude, longitude)
+        except AreaNotFound:
+            raise HTTPException(
+                status_code=422, detail="No area name in Indonesia for this point"
+            ) from None
+        except AreaUnavailable:
+            raise HTTPException(
+                status_code=503, detail="Area names are unavailable. Try again later."
+            ) from None
+
+    @app.get("/owner/area", tags=["owner"])
+    def get_area(lat: Latitude, lng: Longitude, owner: User = Depends(approved_owner)):
+        return {"area": find_area(owner, lat, lng)}
+
     @app.post("/owner/properties", status_code=201, tags=["owner"])
     def create_owner_property(
         payload: PropertyCreate, owner: User = Depends(owner_csrf)
     ) -> dict[str, object]:
+        area = find_area(owner, payload.latitude, payload.longitude)
         with Session(database_engine) as session:
             require_active_owner(session, owner)
             property_record = Property(
                 owner_id=owner.id,
                 name=payload.name,
                 description=payload.description,
-                area=payload.area,
+                area=area,
                 address_text=payload.address_text,
                 contact_phone=payload.contact_phone,
                 latitude=payload.latitude,
@@ -1123,7 +1149,6 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 RoomType(name=room_type.name, price_amount=room_type.price_amount)
                 for room_type in payload.room_types
             ]
-            _require_whole_location(property_record)
             session.add(property_record)
             try:
                 session.flush()
@@ -1159,11 +1184,21 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
         owner: User = Depends(owner_csrf),
     ) -> dict[str, object]:
         fields = payload.model_dump(exclude_unset=True)
+        if "latitude" in fields or "longitude" in fields:
+            with Session(database_engine) as session:
+                current = owned_property(session, property_id, owner)
+                old_point = (current.latitude, current.longitude)
+            point = (
+                fields.get("latitude", old_point[0]),
+                fields.get("longitude", old_point[1]),
+            )
+            if point != old_point and None not in point:
+                fields["area"] = find_area(owner, *point)
         with Session(database_engine) as session:
             property_record = lock_owned_property(session, property_id, owner)
             if any(
                 value is None
-                and field in {"name", "description", "area", "price_period", "facility_ids"}
+                and field in {"name", "description", "price_period", "facility_ids"}
                 for field, value in fields.items()
             ):
                 raise HTTPException(
@@ -1178,13 +1213,11 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                 raise HTTPException(
                     status_code=422, detail="Submitted listings need a WhatsApp number"
                 )
-            if submitted and any(
-                field in changed_fields and fields[field] is None
-                for field in ("latitude", "longitude")
-            ):
-                raise HTTPException(
-                    status_code=422, detail="Submitted listings need a map location"
-                )
+            moved = [field for field in ("latitude", "longitude") if field in changed_fields]
+            if any(fields[field] is None for field in moved):
+                raise HTTPException(status_code=422, detail="The map location cannot be removed")
+            if moved and None not in point and "area" not in fields:
+                raise HTTPException(status_code=409, detail="The location changed. Try again.")
             for field in changed_fields:
                 setattr(property_record, field, fields[field])
             _require_whole_location(property_record)

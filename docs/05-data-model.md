@@ -30,8 +30,8 @@ Mewakili listing kos.
 - `name`, `description`.
 - `address_text` — alamat lengkap; hanya diberikan kepada akun aktif yang terautentikasi pada endpoint detail.
 - `contact_phone` — satu nomor WhatsApp per listing dalam bentuk `628…`; nullable; aksesnya sama dengan `address_text`.
-- `latitude`, `longitude` — titik kos di peta; keduanya terisi atau keduanya kosong. Wajib sebelum listing dikirim; listing lama boleh kosong. Anonim hanya menerima titik yang dibulatkan ke kelipatan 0,005 derajat.
-- `area` — lokasi kasar yang aman ditampilkan publik.
+- `latitude`, `longitude` — titik kos di peta; keduanya terisi atau keduanya kosong. Wajib saat membuat listing; listing lama boleh kosong. Anonim hanya menerima titik yang dibulatkan ke kelipatan 0,005 derajat.
+- `area` — lokasi kasar yang aman ditampilkan publik; diisi server dari titik di peta (DEC-017).
 - `price_amount` — salinan harga tipe termurah, disinkronkan API saat tipe kamar berubah; bukan sumber harga kanonis.
 - `price_period` — satu periode bersama untuk semua tipe kamar: `day`, `week`, atau `month`.
 - `currency` — `IDR` untuk kontrak MVP.

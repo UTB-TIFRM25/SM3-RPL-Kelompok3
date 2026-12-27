@@ -215,6 +215,14 @@ const ROOM_LABELS: Record<string, string> = {
   retired: "Tidak dipakai",
 };
 
+const AREA_HELP = {
+  ready: "",
+  loading: "",
+  required: "Pasang pin di peta dulu. Nama area diambil dari sana.",
+  missing: "Titik itu tidak punya nama area. Pindahkan pin ke lokasi kos di Indonesia.",
+  error: "Nama area belum dapat diambil. Coba lagi sebentar lagi.",
+};
+
 type OwnerTab = "info" | "rooms" | "photos";
 const OWNER_TABS: [OwnerTab, string][] = [["info", "Info kos"], ["rooms", "Kamar"], ["photos", "Foto"]];
 
@@ -698,6 +706,8 @@ export default function App() {
     room_type_price: "",
     facility_ids: [] as number[],
   });
+  const [areaState, setAreaState] = useState<keyof typeof AREA_HELP>("ready");
+  const areaRequest = useRef<AbortController>(null);
   const [facilityCatalog, setFacilityCatalog] = useState<Facility[]>([]);
   const [facilityCatalogState, setFacilityCatalogState] = useState<"loading" | "ready" | "error">("loading");
   const [facilityCatalogReloadKey, setFacilityCatalogReloadKey] = useState(0);
@@ -874,7 +884,7 @@ export default function App() {
     updateParams((params) => {
       const values: Record<string, string> = {
         q: formQuery.trim(),
-        area: formArea.trim(),
+        area: near ? "" : formArea.trim(),
         min_price: formMinPrice,
         max_price: formMaxPrice,
       };
@@ -903,6 +913,8 @@ export default function App() {
       params.set("lat", point.lat.toFixed(3));
       params.set("lng", point.lng.toFixed(3));
       if (!near) {
+        // The area is either typed or picked on the map, never both.
+        params.delete("area");
         params.set("radius_km", searchRadius);
         params.set("sort", "distance");
       }
@@ -1225,7 +1237,32 @@ export default function App() {
     updateOwnerProperty(property);
   }
 
+  async function placeOwnerPin(location: Point) {
+    areaRequest.current?.abort();
+    const request = new AbortController();
+    areaRequest.current = request;
+    setOwnerForm((form) => ({ ...form, location, area: "" }));
+    setAreaState("loading");
+    try {
+      const response = await fetch(`/api/owner/area?lat=${location.lat}&lng=${location.lng}`, { signal: request.signal });
+      if (response.status === 422) return setAreaState("missing");
+      if (!response.ok) throw new Error("Area request failed");
+      const { area } = await response.json() as { area: string };
+      if (request.signal.aborted) return;
+      setOwnerForm((form) => ({ ...form, area }));
+      setAreaState("ready");
+    } catch {
+      if (!request.signal.aborted) setAreaState("error");
+    }
+  }
+
+  function resetOwnerPin() {
+    areaRequest.current?.abort();
+    setAreaState("ready");
+  }
+
   function beginOwnerCreate() {
+    resetOwnerPin();
     setEditingPropertyId(null);
     setOwnerForm({
       name: "",
@@ -1245,6 +1282,7 @@ export default function App() {
   }
 
   function beginOwnerEdit(property: OwnerProperty) {
+    resetOwnerPin();
     setEditingPropertyId(property.id);
     setOwnerForm({
       name: property.name,
@@ -1266,6 +1304,11 @@ export default function App() {
 
   async function saveOwnerProperty(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ownerForm.area || areaState !== "ready") {
+      if (!ownerForm.location) setAreaState("required");
+      document.getElementById("owner-area")?.focus();
+      return;
+    }
     setOwnerLoading(true);
     setOwnerError("");
     setOwnerNotice("");
@@ -1273,7 +1316,6 @@ export default function App() {
       const body = {
         name: ownerForm.name,
         description: ownerForm.description,
-        area: ownerForm.area,
         address_text: ownerForm.address_text || null,
         contact_phone: ownerForm.contact_phone.trim() || null,
         latitude: ownerForm.location?.lat ?? null,
@@ -1295,7 +1337,7 @@ export default function App() {
         );
         setEditingPropertyId(created.id);
         updateOwnerProperty(created);
-        setOwnerForm((form) => ({ ...form, contact_phone: localPhone(created.contact_phone) }));
+        setOwnerForm((form) => ({ ...form, area: created.area, contact_phone: localPhone(created.contact_phone) }));
         setOwnerMode("edit");
         setOwnerTab("rooms");
         setOwnerNotice("Draft listing tersimpan. Sekarang tambahkan kamarnya.");
@@ -1306,7 +1348,7 @@ export default function App() {
           body,
         );
         updateOwnerProperty(updated);
-        setOwnerForm((form) => ({ ...form, contact_phone: localPhone(updated.contact_phone) }));
+        setOwnerForm((form) => ({ ...form, area: updated.area, contact_phone: localPhone(updated.contact_phone) }));
         setOwnerNotice("Perubahan listing tersimpan.");
       }
     } catch (error) {
@@ -1780,7 +1822,6 @@ export default function App() {
     const unsaved = property !== null && (
       ownerForm.name !== property.name
       || ownerForm.description !== property.description
-      || ownerForm.area !== property.area
       || ownerForm.address_text !== (property.address_text ?? "")
       || ownerForm.contact_phone !== localPhone(property.contact_phone)
       || (ownerForm.location?.lat ?? null) !== property.latitude
@@ -1818,17 +1859,20 @@ export default function App() {
               <label className="is-wide">Deskripsi
                 <textarea value={ownerForm.description} onChange={(event) => setOwnerForm({ ...ownerForm, description: event.target.value })} maxLength={10000} required rows={4} />
               </label>
-              <label>Area
-                <input value={ownerForm.area} onChange={(event) => setOwnerForm({ ...ownerForm, area: event.target.value })} maxLength={120} required />
-              </label>
-              <label><span>Alamat lengkap <span className="owner-optional">(opsional)</span></span>
+              <div className="owner-location is-wide" role="group" aria-labelledby="owner-location-title">
+                <span id="owner-location-title">Lokasi kos</span>
+                <p>{ownerForm.location ? "Pin sudah terpasang. Ketuk tempat lain atau geser pin kalau kurang tepat." : "Ketuk peta tepat di lokasi kosmu."} Pengunjung yang belum masuk hanya melihat lokasi perkiraan.</p>
+                <LocationMap key={property?.id ?? "new"} label="Peta untuk menandai lokasi kos" point={ownerForm.location} onChange={(point) => void placeOwnerPin(point)} />
+                <label htmlFor="owner-area">Area</label>
+                <input id="owner-area" value={ownerForm.area} readOnly aria-invalid={Boolean(AREA_HELP[areaState])} aria-describedby="owner-area-help" placeholder={areaState === "loading" ? "Mencari nama area..." : "Terisi otomatis dari pin"} />
+                <div id="owner-area-help" className="owner-area-help" aria-live="polite">
+                  {AREA_HELP[areaState] && <p>{AREA_HELP[areaState]}</p>}
+                  {areaState === "error" && ownerForm.location && <button type="button" className="dash-button dash-button-outline" onClick={() => { if (ownerForm.location) void placeOwnerPin(ownerForm.location); }}>Coba lagi</button>}
+                </div>
+              </div>
+              <label className="is-wide"><span>Alamat lengkap <span className="owner-optional">(opsional)</span></span>
                 <input value={ownerForm.address_text} onChange={(event) => setOwnerForm({ ...ownerForm, address_text: event.target.value })} maxLength={240} />
               </label>
-              <div className="owner-location is-wide" role="group" aria-labelledby="owner-location-title">
-                <span id="owner-location-title">Titik di peta <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></span>
-                <p>{ownerForm.location ? "Pin sudah terpasang. Ketuk tempat lain atau geser pin kalau kurang tepat." : "Ketuk peta tepat di lokasi kosmu."} Pengunjung yang belum masuk hanya melihat lokasi perkiraan.</p>
-                <LocationMap key={property?.id ?? "new"} label="Peta untuk menandai lokasi kos" point={ownerForm.location} onChange={(point) => setOwnerForm((form) => ({ ...form, location: point }))} />
-              </div>
               <div className="owner-contact is-wide">
                 <label htmlFor="contact-phone">Nomor WhatsApp <span className="owner-optional">(wajib sebelum dikirim untuk ditinjau)</span></label>
                 <input id="contact-phone" type="tel" inputMode="tel" autoComplete="tel" value={ownerForm.contact_phone} onChange={(event) => setOwnerForm({ ...ownerForm, contact_phone: event.target.value })} placeholder="0812 3456 7890" maxLength={30} pattern="\s*(\+?62|0)[\s\-]*8[\d\s\-]{8,18}" data-error="Tulis nomor seluler Indonesia, misalnya 0812 3456 7890." aria-describedby="contact-hint" />
@@ -2137,10 +2181,18 @@ export default function App() {
                 <span><Icon name="search" size={16} /> Kata kunci</span>
                 <input value={formQuery} onChange={(event) => setFormQuery(event.target.value)} placeholder="Nama kos atau fasilitas" maxLength={100} />
               </label>
-              <label className="search-field search-field-area">
-                <span><Icon name="pin" size={16} /> Area</span>
-                <input value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Kecamatan atau kawasan" maxLength={120} />
-              </label>
+              <div className="search-field search-field-area" role="group" aria-label="Area pencarian">
+                <label htmlFor={near ? undefined : "search-area"}><span><Icon name="pin" size={16} /> Area</span></label>
+                <div className="area-inputs">
+                  {near ? (
+                    <>
+                      <span className="area-near">{searchRadius} km dari pin</span>
+                      <button type="button" className="area-clear" aria-label="Hapus titik" onClick={clearNear}><Icon name="close" size={16} /></button>
+                    </>
+                  ) : <input id="search-area" value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Ketik nama area" maxLength={120} />}
+                  <button type="button" className="area-map" aria-expanded={nearOpen} aria-controls="area-map" onClick={() => setNearOpen(!nearOpen)}>{nearOpen ? "Tutup peta" : "Buka peta"}</button>
+                </div>
+              </div>
               <div className="search-field search-field-price">
                 <label htmlFor="min-price"><span>Harga mulai</span></label>
                 <div className="price-inputs">
@@ -2152,6 +2204,20 @@ export default function App() {
               </div>
               <button className="search-submit" type="submit"><Icon name="search" size={18} /><span>Cari kos</span></button>
             </div>
+            {nearOpen && (
+              <div className="near-search" id="area-map">
+                <LocationMap label="Peta untuk memilih titik pencarian" point={near} radiusKm={Number(searchRadius)} onChange={searchNear} />
+                <div className="near-options">
+                  {near ? (
+                    <>
+                      <span aria-hidden="true">Jarak dari pin</span>
+                      <Select label="Jarak dari pin" value={searchRadius} options={SEARCH_RADII.map((radius) => [radius, `${radius} km`] as const)} onChange={(radius) => updateParams((params) => params.set("radius_km", radius))} />
+                      <p>Jarak dihitung garis lurus dari lokasi perkiraan kos. Kos yang belum punya titik di peta tidak ikut muncul.</p>
+                    </>
+                  ) : <p>Ketuk kampus, kantor, atau tempat lain yang sering kamu datangi. Kos terdekat akan muncul lebih dulu.</p>}
+                </div>
+              </div>
+            )}
             <details className="facility-filter">
               <summary><span>Fasilitas pilihan</span><span className="facility-count">{selectedFacilityIds.length ? `${selectedFacilityIds.length} dipilih` : "Tambah filter"}</span></summary>
               <div className="facility-options">
@@ -2162,24 +2228,6 @@ export default function App() {
                   </label>
                 )) : <span className="facility-empty">Fasilitas akan tersedia saat listing dipublikasikan.</span>}
               </div>
-            </details>
-            <details className="facility-filter" onToggle={(event) => setNearOpen(event.currentTarget.open)}>
-              <summary><span>Dekat titik pilihan</span><span className="facility-count">{near ? `Dalam ${searchRadius} km` : "Pilih di peta"}</span></summary>
-              {nearOpen && (
-                <div className="near-search">
-                  <LocationMap label="Peta untuk memilih titik pencarian" point={near} radiusKm={Number(searchRadius)} onChange={searchNear} />
-                  <div className="near-options">
-                    {near ? (
-                      <>
-                        <span aria-hidden="true">Jarak dari pin</span>
-                        <Select label="Jarak dari pin" value={searchRadius} options={SEARCH_RADII.map((radius) => [radius, `${radius} km`] as const)} onChange={(radius) => updateParams((params) => params.set("radius_km", radius))} />
-                        <p>Jarak dihitung garis lurus dari lokasi perkiraan kos. Kos yang belum punya titik di peta tidak ikut muncul.</p>
-                        <button type="button" className="dash-button dash-button-outline" onClick={clearNear}>Hapus titik</button>
-                      </>
-                    ) : <p>Ketuk kampus, kantor, atau tempat lain yang sering kamu datangi. Kos terdekat akan muncul lebih dulu.</p>}
-                  </div>
-                </div>
-              )}
             </details>
           </form>
         </section>

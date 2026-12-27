@@ -177,6 +177,8 @@ Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau 
   - `DATABASE_URL` (koneksi database) dan `PORT` (default `8000`).
   - `KOSTARA_ENV`: tanpa nilai ini API memakai mode production dan cookie sesi hanya dikirim lewat HTTPS, sehingga login lewat HTTP biasa gagal. Isi `development` hanya untuk pemakaian lokal.
   - `KOSTARA_TRUST_PROXY`: isi `true` hanya bila API berada di belakang proxy tepercaya, agar batas pendaftaran dihitung per alamat pengunjung.
+  - `NOMINATIM_URL` (opsional): alamat layanan yang mengubah titik di peta menjadi nama area. Bila kosong, API memakai `https://nominatim.openstreetmap.org`, yang dibatasi 1 permintaan per detik ([aturan pakai](https://operations.osmfoundation.org/policies/nominatim/)). Server API perlu akses internet ke alamat ini; tanpa itu pemilik tidak dapat membuat listing atau memindahkan pin. Jalankan satu worker API, karena jeda permintaan dihitung per proses.
+  - `NOMINATIM_USER_AGENT` (opsional): identitas aplikasi pada layanan tersebut; bawaan `Kostara/1.0`.
 - Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
 
 Contoh Compose untuk deployment:

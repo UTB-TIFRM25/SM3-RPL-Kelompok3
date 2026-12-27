@@ -328,11 +328,23 @@ sequenceDiagram
     participant API as Backend API
     participant DB as Database
     participant Storage as Object Storage
+    participant Geo as Nominatim
     actor Admin as Admin
+
+    Owner->>UI: Pasang pin di peta
+    UI->>API: GET /api/owner/area?lat=&lng=
+    API->>Geo: Minta nama area
+    alt Nama area ditemukan
+        Geo-->>API: Kelurahan, kecamatan, kota
+        API-->>UI: 200 OK + area
+    else Layanan mati atau titik tanpa nama
+        API-->>UI: 503 atau 422
+        UI-->>Owner: Minta coba lagi atau pindahkan pin
+    end
 
     Owner->>UI: Isi data listing dan kamar
     UI->>API: POST /api/owner/properties
-    API->>API: Autentikasi, validasi, cek role owner
+    API->>API: Autentikasi, validasi, cek role owner, tentukan area dari pin
     API->>DB: Simpan property berstatus draft
     DB-->>API: Property tersimpan
     API-->>UI: 201 Created + property
@@ -507,7 +519,7 @@ flowchart TD
     Dashboard --> Choice{Pilih aktivitas}
     Choice -- Selesai --> End
 
-    Choice -- Buat listing --> Create[Isi info kos]
+    Choice -- Buat listing --> Create[Pasang pin dan isi info kos]
     Create --> CreateValid{Isian valid?}
     CreateValid -- Tidak --> CreateError[Tampilkan error, isian tetap ada]
     CreateError --> Create
@@ -553,7 +565,7 @@ flowchart TD
 
 - Pemilik harus login dan hanya boleh mengelola listing yang dimilikinya.
 - Listing dapat disimpan sebagai draft sebelum diajukan untuk verifikasi.
-- Field wajib, harga, jumlah kamar, dan file foto divalidasi sebelum disimpan.
+- Field wajib, harga, jumlah kamar, dan file foto divalidasi sebelum disimpan. Area tidak diketik; server mengisinya dari pin (DEC-017).
 - Pengajuan verifikasi mengubah status listing menjadi `pending_review`. Listing belum tampil publik sampai disetujui admin.
 - Sebelum dikirim, listing wajib memiliki nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, minimal satu fasilitas, nomor WhatsApp, dan titik di peta. Foto dan alamat lengkap opsional.
 - Edit konten, harga, fasilitas, foto, atau tipe kamar pada listing approved mengembalikannya ke `pending_review`; perubahan kamar tidak (DEC-005/006).

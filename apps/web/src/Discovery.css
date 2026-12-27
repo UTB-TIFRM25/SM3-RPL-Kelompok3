@@ -576,7 +576,8 @@ summary:focus-visible {
   font-weight: 700;
 }
 
-.search-field > span svg {
+.search-field > span svg,
+.search-field > label > span svg {
   color: var(--green);
 }
 
@@ -752,7 +753,69 @@ summary:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 24px;
-  padding-bottom: 20px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+
+.search-field-area > label {
+  display: flex;
+}
+
+.area-inputs {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.area-near {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+
+/* 44px targets that do not make the field taller than its neighbours. */
+.area-inputs button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.area-inputs .area-map {
+  padding: 0 8px;
+}
+
+.area-inputs button:hover {
+  background: var(--paper-deep);
+}
+
+.owner-form .owner-location > input[readonly] {
+  background: var(--paper-deep);
+}
+
+.owner-location > label {
+  margin-top: 8px;
+}
+
+.owner-area-help {
+  color: #8f3a26;
+  font-weight: 400;
+}
+
+.owner-area-help p {
+  margin: 0 0 8px;
 }
 
 .near-options {

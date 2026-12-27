@@ -12,7 +12,7 @@ from tests.test_moderation import (
     submitted_listing,
     version_of,
 )
-from tests.test_owner_listings import property_payload
+from tests.test_owner_listings import fake_area, property_payload
 
 pytestmark = pytest.mark.anyio
 EXACT = (-6.88512, 107.61378)
@@ -111,31 +111,54 @@ async def test_invalid_distance_search_is_rejected(clients, params) -> None:
     assert (await clients[1].get("/properties", params=params)).status_code == 422
 
 
-async def test_location_is_required_before_review(clients, owner_environment) -> None:
+async def test_area_follows_the_point_and_cannot_be_typed(clients, owner_environment) -> None:
     owner, admin = clients
-    half = property_payload() | {"longitude": None}
-    assert (await owner.post("/owner/properties", json=half)).status_code == 422
-    payload = property_payload() | {"latitude": None, "longitude": None}
-    created = (await owner.post("/owner/properties", json=payload)).json()
+    for bad in ({"longitude": None}, {"latitude": -96}, {"latitude": 6.9}):
+        refused = await owner.post("/owner/properties", json=property_payload() | bad)
+        assert refused.status_code == 422
+    unavailable = property_payload() | {"longitude": 100}
+    assert (await owner.post("/owner/properties", json=unavailable)).status_code == 503
+    assert (await owner.get("/owner/properties")).json() == []
+
+    typed = property_payload() | {"area": "Ketikan"}
+    created = (await owner.post("/owner/properties", json=typed)).json()
+    assert created["area"] == "Lebak Gede, Coblong"
     url = f"/owner/properties/{created['id']}"
+    assert (await owner.patch(url, json={"area": "Ketikan"})).json()["area"] == created["area"]
+
     room = {"room_type_id": created["room_types"][0]["id"], "label": "A1"}
     assert (await owner.post(f"{url}/rooms", json=room)).status_code == 201
-    refused = await owner.post(f"{url}/submit-review")
-    assert refused.status_code == 422 and "map location" in refused.json()["detail"]
-    assert (await owner.patch(url, json={"latitude": -6.9})).status_code == 422
-    assert (await owner.patch(url, json={"latitude": -96, "longitude": 1})).status_code == 422
-    point = {"latitude": -6.9, "longitude": 107.6}
-    assert (await owner.patch(url, json=point)).status_code == 200
     assert (await owner.post(f"{url}/submit-review")).status_code == 200
-    emptied = await owner.patch(url, json={"latitude": None, "longitude": None})
-    assert emptied.status_code == 422
-
     assert (await approve(admin, created["id"])).status_code == 200
-    moved = await owner.patch(url, json=point | {"latitude": -6.91})
-    assert moved.json()["status"] == "pending_review"
+    # Saving other fields together with the same point must not look the area up again.
+    owner_environment[1].state.area_lookup = None
+    same_point = {"latitude": EXACT[0], "longitude": EXACT[1], "name": created["name"]}
+    assert (await owner.patch(url, json=same_point)).json()["status"] == "approved"
+    owner_environment[1].state.area_lookup = fake_area
+
+    for refused_point in ({"latitude": None, "longitude": None}, {"latitude": 6.9}):
+        assert (await owner.patch(url, json=refused_point)).status_code == 422
+    assert (await owner.patch(url, json={"longitude": 100})).status_code == 503
+    unchanged = (await owner.get(url)).json()
+    assert (unchanged["status"], unchanged["area"]) == ("approved", created["area"])
+
+    moved = (await owner.patch(url, json={"latitude": -6.91})).json()
+    assert (moved["status"], moved["area"]) == ("pending_review", "Area -6.91")
     with Session(owner_environment[0]) as session:
         event = session.scalars(select(AuditEvent).order_by(AuditEvent.id.desc())).first()
-        assert event.changed_fields == ["latitude"]
+        assert event.changed_fields == ["area", "latitude"]
+
+
+async def test_area_lookup_is_for_owners_and_limited(clients) -> None:
+    owner, admin = clients
+    point = {"lat": EXACT[0], "lng": EXACT[1]}
+    assert (await admin.get("/owner/area", params=point)).status_code == 403
+    found = await owner.get("/owner/area", params=point)
+    assert found.json() == {"area": "Lebak Gede, Coblong"}
+    assert (await owner.get("/owner/area", params=point | {"lat": 6.9})).status_code == 422
+    assert (await owner.get("/owner/area", params=point | {"lng": 100})).status_code == 503
+    codes = [(await owner.get("/owner/area", params=point)).status_code for _ in range(28)]
+    assert codes == [200] * 27 + [429]
 
 
 async def test_old_listing_without_location_stays_public(clients, owner_environment) -> None:
@@ -159,3 +182,7 @@ async def test_old_listing_without_location_stays_public(clients, owner_environm
     assert edited.json()["status"] == "pending_review"
     refused = await approve(admin, property_id)
     assert refused.status_code == 422 and "map location" in refused.json()["detail"]
+    assert (await owner.patch(url, json={"latitude": -6.9})).status_code == 422
+    pinned = await owner.patch(url, json={"latitude": -6.9, "longitude": 107.6})
+    assert pinned.json()["area"] == "Area -6.9"
+    assert (await approve(admin, property_id)).status_code == 200

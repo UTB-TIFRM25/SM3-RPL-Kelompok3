@@ -89,7 +89,7 @@ def create_e2e_app():
         session.add_all(user for user in e2e_users if user.email not in existing_emails)
         session.commit()
 
-    return create_app(engine, photo_storage=MemoryPhotoStorage())
+    return create_app(engine, MemoryPhotoStorage(), lambda _lat, _lng: "Lebak Gede, Coblong")
 
 
 app = create_e2e_app()

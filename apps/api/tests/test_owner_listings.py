@@ -13,6 +13,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from app.areas import AreaNotFound, AreaUnavailable
 from app.auth import _RATE_BUCKETS, hash_password
 from app.db.base import Base
 from app.db.models import AuditEvent, AuthSession, Facility, Property, PropertyPhoto, User
@@ -39,6 +40,14 @@ class MemoryStorage:
 
     def read_url(self, key: str) -> str:
         return f"https://private.example/{key}?temporary=1"
+
+
+def fake_area(latitude: float, longitude: float) -> str:
+    if latitude > 0:
+        raise AreaNotFound
+    if longitude == 100:
+        raise AreaUnavailable
+    return "Lebak Gede, Coblong" if latitude == -6.88512 else f"Area {latitude}"
 
 
 @pytest.fixture
@@ -73,7 +82,7 @@ def owner_environment(monkeypatch) -> tuple[object, object, MemoryStorage]:
         )
         session.commit()
     storage = MemoryStorage()
-    return engine, create_app(engine, photo_storage=storage), storage
+    return engine, create_app(engine, storage, fake_area), storage
 
 
 @pytest.fixture
@@ -100,7 +109,6 @@ def property_payload(name: str = "Rumah A") -> dict[str, object]:
     return {
         "name": name,
         "description": "Hunian dekat kampus",
-        "area": "Dago",
         "address_text": "Jalan privat 12, Bandung",
         "contact_phone": "0812-3456-7890",
         "latitude": -6.88512,
@@ -217,7 +225,7 @@ async def test_owner_crud_is_scoped_and_inventory_does_not_trigger_review(
     created = await owner_client.post("/owner/properties", json=property_payload(), headers=headers)
     invalid_update = await owner_client.patch(
         f"/owner/properties/{created.json()['id']}",
-        json={"area": " "},
+        json={"name": " "},
         headers=headers,
     )
     assert invalid_update.status_code == 422
