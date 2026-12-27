@@ -20,6 +20,7 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/owner$/);
   await expect(page.locator(".owner-portal").getByRole("status")).toContainText("menunggu persetujuan admin");
 
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator(".auth-dialog")).not.toHaveAttribute("open");
@@ -29,14 +30,22 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Persetujuan owner" })).toBeVisible();
   await expect(page.getByText("spec040-pending-owner-e2e@example.com")).toBeVisible();
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("link", { name: "Jelajahi kos" }).click();
   await page.getByRole("button", { name: "E2E Admin" }).click();
   await page.getByRole("link", { name: "Dashboard admin" }).click();
+  const menuButton = page.getByRole("button", { name: /^Buka menu, \d+ menunggu/ });
+  await expect(page.getByRole("navigation", { name: "Menu admin" })).toHaveCount(0);
+  await menuButton.click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
   await page.getByRole("link", { name: "Jelajahi kos" }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "E2E Admin" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Keluar" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(menuButton).toBeFocused();
   await page.reload();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Persetujuan owner" })).toBeVisible();
@@ -50,6 +59,7 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page.getByText("E2E Pending Owner disetujui dan kini aktif.")).toBeVisible();
   await expect(page.getByText("spec040-pending-owner-e2e@example.com")).toHaveCount(0);
 
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.locator(".auth-dialog")).not.toHaveAttribute("open");
@@ -60,6 +70,7 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Halo, E2E Pending Owner." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buat listing" })).toBeVisible();
 
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("link", { name: "Jelajahi kos" }).click();
   await page.getByRole("button", { name: "Menu akun E2E Pending Owner" }).click();
   await expect(page.getByRole("link", { name: "Dashboard pemilik" })).toBeVisible();
@@ -91,6 +102,7 @@ test("admin can reject an owner who edits the profile and resubmits", async ({ p
   await expect(page.getByText("E2E Resubmit Owner ditolak. Owner dapat memperbaiki akun dan mengirim ulang.")).toBeVisible();
   await expect(page.getByText(ownerEmail)).toHaveCount(0);
 
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await page.locator(".site-header .auth-link").click();
   await login(page, ownerEmail, "spec040-resubmit-e2e-owner-password");
@@ -108,6 +120,7 @@ test("admin can reject an owner who edits the profile and resubmits", async ({ p
   await page.reload();
   await expect(page.getByText("Akun pemilik menunggu persetujuan admin. Fitur pengelolaan listing akan tersedia setelah akun disetujui.")).toBeVisible();
 
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await page.locator(".site-header .auth-link").click();
   await login(page, "spec040-admin-e2e@example.com", "spec040-e2e-admin-password");

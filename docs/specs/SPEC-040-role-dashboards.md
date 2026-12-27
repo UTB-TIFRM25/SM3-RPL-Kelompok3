@@ -3,7 +3,7 @@
 **Status:** Verified
 **Fase:** 5 — Dashboard role pengelola
 **Pemilik kebutuhan:** Klien / Product Owner
-**Tanggal diperbarui:** 2026-12-23
+**Tanggal diperbarui:** 2026-12-27
 **Sumber:** KOS-001–003, KOS-008, SPEC-020, SPEC-030, DEC-009
 
 ## Tujuan
@@ -104,7 +104,7 @@ Amendment v0.7 disetujui klien pada 2026-12-23. Dashboard role dan approval yang
 
 Diminta klien pada 2026-12-23. Tidak mengubah API, data, atau hak akses.
 
-- [x] `/admin` memakai sidebar menu di kiri, headbar (judul halaman, "Jelajahi kos", akun, keluar), dan konten selebar sisa halaman; pada layar ≤800px sidebar menjadi menu di atas.
+- [x] `/admin` memakai sidebar menu di kiri, headbar (judul halaman, "Jelajahi kos", akun, keluar), dan konten selebar sisa halaman; pada layar ≤800px sidebar tertutup dan dibuka lewat tombol menu (v1.6).
 - [x] Menu sidebar berisi fungsi yang sudah ada: "Persetujuan owner" (dengan jumlah pending). Menu moderasi ditambahkan bersama SPEC-050.
 - [x] Tiap akun pending hanya menampilkan tombol "Setujui" dan "Tolak"; "Tolak" membuka pop-up untuk mengisi alasan (tetap opsional) dan akun baru ditolak setelah dikonfirmasi. "Batal" atau Escape menutup pop-up tanpa menolak; jika gagal, pop-up dan isian tetap ada beserta pesan error.
 - [x] "Jelajahi kos" dari dashboard owner/admin membuka discovery dan pencarian tetap dapat dipakai; login dan kunjungan langsung ke `/` tetap mengarah ke dashboard role.
@@ -128,6 +128,15 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, hak akses, atau syarat 
 - [x] Daftar kesiapan menunjukkan syarat yang belum terpenuhi dan membuka bagian terkait. Tombol kirim aktif jika syarat terpenuhi dan info kos sudah disimpan; server tetap memvalidasi.
 - [x] Status listing dan kamar ditampilkan dalam bahasa Indonesia; pengarsipan meminta konfirmasi.
 - [x] Tata letak tidak overflow pada lebar 1366, 900, 390, dan 320px.
+
+## Amendment v1.6 — sidebar di layar kecil
+
+Diminta klien pada 2026-12-27. Berlaku untuk dashboard admin, pemilik, dan Akun saya. Tidak mengubah API, data, atau hak akses.
+
+- [x] Pada layar ≤800px menu tertutup secara default. Header hanya berisi tombol menu dan judul halaman; jumlah pekerjaan yang menunggu admin tetap terlihat di tombol menu.
+- [x] Tombol menu membuka sidebar dari kiri berisi menu, "Jelajahi kos", akun, dan "Keluar".
+- [x] Sidebar tertutup setelah memilih menu, menekan tombol tutup atau Escape, atau mengetuk area di luarnya.
+- [x] Tata letak desktop tidak berubah.
 
 ## Risiko dan batasan
 
@@ -154,3 +163,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, data, hak akses, atau syarat 
 | 1.3 | 2026-12-23 | Desain ulang visual dashboard admin: banner rumah kos, antrean, panduan keputusan, sidebar terang, dan pop-up penolakan. | Klien (permintaan); hasil diterima 2026-12-23 |
 | 1.4 | 2026-12-23 | Desain ulang tampilan dan alur dashboard pemilik: kerangka bersama admin, gambar bangunan per listing, tiga bagian pengelolaan, daftar kesiapan, dan konfirmasi arsip. | Klien (permintaan); hasil diterima 2026-12-23 |
 | 1.5 | 2026-12-27 | Batas scope dirujuk ke spec yang sudah tersedia; tanpa perubahan perilaku. | Penyelarasan dokumen |
+| 1.6 | 2026-12-27 | Menu dashboard di layar kecil menjadi sidebar yang tertutup secara default. | Klien (permintaan); hasil menunggu review |
