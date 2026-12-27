@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-
 import AccountPage, { PasswordForm } from "./AccountPage";
 import AdminHistory from "./AdminHistory";
 import AdminUsers from "./AdminUsers";
+import AreaInput from "./AreaInput";
 import initials from "./initials";
 import LocationMap, { type Point } from "./LocationMap";
 import Select from "./Select";
@@ -691,6 +692,7 @@ export default function App() {
   const [adminError, setAdminError] = useState("");
   const [adminNotice, setAdminNotice] = useState("");
   const [nearOpen, setNearOpen] = useState(false);
+  const areaCleared = useRef(false);
   const [ownerMode, setOwnerMode] = useState<"dashboard" | "edit" | "create">("dashboard");
   const [ownerTab, setOwnerTab] = useState<OwnerTab>("info");
   const [editingPropertyId, setEditingPropertyId] = useState<number | null>(null);
@@ -740,6 +742,12 @@ export default function App() {
     );
   const near = searchPoint(searchParams);
   const searchRadius = SEARCH_RADII.find((radius) => radius === searchParams.get("radius_km")) ?? "3";
+  useEffect(() => { areaCleared.current = false; }, [near === null]);
+  const nearPlace = searchParams.get("place");
+  useEffect(() => {
+    // On phones the map opens below the fold.
+    if (nearOpen) document.getElementById("area-map")?.scrollIntoView?.({ block: "nearest" });
+  }, [nearOpen, nearPlace]);
   const isDiscoveryRoute = location.pathname === "/";
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminListingRoute = location.pathname === "/admin/listing";
@@ -907,11 +915,13 @@ export default function App() {
     });
   }
 
-  function searchNear(point: Point) {
+  function searchNear(point: Point, place = "") {
     updateParams((params) => {
       // Three decimals, about 100 m, is enough to search and keeps the exact position private.
       params.set("lat", point.lat.toFixed(3));
       params.set("lng", point.lng.toFixed(3));
+      if (place) params.set("place", place);
+      else params.delete("place");
       if (!near) {
         // The area is either typed or picked on the map, never both.
         params.delete("area");
@@ -922,8 +932,9 @@ export default function App() {
   }
 
   function clearNear() {
+    areaCleared.current = true; // The text field returns in place of the button that had the focus.
     updateParams((params) => {
-      for (const key of ["lat", "lng", "radius_km"]) params.delete(key);
+      for (const key of ["lat", "lng", "radius_km", "place"]) params.delete(key);
       if (selectedSort === "distance") params.delete("sort");
     });
   }
@@ -2186,10 +2197,18 @@ export default function App() {
                 <div className="area-inputs">
                   {near ? (
                     <>
-                      <span className="area-near">{searchRadius} km dari pin</span>
+                      <span className="area-near">{searchRadius} km dari {nearPlace || "pin"}</span>
                       <button type="button" className="area-clear" aria-label="Hapus titik" onClick={clearNear}><Icon name="close" size={16} /></button>
                     </>
-                  ) : <input id="search-area" value={formArea} onChange={(event) => setFormArea(event.target.value)} placeholder="Ketik nama area" maxLength={120} />}
+                  ) : (
+                    <AreaInput
+                      id="search-area"
+                      value={formArea}
+                      autoFocus={areaCleared.current}
+                      onChange={setFormArea}
+                      onPick={(place) => { searchNear(place, place.name); setNearOpen(true); }}
+                    />
+                  )}
                   <button type="button" className="area-map" aria-expanded={nearOpen} aria-controls="area-map" onClick={() => setNearOpen(!nearOpen)}>{nearOpen ? "Tutup peta" : "Buka peta"}</button>
                 </div>
               </div>
@@ -2206,7 +2225,7 @@ export default function App() {
             </div>
             {nearOpen && (
               <div className="near-search" id="area-map">
-                <LocationMap label="Peta untuk memilih titik pencarian" point={near} radiusKm={Number(searchRadius)} onChange={searchNear} />
+                <LocationMap label="Peta untuk memilih titik pencarian" point={near} radiusKm={Number(searchRadius)} onChange={(point) => searchNear(point)} />
                 <div className="near-options">
                   {near ? (
                     <>

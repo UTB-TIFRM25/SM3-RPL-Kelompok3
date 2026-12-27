@@ -157,7 +157,8 @@ summary:focus-visible {
   transform: rotate(180deg);
 }
 
-.select ul {
+.select ul,
+.area-input ul {
   width: max-content;
   min-width: 100%;
   position: absolute;
@@ -183,7 +184,8 @@ summary:focus-visible {
   left: auto;
 }
 
-.select li {
+.select li,
+.area-input li {
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -768,10 +770,41 @@ summary:focus-visible {
   gap: 4px;
 }
 
+.area-input {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.area-input ul {
+  top: calc(100% + 10px);
+  left: -12px;
+  width: min(340px, calc(100vw - 48px));
+}
+
+.area-input li {
+  min-height: 52px;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.area-input li[aria-selected="true"] {
+  background: var(--paper-deep);
+}
+
+.area-input small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .area-near {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 44px targets that do not make the field taller than its neighbours. */

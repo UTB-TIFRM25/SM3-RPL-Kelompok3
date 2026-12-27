@@ -46,6 +46,7 @@ Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar develop
 | GET | `/properties` | Publik | Daftar listing approved; hanya area kasar, tidak pernah alamat lengkap |
 | GET | `/properties/{propertyId}` | Publik; alamat lengkap hanya akun `active` login | Detail listing approved; alamat lengkap hanya untuk sesi akun aktif, dengan `Cache-Control: private, no-store` |
 | GET | `/facilities` | Publik | Katalog fasilitas filter |
+| GET | `/areas` | Publik | Saran area untuk `q` (minimal 3 huruf), lengkap dengan titiknya |
 
 Parameter pencarian:
 - `q`: kata kunci.
@@ -113,7 +114,7 @@ Respons `/owner/properties` memuat `moderation_history` tanpa nama admin.
 
 ## 6. Fitur lanjutan — belum diimplementasikan
 ### Lokasi
-- Pencarian alamat lewat ketikan (geocoding) ditunda (DEC-016).
+- Pencarian alamat jalan lewat ketikan ditunda; saran nama area sudah tersedia (DEC-018).
 
 ### Chat internal (opsional)
 - `POST /conversations`

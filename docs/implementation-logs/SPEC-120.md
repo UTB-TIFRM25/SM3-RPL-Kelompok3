@@ -29,3 +29,13 @@
 - **Validasi API:** Ruff bersih; pytest 114 tes lulus. Layanan asli dicoba langsung pada 5 titik: 4 nama benar, 1 titik di laut ditolak, dengan jeda sekitar 1 detik.
 - **Validasi web:** Vitest 34 tes, build, dan Playwright E2E 6 tes lulus. Enam keadaan pada 1366, 900, 390, dan 320px dengan peta asli: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran. Beberapa tes sempat kehabisan waktu saat tiga rangkaian browser dijalankan bersamaan; semuanya lulus saat diulang terpisah.
 - **Belum diuji:** server klien, termasuk akses internet dari container API; Safari, Firefox, dan ponsel fisik.
+
+### 2026-12-27 — Saran area saat mengetik (spec 1.2)
+
+- **Permintaan klien:** mengetik area menampilkan pilihan; memilihnya menandai titik di peta.
+- **Pemilihan layanan:** Nominatim melarang saran saat mengetik, sehingga dipakai Photon. Dari 12 kata kunci, nama area ditemukan dengan baik; nama kampus tidak dapat diandalkan sehingga tidak ditawarkan.
+- **API:** `GET /areas`. Dusun, RW, perumahan, titik ganda, dan hasil di luar Indonesia disaring. Tidak ada migration baru.
+- **Web:** `AreaInput.tsx` menampilkan saran; pilihan membuka peta dan menulis "3 km dari Dago". Arahan frontend-design dan tasteskill diikuti.
+- **Validasi API:** Ruff bersih; pytest 116 tes lulus. Layanan asli dicoba dengan 7 kata kunci.
+- **Validasi web:** Vitest 35 tes, build, dan Playwright E2E 6 tes lulus. Daftar saran dan hasil pilihan pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.

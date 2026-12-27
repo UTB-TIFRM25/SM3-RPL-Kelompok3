@@ -4,7 +4,7 @@
 **Fase:** 8a — Lokasi
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** KOS-014–015, FR-09, DEC-016–017
+**Sumber:** KOS-014–015, FR-09, DEC-016–018
 
 ## Tujuan
 
@@ -25,7 +25,7 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - Tombol lokasi saat ini bila browser mengizinkan.
 
 ### Tidak termasuk
-- Pencarian alamat lewat ketikan, daftar kampus siap pilih, rute atau waktu tempuh, peta berisi semua hasil pencarian, dan penyimpanan riwayat lokasi pencari.
+- Pencarian alamat jalan, daftar kampus siap pilih, rute atau waktu tempuh, peta berisi semua hasil pencarian, dan penyimpanan riwayat lokasi pencari.
 
 ## Aturan dan data
 
@@ -35,6 +35,8 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - Bila nama area gagal diambil, pemilik dapat mencoba lagi; draft baru atau pin yang dipindah belum dapat disimpan. Menyimpan isian lain tanpa memindahkan pin tidak memanggil layanan.
 - Area listing lama tidak berubah sampai pinnya dipasang atau dipindahkan.
 - Pencari memakai salah satu: nama area yang diketik atau titik di peta. Memilih titik menghapus nama area.
+- Setelah 3 huruf, kolom Area menampilkan paling banyak 5 saran area di Indonesia. Memilih saran menandai titiknya, membuka peta, dan mencari dalam 3 km, dengan urutan terdekat. Teks yang tidak dipilih dari saran tetap dicari sebagai nama area.
+- Titik saran adalah satu titik di area itu, bukan batas wilayahnya.
 - Listing lama yang sudah tayang tanpa titik tetap tayang. Titiknya wajib diisi sebelum disetujui lagi. Listing tanpa titik tidak muncul saat filter jarak dipakai, dan halaman memberitahukannya. Detailnya menyebut bahwa pemilik belum memasang titik.
 - Mengubah titik pada listing yang tayang memicu tinjau ulang, seperti info kos lainnya (DEC-005).
 - **Lokasi perkiraan** adalah titik yang dibulatkan ke kelipatan 0,005 derajat, sehingga bergeser hingga sekitar 400 meter. Pengunjung anonim hanya menerima lokasi perkiraan.
@@ -52,6 +54,7 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - Payload dan respons `/owner/properties` serta respons admin memuat `latitude` dan `longitude`.
 - `GET /owner/area?lat=&lng=` (pemilik aktif, 30 kali per menit) mengembalikan `area`; `422` bila titik tidak punya nama area di Indonesia, `503` bila layanan tidak tersedia.
 - Nama area berasal dari Nominatim yang dipanggil server, paling cepat satu kali per detik untuk seluruh aplikasi, dengan cache. Alamat layanan dapat diganti lewat `NOMINATIM_URL`.
+- `GET /areas?q=` (publik, 3–120 huruf, 120 kali per menit per alamat IP) mengembalikan `name`, `detail`, `lat`, dan `lng`; `503` bila layanan mati. Sumbernya Photon yang dipanggil server dengan cache. Alamatnya dapat diganti lewat `PHOTON_URL`.
 - Peta memakai MapLibre GL JS dengan OpenFreeMap: tanpa kunci API dan tanpa biaya. Atribusi OpenStreetMap dan OpenFreeMap selalu terlihat. Alamat gaya peta disimpan di satu tempat agar mudah diganti.
 - Kode peta dimuat hanya saat peta dibuka. Bila peta gagal dimuat, form dan pencarian area tetap dapat dipakai.
 - Lokasi saat ini memakai Geolocation API browser, yang hanya tersedia pada HTTPS atau `localhost`. Larangan pada HTTP ditetapkan browser dan tidak dapat dibuka lewat variabel aplikasi. Tombol muncul otomatis bila `window.isSecureContext` benar, termasuk saat perangkat uji memakai pengaturan Chrome `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
@@ -69,6 +72,7 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - [x] Pemilik tidak dapat mengetik area; area terisi dari pin, berubah saat pin dipindah, dan nilai dari klien diabaikan API.
 - [x] Kegagalan nama area dijelaskan, dapat dicoba lagi, dan tidak menghapus isian lain.
 - [x] Pencarian area dan peta berada pada satu kolom, dan hanya satu yang berlaku.
+- [x] Mengetik area menampilkan saran yang dapat dipilih dengan sentuhan, mouse, atau keyboard; pilihan langsung menandai peta. Pencarian teks tetap berjalan bila saran tidak tersedia.
 
 ## Rencana validasi
 
@@ -85,6 +89,7 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 
 - Server uji masih memakai HTTP, sehingga tombol lokasi saat ini belum muncul di sana. Memilih titik di peta tetap berjalan.
 - Titik kos yang dipilih pemilik dikirim server ke Nominatim. Nominatim publik dapat menghentikan akses sewaktu-waktu; bila itu terjadi, listing baru tidak dapat dibuat sampai `NOMINATIM_URL` diganti.
+- Teks yang diketik pencari dikirim server ke Photon tanpa alamat IP pencari. Photon gratis untuk pemakaian wajar dan tidak menjamin ketersediaan.
 - Nama area mengikuti batas administratif, sehingga sebutan sehari-hari dapat berbeda. Contoh: Simpang Dago tercatat sebagai Lebak Gede, Coblong.
 - Gambar peta diambil dari internet. OpenFreeMap didanai donasi dan tidak menjamin ketersediaan; penyedia peta dapat melihat alamat IP pengguna dan wilayah yang dibuka.
 - Lokasi perkiraan mengurangi ketelitian filter 1 km.
@@ -96,3 +101,4 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 | 0.1 | 2026-12-27 | Rancangan awal; dipisahkan dari SPEC-070. | Klien (rancangan, DEC-016); acceptance criteria menunggu tinjauan |
 | 1.0 | 2026-12-27 | Aturan dan acceptance criteria disetujui; syarat tombol lokasi saat ini pada HTTP diperjelas. | Klien |
 | 1.1 | 2026-12-27 | Area diambil otomatis dari pin dan tidak dapat diketik; peta pencarian disatukan dengan kolom Area. | Klien (DEC-017); hasil menunggu review |
+| 1.2 | 2026-12-27 | Saran area saat mengetik; memilih saran menandai titik di peta. | Klien (DEC-018); hasil menunggu review |

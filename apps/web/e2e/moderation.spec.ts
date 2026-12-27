@@ -54,7 +54,13 @@ test("admin publishes, takes down, and rejects a listing while the owner sees wh
   const visitor = await (await browser.newContext()).newPage();
   await stubMap(visitor);
   await visitor.goto("/");
-  await visitor.getByRole("button", { name: "Buka peta" }).click();
+  await visitor.route("**/api/areas?q=dago", (route) => route.fulfill({
+    json: { data: [{ name: "Dago", detail: "Bandung, Jawa Barat", lat: -6.905, lng: 107.613 }] },
+  }));
+  await visitor.getByLabel("Area", { exact: true }).fill("dago");
+  await visitor.getByRole("option", { name: /Dago/ }).click();
+  await expect(visitor.locator(".near-search .location-pin")).toBeVisible();
+  await expect(visitor.getByText("3 km dari Dago")).toBeVisible();
   await visitor.locator(".near-search canvas").click();
   await expect(visitor).toHaveURL(/lat=-6\.905&lng=107\.613&radius_km=3&sort=distance/);
   await expect(visitor.getByText("kurang dari 0,5 km")).toBeVisible();
