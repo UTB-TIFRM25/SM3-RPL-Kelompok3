@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
+import AccountPage from "./AccountPage";
 import Select from "./Select";
 import { installFieldErrors } from "./fieldErrors";
 import "./Discovery.css";
@@ -129,13 +130,15 @@ function formatUpdatedAt(value: string) {
   return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(new Date(value));
 }
 
+const ROLE_LABELS: Record<AuthUser["role"], string> = { seeker: "Pencari", owner: "Pemilik", admin: "Admin" };
+
 function roleHome(user: AuthUser) {
   if (user.role === "owner") return "/owner";
   if (user.role === "admin") return "/admin";
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -155,6 +158,7 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" 
   if (name === "key") return <svg {...common}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16 7l3 3" /></svg>;
   if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
   if (name === "home") return <svg {...common}><path d="M4 21V9l8-6 8 6v12M2 21h20M10 21v-6h4v6" /></svg>;
+  if (name === "user") return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c.6-4.200 3.800-6.500 8-6.500s7.400 2.300 8 6.500" /></svg>;
   if (name === "back") return <svg {...common}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
   return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 }
@@ -649,6 +653,7 @@ export default function App() {
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminListingRoute = location.pathname === "/admin/listing";
   const isAdminRoute = location.pathname === "/admin" || isAdminListingRoute;
+  const isAccountRoute = location.pathname === "/akun";
   // Set by the dashboard "Jelajahi kos" links so "/" does not redirect back to the dashboard.
   const isBrowsing = location.state?.browse === true;
 
@@ -862,6 +867,7 @@ export default function App() {
       }
       return;
     }
+    if (isAccountRoute) return;
     if (isOwnerRoute || isAdminRoute) {
       if (!authUser) return;
       const destination = roleHome(authUser);
@@ -873,6 +879,7 @@ export default function App() {
   }, [
     authRestoreState,
     authUser,
+    isAccountRoute,
     isAdminListingRoute,
     isAdminRoute,
     isBrowsing,
@@ -883,7 +890,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (!isAdminRoute || authRestoreState !== "ready" || authUser?.role !== "admin") {
+    if (!(isAdminRoute || isAccountRoute) || authRestoreState !== "ready" || authUser?.role !== "admin") {
       setAdminListState("idle");
       return;
     }
@@ -911,7 +918,7 @@ export default function App() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [adminReloadKey, authRestoreState, authUser?.role, isAdminRoute]);
+  }, [adminReloadKey, authRestoreState, authUser?.role, isAccountRoute, isAdminRoute]);
 
   async function approvePendingOwner(owner: PendingOwner) {
     setAdminActionId(owner.id);
@@ -1435,10 +1442,35 @@ export default function App() {
     );
   }
 
-  function renderShell({ user, role, nav, title, className = "", children }: {
+  function renderNav(user: AuthUser) {
+    const waiting = pendingOwners.length;
+    return (
+      <nav aria-label={user.role === "admin" ? "Menu admin" : user.role === "owner" ? "Menu pemilik" : "Menu akun"}>
+        {user.role === "owner" && (
+          <NavLink to="/owner" onClick={showOwnerDashboard}>
+            <Icon name="home" /> {user.status === "active" ? "Listing saya" : "Status akun"}
+            {user.status === "active" && ownerProperties.length > 0 && <span className="dash-menu-count" aria-label={`${ownerProperties.length} listing`}>{ownerProperties.length}</span>}
+          </NavLink>
+        )}
+        {user.role === "admin" && (
+          <>
+            <NavLink to="/admin" end>
+              <Icon name="key" /> Persetujuan owner
+              {waiting > 0 && <span className="dash-menu-count" aria-label={`${waiting} menunggu`}>{waiting}</span>}
+            </NavLink>
+            <NavLink to="/admin/listing">
+              <Icon name="home" /> Tinjau listing
+              {pendingListings > 0 && <span className="dash-menu-count" aria-label={`${pendingListings} menunggu`}>{pendingListings}</span>}
+            </NavLink>
+          </>
+        )}
+        <NavLink to="/akun"><Icon name="user" /> Akun saya</NavLink>
+      </nav>
+    );
+  }
+
+  function renderShell({ user, title, className = "", children }: {
     user: AuthUser;
-    role: string;
-    nav: React.ReactNode;
     title: string;
     className?: string;
     children: React.ReactNode;
@@ -1450,15 +1482,15 @@ export default function App() {
           <Link className="brand" to={roleHome(user)}>
             <span className="brand-mark" aria-hidden="true">K</span>
             <span>Kostara<span className="brand-period">.</span></span>
-            <span className="dash-role">{role}</span>
+            <span className="dash-role">{ROLE_LABELS[user.role]}</span>
           </Link>
-          {nav}
+          {renderNav(user)}
         </aside>
         <header className="dash-headbar">
           <h1 id="dash-title">{title}</h1>
           <div className="dash-account">
             <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
-            <button type="button" onClick={() => openAuth("login")}><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span><span className="dash-user-name">{user.name}</span></button>
+            <Link to="/akun"><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span><span className="dash-user-name">{user.name}</span></Link>
             <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
           </div>
         </header>
@@ -1479,17 +1511,8 @@ export default function App() {
     const isActive = owner.status === "active";
     return renderShell({
       user: owner,
-      role: "Pemilik",
       className: "owner-portal",
       title: !isActive ? "Akun pemilik" : ownerMode === "create" ? "Buat listing" : ownerMode === "edit" ? "Kelola listing" : "Listing saya",
-      nav: (
-        <nav aria-label="Menu pemilik">
-          <NavLink to="/owner" onClick={showOwnerDashboard}>
-            <Icon name="home" /> {isActive ? "Listing saya" : "Status akun"}
-            {isActive && ownerProperties.length > 0 && <span className="dash-menu-count" aria-label={`${ownerProperties.length} listing`}>{ownerProperties.length}</span>}
-          </NavLink>
-        </nav>
-      ),
       children: !isActive ? renderOwnerAccountStatus(owner)
         : ownerListState === "loading" ? <p className="dash-panel dash-empty" role="status">Memuat listing...</p>
           : ownerListState === "error" ? (
@@ -1817,20 +1840,7 @@ export default function App() {
     const waiting = pendingOwners.length;
     return renderShell({
       user: admin,
-      role: "Admin",
       title: isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
-      nav: (
-        <nav aria-label="Menu admin">
-          <NavLink to="/admin" end>
-            <Icon name="key" /> Persetujuan owner
-            {waiting > 0 && <span className="dash-menu-count" aria-label={`${waiting} menunggu`}>{waiting}</span>}
-          </NavLink>
-          <NavLink to="/admin/listing">
-            <Icon name="home" /> Tinjau listing
-            {pendingListings > 0 && <span className="dash-menu-count" aria-label={`${pendingListings} menunggu`}>{pendingListings}</span>}
-          </NavLink>
-        </nav>
-      ),
       children: isAdminListingRoute ? (
         <AdminListings request={ownerRequest} onDecided={() => setAdminReloadKey((key) => key + 1)} />
       ) : (
@@ -2092,7 +2102,11 @@ export default function App() {
 
       <footer className="site-footer"><Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">K</span><span>Kostara<span className="brand-period">.</span></span></Link><span>Cari kos dan kelola kamarnya.</span><span>© Kostara</span></footer>
       </>
-      ) : isAdminRoute && authUser?.role === "admin" ? renderAdminDashboard(authUser)
+      ) : isAccountRoute && authUser ? renderShell({
+        user: authUser,
+        title: "Akun saya",
+        children: <AccountPage key={authUser.id} user={authUser} request={ownerRequest} onUserChange={setAuthUser} />,
+      }) : isAdminRoute && authUser?.role === "admin" ? renderAdminDashboard(authUser)
         : isOwnerRoute && authUser?.role === "owner" ? renderOwnerWorkspace(authUser) : (
         <>
           <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
@@ -2134,7 +2148,7 @@ export default function App() {
         {authUser ? (
           <div className="auth-content">
             <h2 id="auth-title">Halo, {authUser.name}.</h2>
-            <p className="auth-account">{authUser.email} · {authUser.role === "owner" ? "Pemilik" : authUser.role === "admin" ? "Admin" : "Pencari"}</p>
+            <p className="auth-account">{authUser.email} · {ROLE_LABELS[authUser.role]}</p>
             {authUser.role === "owner" && authUser.status === "pending_owner" && (
               <>
                 <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
@@ -2147,6 +2161,7 @@ export default function App() {
             {authUser.role === "admin" && (
               <Link className="auth-submit portal-account-link" to="/admin" onClick={() => authDialogRef.current?.close()}>Buka dashboard admin</Link>
             )}
+            <Link className="dash-button dash-button-outline portal-account-link" to="/akun" onClick={() => authDialogRef.current?.close()}>Akun saya</Link>
             {authError && <p className="auth-error" role="alert">{authError}</p>}
             <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
           </div>

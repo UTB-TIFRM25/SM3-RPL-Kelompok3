@@ -20,7 +20,8 @@ Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx 
 | POST | `/auth/logout` | Pengguna login | Menghapus sesi aktif dan cookie |
 | GET | `/auth/csrf` | Pengguna login | Mengambil token CSRF untuk sesi aktif |
 | GET | `/users/me` | Pengguna login | Profil pengguna saat ini |
-| PATCH | `/users/me` | Pengguna login | Memperbarui nama; owner rejected harus memakai endpoint pengajuan ulang |
+| PATCH | `/users/me` | Pengguna login | Memperbarui nama, serta email dengan `current_password`; owner rejected harus memakai endpoint pengajuan ulang |
+| POST | `/users/me/password` | Pengguna login | Mengganti password dan mengakhiri sesi lain |
 | GET | `/admin/users?role=owner&status=pending_owner` | Admin | Mengembalikan akun owner pending dengan field `id`, `name`, `email`, `status` |
 | POST | `/admin/users/{userId}/approve-owner` | Admin | Mengaktifkan akun pemilik pending |
 | POST | `/admin/users/{userId}/reject-owner` | Admin | Menolak owner pending; alasan opsional, maksimal 500 karakter |

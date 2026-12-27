@@ -29,6 +29,7 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "Persetujuan owner" })).toBeVisible();
   await expect(page.getByText("spec040-pending-owner-e2e@example.com")).toBeVisible();
+  await page.getByRole("link", { name: "Jelajahi kos" }).click();
   await page.getByRole("button", { name: "E2E Admin" }).click();
   const accountDialog = page.getByRole("dialog");
   const dashboardLink = await accountDialog.getByRole("link", { name: "Buka dashboard admin" }).boundingBox();
@@ -37,10 +38,10 @@ test("admin approval activates a pending owner dashboard", async ({ page }) => {
   expect(logoutButton).not.toBeNull();
   expect(logoutButton!.width).toBeCloseTo(dashboardLink!.width, 0);
   expect(logoutButton!.y).toBeGreaterThanOrEqual(dashboardLink!.y + dashboardLink!.height + 8);
-  await accountDialog.getByRole("button", { name: "Tutup akun" }).click();
+  await accountDialog.getByRole("link", { name: "Buka dashboard admin" }).click();
   await page.getByRole("link", { name: "Jelajahi kos" }).focus();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "E2E Admin" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "E2E Admin" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Keluar" })).toBeFocused();
   await page.reload();
