@@ -36,7 +36,7 @@ Instruksi kerja Copilot untuk workflow spec-first dan log wajib: [.github/copilo
 
 ## Status dokumen
 
-- Status: **MVP dalam pengembangan** — SPEC-000 sampai SPEC-050 dan SPEC-080 selesai; pengelolaan akun (SPEC-090, 100, 110) sedang dikerjakan; SPEC-060 dan SPEC-070 ditunda. Status terkini ada di [spec registry](docs/specs/README.md).
+- Status: **MVP dalam pengembangan** — SPEC-000 sampai SPEC-050 dan SPEC-080 selesai; SPEC-090 (akun saya) selesai; SPEC-100 dan SPEC-110 (kelola user) sedang dikerjakan; SPEC-060 dan SPEC-070 ditunda. Status terkini ada di [spec registry](docs/specs/README.md).
 - Diperbarui: 2026-12-23
 - Dasar: materi presentasi “Aplikasi Kos-kosan Online — Metode Scrum”.
 - Catatan: detail teknis, kebijakan bisnis, dan angka target yang tidak disebutkan dalam presentasi ditulis sebagai usulan/asumsi, bukan keputusan final.

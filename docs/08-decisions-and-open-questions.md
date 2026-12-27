@@ -76,5 +76,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review SPEC-090, lalu kerjakan SPEC-100 dan SPEC-110.
+1. Kerjakan SPEC-100, lalu SPEC-110.
 2. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
