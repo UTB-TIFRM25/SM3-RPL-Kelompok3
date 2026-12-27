@@ -2355,16 +2355,88 @@ summary:focus-visible {
   line-height: 1.5;
 }
 
-.account-page {
-  max-width: 860px;
-  display: grid;
-  gap: 24px;
+.account-hero h2 {
+  max-width: 100%;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  padding-bottom: 0.14em;
 }
 
-.account-page h2 {
+.account-hero p {
+  overflow-wrap: anywhere;
+}
+
+.account-search {
+  margin-top: 20px;
+  background: var(--lime);
+  color: var(--forest);
+}
+
+.account-search:hover:not(:disabled) {
+  background: #e6f2a8;
+}
+
+.account-hero {
+  padding-right: 0;
+}
+
+/* The frame crops one drawing; each breakpoint slides it so your own door stays whole. */
+.kos-doors {
+  overflow: hidden;
+  font-family: "DM Sans", sans-serif;
+}
+
+.kos-doors svg {
+  width: 640px;
+  height: 240px;
+  display: block;
+  overflow: visible;
+}
+
+.kos-key {
+  transform-origin: 322px 164px;
+  transition: transform 500ms ease;
+}
+
+.kos-key.is-turned {
+  transform: rotate(90deg);
+}
+
+.account-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 720px);
+  gap: 24px 48px;
+  padding: 32px 36px 36px;
+}
+
+.account-row > .owner-form {
+  align-content: start;
+}
+
+.account-row + .account-row {
+  border-top: 1px solid var(--line);
+}
+
+.account-row h2 {
   margin: 0;
   font-family: "Manrope", sans-serif;
-  font-size: 18px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.account-row > div > p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.account-row > .account-resubmit > p {
+  margin: 0 0 16px;
+  color: var(--ink);
 }
 
 .account-hint {
@@ -2378,6 +2450,9 @@ summary:focus-visible {
   justify-self: start;
   grid-column: 1 / -1;
   align-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
   font-weight: 400;
 }
 
@@ -2882,6 +2957,14 @@ summary:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .account-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kos-doors svg {
+    margin-left: -180px;
+  }
+
   .dash-guide dl {
     grid-template-columns: 1fr 1fr;
     gap: 24px;
@@ -2942,6 +3025,30 @@ summary:focus-visible {
 
   .dash-queue-heading {
     padding-left: 18px;
+  }
+
+  .account-hero {
+    min-height: 0;
+    padding-right: 0;
+  }
+
+  .account-hero .dash-hero-copy {
+    padding: 22px 22px 18px 0;
+  }
+
+  /* The corridor fills the panel from edge to edge under the name. */
+  .kos-doors {
+    margin-left: -22px;
+  }
+
+  .kos-doors svg {
+    width: 459px;
+    height: 172px;
+    margin-left: calc(50% - 229px);
+  }
+
+  .account-row {
+    padding: 22px 18px 24px;
   }
 
   .pending-owner-list li {
