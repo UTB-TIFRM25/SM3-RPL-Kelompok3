@@ -180,7 +180,7 @@ Konfigurasi container dibaca saat runtime; ubah nilainya saat `docker run` atau 
   - `NOMINATIM_URL` (opsional): alamat layanan yang mengubah titik di peta menjadi nama area. Bila kosong, API memakai `https://nominatim.openstreetmap.org`, yang dibatasi 1 permintaan per detik ([aturan pakai](https://operations.osmfoundation.org/policies/nominatim/)). Server API perlu akses internet ke alamat ini; tanpa itu pemilik tidak dapat membuat listing atau memindahkan pin. Jalankan satu worker API, karena jeda permintaan dihitung per proses.
   - `PHOTON_URL` (opsional): layanan saran area saat pencari mengetik. Bila kosong, API memakai `https://photon.komoot.io`, layanan gratis untuk pemakaian wajar tanpa jaminan ketersediaan. Tanpa layanan ini saran tidak muncul, tetapi pencarian tetap berjalan.
   - `NOMINATIM_USER_AGENT` (opsional): identitas aplikasi pada kedua layanan tersebut; bawaan `Kostara/1.0`.
-- Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`).
+- Web: `API_UPSTREAM` (host dan port API, tanpa skema; default `api:8000`). Bila HTTPS berakhir di proxy atau tunnel di depan web (misalnya Cloudflare Tunnel), proxy itu harus mengirim `X-Forwarded-Proto: https` dan `Host` yang dibuka pengunjung; tanpa keduanya login ditolak `403`.
 
 Contoh Compose untuk deployment:
 
