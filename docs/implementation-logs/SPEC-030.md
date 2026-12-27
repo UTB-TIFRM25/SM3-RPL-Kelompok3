@@ -116,3 +116,11 @@
 ### 2026-12-23 — Penerimaan klien (v1.0)
 
 - Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment fasilitas ditandai `Verified` dengan bukti tes pada entri di atas.
+
+### 2026-12-27 — Unggah foto di atas 1 MB diperbaiki
+
+- **Laporan klien:** foto kos tidak bekerja di server.
+- **Penyebab yang ditemukan:** nginx memakai batas bawaan 1 MB, sedangkan form dan API mengizinkan 10 MB. Di server klien, permintaan 1,1 MB ditolak `413` sebelum sampai ke API. Selain itu, `docker-compose.yml` tidak meneruskan variabel B2 ke API.
+- **Perbaikan:** `client_max_body_size 11m` untuk `/api/` pada `apps/web/nginx.conf`; `docker-compose.yml` meneruskan kelima variabel `KOSTARA_B2_*`; README disesuaikan.
+- **Validasi:** dengan nginx 1.24 lokal dan API tes, konfigurasi lama menolak 1,4 MB; konfigurasi baru menerima 1,4 dan 8,8 MB, dan foto 10,2 MB ditolak API dengan pesan yang benar. `docker compose config` meneruskan variabel B2.
+- **Belum diuji:** penyimpanan B2 di server klien, karena membutuhkan akun pemilik dan akses ke pengaturan server.

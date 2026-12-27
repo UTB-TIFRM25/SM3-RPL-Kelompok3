@@ -210,7 +210,7 @@ Upload foto membutuhkan kelima variabel berikut pada service API; tanpa variabel
 - `KOSTARA_B2_ENDPOINT_URL` (wajib HTTPS), `KOSTARA_B2_BUCKET`, `KOSTARA_B2_REGION`
 - `KOSTARA_B2_ACCESS_KEY_ID`, `KOSTARA_B2_SECRET_ACCESS_KEY`
 
-`docker-compose.yml` di repository belum meneruskan variabel B2 ke service `api`, sehingga upload foto tidak aktif pada stack Compose bawaan.
+`docker-compose.yml` di repository meneruskan kelima variabel itu dari environment host atau file `.env` di sebelahnya (jangan di-commit). Bila ada proxy lain di depan web, izinkan isi permintaan minimal 11 MB; batas bawaan nginx hanya 1 MB.
 
 ### Bootstrap admin pertama
 
