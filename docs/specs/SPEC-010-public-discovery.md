@@ -102,3 +102,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 | 1.7 | 2026-12-27 | Tombol nama dan dashboard di header beranda digabung menjadi satu ikon akun dengan menu; pop-up akun dihapus. | Klien (permintaan); hasil diterima 2026-12-27 |
 | 1.8 | 2026-12-27 | Header untuk pengunjung yang belum masuk hanya berisi tombol Masuk. | Klien (permintaan); hasil diterima 2026-12-27 |
 | 1.9 | 2026-12-27 | Aturan tayang, isi respons daftar, dan header disesuaikan dengan aplikasi; tanpa perubahan perilaku. | Penyelarasan dokumen |
+| 1.10 | 2026-12-27 | Kartu dan dialog detail menampilkan rentang harga terendah sampai tertinggi bila tipe kamar berbeda harga. | Klien (permintaan); hasil menunggu review |

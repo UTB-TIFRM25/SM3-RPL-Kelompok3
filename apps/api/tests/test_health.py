@@ -267,6 +267,9 @@ async def test_price_filters_and_sort_use_matching_room_type_prices_once(public_
                 "sort": "price_asc",
             },
         )
+        above_cheapest = await client.get(
+            "/properties", params={"min_price": 1000000, "price_period": "month", "q": "Paviliun"}
+        )
         sorted_all = await client.get(
             "/properties", params={"price_period": "month", "sort": "price_asc"}
         )
@@ -287,6 +290,11 @@ async def test_price_filters_and_sort_use_matching_room_type_prices_once(public_
     )
     assert [item["id"] for item in filtered_body["data"]] == [ids["approved"], tied_id]
     assert [item["price_amount"] for item in filtered_body["data"]] == [700000, 700000]
+    # The range shows why a listing matches when only its pricier room is in the filter.
+    assert [
+        (item["id"], item["price_amount"], item["price_max_amount"])
+        for item in above_cheapest.json()["data"]
+    ] == [(tied_id, 700000, 1200000)]
     assert filtered_body["pagination"]["total"] == 2
     assert len({item["id"] for item in filtered_body["data"]}) == 2
     assert [item["price_amount"] for item in sorted_all.json()["data"]] == [

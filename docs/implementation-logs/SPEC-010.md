@@ -136,3 +136,12 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 
 - Klien menyatakan perapian ponsel, pop-up masuk, menu akun, dan tombol "Masuk" tunggal sudah cocok dan sesuai; keempat amendment ditandai diterima dengan bukti tes pada entri di atas.
 - **Belum diuji:** Safari, Firefox, dan ponsel fisik.
+
+### 2026-12-27 — Rentang harga pada kartu (amendment v1.10)
+
+- **Laporan klien:** filter harga minimal Rp1.000.000 menampilkan kos seharga Rp123.123.
+- **Penyebab:** filter bekerja sesuai aturan (cukup satu tipe kamar yang cocok), tetapi kartu hanya menampilkan harga kamar termurah. Kos itu juga punya kamar Rp123.123.123.
+- **Perubahan:** respons publik memuat `price_max_amount`; kartu dan dialog detail menulis "harga terendah - harga tertinggi" bila berbeda, sesuai permintaan klien. Aturan filter dan urutan tidak berubah; tanpa migration.
+- **Validasi:** Ruff bersih; pytest 116, Vitest 36, build, dan Playwright E2E 6 tes lulus. Kartu dan dialog pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.
+- **Status:** Implemented; menunggu review klien.
