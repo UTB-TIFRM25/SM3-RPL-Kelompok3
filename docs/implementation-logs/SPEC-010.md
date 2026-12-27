@@ -117,3 +117,10 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Area/file:** `apps/web/src/{App.tsx,Discovery.css}`.
 - **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Pop-up masuk dan daftar pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Menu akun di header beranda (amendment v1.7)
+
+- **Perubahan:** pengguna yang sudah masuk melihat satu ikon akun. Menunya berisi nama, email, dashboard sesuai role, Akun saya, dan Keluar; tertutup dengan Escape atau klik di luar. Pop-up akun lama dihapus. Tombol "Saya pemilik kos" tidak tampil untuk pencari karena sebelumnya hanya membuka pop-up itu.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css,App.test.tsx}`, `apps/web/e2e/{identity-access,role-dashboards}.spec.ts`.
+- **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Menu terbuka pada 1366, 900, 390, dan 320px: tanpa overflow horizontal, axe pada header tidak melaporkan pelanggaran, dan dapat dipakai dengan keyboard.
+- **Status:** Implemented; menunggu review klien.

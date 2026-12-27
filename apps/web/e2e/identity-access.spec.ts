@@ -23,10 +23,9 @@ test("user registers, logs in, and logs out", async ({ page }) => {
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("button", { name: "E2E Seeker" })).toBeVisible();
   await page.getByRole("button", { name: "E2E Seeker" }).click();
-  await expect(dialog.getByRole("heading", { name: "Halo, E2E Seeker." })).toBeVisible();
 
   const newPassword = "e2e-changed-password-456";
-  await dialog.getByRole("link", { name: "Akun saya" }).click();
+  await page.getByRole("link", { name: "Akun saya" }).click();
   await expect(page).toHaveURL("/akun");
   await page.getByLabel("Password saat ini").fill(password);
   await page.getByLabel("Password baru").fill(newPassword);
@@ -43,7 +42,7 @@ test("user registers, logs in, and logs out", async ({ page }) => {
   await dialog.locator(".auth-submit").click();
   await page.getByRole("button", { name: "E2E Seeker" }).click();
 
-  await dialog.getByRole("button", { name: "Keluar" }).click();
+  await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page.getByRole("button", { name: "Masuk" })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => (await fetch("/api/users/me")).status)).toBe(401);
 });

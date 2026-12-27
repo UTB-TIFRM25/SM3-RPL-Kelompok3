@@ -141,7 +141,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users" | "logout"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -163,6 +163,7 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" 
   if (name === "home") return <svg {...common}><path d="M4 21V9l8-6 8 6v12M2 21h20M10 21v-6h4v6" /></svg>;
   if (name === "user") return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c.6-4.200 3.800-6.500 8-6.500s7.400 2.300 8 6.500" /></svg>;
   if (name === "users") return <svg {...common}><circle cx="9" cy="8" r="3.5" /><path d="M2.500 20c.5-3.700 3-5.500 6.500-5.500s6 1.800 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 15c2 .7 3.200 2.400 3.500 5" /></svg>;
+  if (name === "logout") return <svg {...common}><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4" /></svg>;
   if (name === "back") return <svg {...common}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
   return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 }
@@ -558,6 +559,52 @@ function AdminListings({ request, onDecided }: {
         </>
       )}
     </>
+  );
+}
+
+/** One icon in the public header that opens every place this account can go. */
+function AccountMenu({ user, leaving, error, onLogout }: {
+  user: AuthUser;
+  leaving: boolean;
+  error: string;
+  onLogout: () => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  return (
+    <div
+      className="account-menu"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !isOpen) return;
+        setIsOpen(false);
+        buttonRef.current?.focus();
+      }}
+    >
+      <button
+        type="button"
+        ref={buttonRef}
+        aria-label={`Menu akun ${user.name}`}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? "account-menu" : undefined}
+        onClick={() => {
+          buttonRef.current?.focus(); // Safari does not focus a clicked button, and blur closes the menu.
+          setIsOpen(!isOpen);
+        }}
+      ><Icon name="user" size={22} /></button>
+      {isOpen && (
+        <div id="account-menu" tabIndex={-1}>
+          <p><strong>{user.name}</strong><span>{user.email}</span></p>
+          <nav aria-label="Menu akun">
+            {user.role === "admin" && <Link to="/admin"><Icon name="home" /> Dashboard admin</Link>}
+            {user.role === "owner" && <Link to="/owner"><Icon name="home" /> {user.status === "active" ? "Dashboard pemilik" : "Status persetujuan"}</Link>}
+            <Link to="/akun"><Icon name="user" /> Akun saya</Link>
+          </nav>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <button type="button" onClick={onLogout} disabled={leaving}><Icon name="logout" /> {leaving ? "Keluar..." : "Keluar"}</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1961,12 +2008,12 @@ export default function App() {
             <span>Kostara<span className="brand-period">.</span></span>
           </Link>
           <div className="header-actions">
-            {authUser
-              ? <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>{authUser.name}</button>
-              : <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>Masuk</button>}
-            {authUser?.role === "owner" && <Link className="dash-button dash-button-primary" to="/owner">Dashboard<span className="header-role"> pemilik</span></Link>}
-            {authUser?.role === "admin" && <Link className="dash-button dash-button-primary" to="/admin">Dashboard<span className="header-role"> admin</span></Link>}
-            {!authUser && <button type="button" className="dash-button dash-button-outline" onClick={() => openAuth("register", "owner")}>Pasang listing</button>}
+            {authUser ? <AccountMenu user={authUser} leaving={authLoading} error={authError} onLogout={() => void logout()} /> : (
+              <>
+                <button type="button" className="dash-button auth-link" onClick={() => openAuth("login")}>Masuk</button>
+                <button type="button" className="dash-button dash-button-outline" onClick={() => openAuth("register", "owner")}>Pasang listing</button>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -2097,12 +2144,11 @@ export default function App() {
           <div>
             <h2 id="owner-band-title">Punya kos? Pantau kamarnya dari satu tempat</h2>
             <p>Catat kamar yang terisi dan kosong, unggah foto, lalu kirim listing untuk ditinjau admin.</p>
-            <button type="button" className="dash-button owner-cta" onClick={() => {
+            {authUser?.role !== "seeker" && <button type="button" className="dash-button owner-cta" onClick={() => {
               if (authUser?.role === "owner") navigate("/owner");
               else if (authUser?.role === "admin") navigate("/admin");
-              else if (authUser) openAuth("login");
               else openAuth("register", "owner");
-            }}>Saya pemilik kos</button>
+            }}>Saya pemilik kos</button>}
           </div>
           <KosFacade rooms={OWNER_BAND_ROOMS} />
         </section>
@@ -2125,7 +2171,6 @@ export default function App() {
             </Link>
             <nav aria-label="Navigasi dashboard">
               {!authUser?.must_change_password && <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>}
-              {workspaceUser && <button type="button" onClick={() => openAuth("login")}>{workspaceUser.name}</button>}
               {authUser && <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>}
             </nav>
           </header>
@@ -2159,33 +2204,13 @@ export default function App() {
       )}
 
       <dialog
-        className={`auth-dialog${authUser ? "" : " auth-dialog-wide"}`}
+        className="auth-dialog auth-dialog-wide"
         ref={authDialogRef}
         onCancel={() => authDialogRef.current?.close()}
         aria-labelledby="auth-title"
       >
         <button type="button" className="dialog-close auth-close" aria-label="Tutup akun" onClick={() => authDialogRef.current?.close()}><Icon name="close" /></button>
-        {authUser ? (
-          <div className="auth-content">
-            <h2 id="auth-title">Halo, {authUser.name}.</h2>
-            <p className="auth-account">{authUser.email} · {ROLE_LABELS[authUser.role]}</p>
-            {authUser.role === "owner" && authUser.status === "pending_owner" && (
-              <>
-                <div className="auth-notice" role="status">Akun pemilik menunggu persetujuan admin.</div>
-                <Link className="auth-submit portal-account-link" to="/owner" onClick={() => authDialogRef.current?.close()}>Lihat status persetujuan</Link>
-              </>
-            )}
-            {authUser.role === "owner" && authUser.status === "active" && (
-              <Link className="auth-submit portal-account-link" to="/owner" onClick={() => authDialogRef.current?.close()}>Buka dashboard pemilik</Link>
-            )}
-            {authUser.role === "admin" && (
-              <Link className="auth-submit portal-account-link" to="/admin" onClick={() => authDialogRef.current?.close()}>Buka dashboard admin</Link>
-            )}
-            <Link className="dash-button dash-button-outline portal-account-link" to="/akun" onClick={() => authDialogRef.current?.close()}>Akun saya</Link>
-            {authError && <p className="auth-error" role="alert">{authError}</p>}
-            <button type="button" className="auth-submit" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Menutup sesi…" : "Keluar"}</button>
-          </div>
-        ) : isDiscoveryRoute && (
+        {isDiscoveryRoute && !authUser && (
           <div className="auth-gate">
             {renderAuthForm("h2")}
             <div className="auth-scene"><KosStreet /></div>
