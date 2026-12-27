@@ -1,6 +1,6 @@
 # UML dan Diagram Alur — Aplikasi Kostara
 
-Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan empat tipe diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
+Dokumen ini melengkapi PRD, product backlog, arsitektur, dan model data Kostara dengan use case, class, sequence, activity, dan state diagram untuk MVP. Beberapa sequence dan activity diagram dipisahkan berdasarkan alur actor agar tanggung jawab dan prosesnya lebih mudah dibaca. Diagram menggunakan Mermaid agar dapat dirender langsung oleh platform yang mendukung Markdown Mermaid.
 
 > **Kondisi 2026-12-27:** semua alur pada dokumen ini sudah diimplementasikan, termasuk kontak lewat WhatsApp dan pengelolaan akun.
 
@@ -135,6 +135,14 @@ classDiagram
         +datetime createdAt
     }
 
+    class AuthSession {
+        +int id
+        +int userId
+        +string tokenHash
+        +string csrfToken
+        +datetime expiresAt
+    }
+
     class Facility {
         +int id
         +string name
@@ -172,7 +180,9 @@ classDiagram
         +datetime createdAt
     }
 
-    User "1" --> "0..*" Property : owns
+    User "1" --> "0..*" AuthSession : has
+    User "0..1" --> "0..*" Property : owns
+    User "0..1" --> "0..*" AuditEvent : performs
     Property "1" *-- "0..*" RoomType : offers
     RoomType "1" --> "0..*" Room : contains
     Property "1" --> "0..*" AuditEvent : records
@@ -186,15 +196,16 @@ classDiagram
 
 ### Penjelasan
 
-- **User** menyimpan identitas dan role. Satu pemilik dapat memiliki banyak listing; kepemilikan tetap diperiksa di server.
+- **User** menyimpan identitas dan role. Satu pemilik dapat memiliki banyak listing, dan hanya data contoh yang tidak memiliki pemilik; kepemilikan tetap diperiksa di server.
 - **Property** adalah entitas listing kos. `status` mengendalikan visibilitas, misalnya `draft`, `pending_review`, `approved`, `rejected`, `needs_revision`, atau `archived`.
 - **RoomType** menyimpan nama dan harga; **Room** mewakili satu kamar fisik beserta statusnya (DEC-005). Jumlah tersedia dihitung dari kamar berstatus `available`.
 - **Facility** berelasi many-to-many dengan `Property`; implementasi fisiknya menggunakan tabel penghubung `property_facilities` seperti pada model data.
 - **PropertyPhoto** menyimpan metadata dan referensi object storage. File foto tidak disimpan sebagai data arbitrer di web root.
+- **AuthSession** adalah sesi login 12 jam; hanya hash tokennya yang disimpan.
 - **AuditEvent** mencatat perubahan listing: aktor, aksi, dan nama field.
 - **UserEvent** mencatat tindakan admin terhadap akun. Akun yang dihapus disamarkan (`deletedAt` terisi), bukan dibuang, agar riwayat tetap utuh.
 - **ModerationEvent** menjadi audit trail keputusan admin, termasuk aktor, waktu, tindakan, dan alasan.
-- Garis tebal `*--` menunjukkan komposisi konseptual: kamar dan foto berada dalam konteks listing. Relasi ini tetap perlu diwujudkan dengan foreign key dan aturan penghapusan yang disepakati.
+- Garis tebal `*--` menunjukkan komposisi konseptual: kamar dan foto berada dalam konteks listing. Relasinya memakai foreign key di database.
 - Diagram ini menggambarkan domain, bukan kelas framework. Skema sebenarnya ada pada `05-data-model.md`.
 
 ## 3. Sequence Diagram — Registrasi dan Login
@@ -226,18 +237,22 @@ sequenceDiagram
 
     Pengguna->>UI: Mengisi email dan kata sandi
     UI->>API: POST /api/auth/login
+    API->>API: Periksa batas 5 percobaan per menit untuk email ini
     API->>DB: Ambil akun berdasarkan email
     DB-->>API: Data akun atau tidak ditemukan
     API->>API: Verifikasi kata sandi dan status akun
 
-    alt Kredensial valid
+    alt Terlalu banyak percobaan
+        API-->>UI: 429 Too Many Requests
+        UI-->>Pengguna: Minta mencoba lagi nanti
+    else Kredensial valid dan akun dapat masuk
         API-->>UI: 200 OK + cookie sesi dan token CSRF
         alt Password masih sementara
             UI-->>Pengguna: Wajib membuat password baru
         else Password sudah milik sendiri
             UI-->>Pengguna: Arahkan sesuai peran
         end
-    else Kredensial tidak valid
+    else Email atau password salah, atau akun nonaktif
         API-->>UI: 401 Unauthorized
         UI-->>Pengguna: Tampilkan pesan login gagal
     end
@@ -247,7 +262,8 @@ sequenceDiagram
 
 - Registrasi memeriksa field wajib, format email, dan keunikan identitas sebelum akun dibuat.
 - Kata sandi di-hash sebelum disimpan. Nilai kata sandi asli tidak disimpan di database atau log.
-- Pesan login gagal dibuat umum agar tidak mengungkap apakah email tertentu terdaftar.
+- Pesan login gagal dibuat umum agar tidak mengungkap apakah email tertentu terdaftar atau dinonaktifkan. Pendaftaran juga dibatasi, yaitu 10 kali per menit per alamat IP.
+- Akun `pending_owner` dan `rejected` tetap dapat masuk untuk melihat statusnya (bagian 12).
 - Setelah login, backend membuat sesi dan mengirim cookie `HttpOnly` (DEC-004). Frontend mengarahkan pencari ke `/`, pemilik ke `/owner`, dan admin ke `/admin`. Akun pemilik baru berstatus `pending_owner` sampai disetujui admin.
 
 ## 4. Sequence Diagram — Pencarian dan Detail Kos
@@ -396,15 +412,13 @@ sequenceDiagram
     else Listing ditolak
         UI->>API: POST /api/admin/properties/{id}/reject
         API->>DB: Update status rejected
-        API->>DB: Simpan alasan penolakan
-        API->>DB: Simpan moderation_event
+        API->>DB: Simpan moderation_event beserta alasan
         DB-->>API: Berhasil
         API-->>UI: Listing ditolak
-    else Meminta revisi
+    else Meminta revisi, atau menurunkan listing yang sudah tayang
         UI->>API: POST /api/admin/properties/{id}/request-revision
         API->>DB: Update status needs_revision
-        API->>DB: Simpan alasan revisi
-        API->>DB: Simpan moderation_event
+        API->>DB: Simpan moderation_event beserta alasan
         DB-->>API: Berhasil
         API-->>UI: Revisi diperlukan
     end
@@ -415,6 +429,7 @@ sequenceDiagram
 - Diagram ini berfokus pada pekerjaan admin setelah akun internal admin digunakan untuk login. Registrasi admin tidak dilakukan melalui form publik.
 - Admin membuka antrean listing yang berstatus `pending_review`, lalu memilih satu listing untuk melihat detail sebelum mengambil keputusan.
 - Admin dapat menyetujui listing, menolaknya, atau meminta pemilik melakukan revisi. Setiap keputusan mengubah status listing ke `approved`, `rejected`, atau `needs_revision`.
+- Listing `approved` dibuka dari filter status yang sama. Admin menurunkannya dengan meminta revisi; listing langsung hilang dari publik.
 - Penolakan dan permintaan revisi harus disertai alasan agar pemilik mengetahui tindakan yang perlu dilakukan.
 - Backend menyimpan keputusan ke `moderation_event` sebagai audit trail, termasuk admin yang bertindak, waktu, aksi, dan alasan. Listing yang disetujui baru dapat tampil pada halaman publik.
 - Sequence ini memperinci langkah moderasi admin, sedangkan sequence pengajuan dan verifikasi sebelumnya menunjukkan alur ujung-ke-ujung dari sisi pemilik hingga admin.
@@ -483,43 +498,53 @@ flowchart TD
     Login --> Auth{Autentikasi berhasil?}
     Auth -- Tidak --> LoginError[Tampilkan pesan login gagal]
     LoginError --> End((Selesai))
-    Auth -- Ya --> Dashboard[Buka dashboard pemilik]
+    Auth -- Ya --> Active{Akun sudah aktif?}
+    Active -- Tidak --> Status[Tampilkan status persetujuan akun]
+    Status --> End
+    Active -- Ya --> Dashboard[Buka dashboard pemilik]
     Dashboard --> Choice{Pilih aktivitas}
+    Choice -- Selesai --> End
 
-    Choice -- Buat listing --> Form[Isi informasi listing]
-    Choice -- Ubah listing --> Select[Pilih listing milik sendiri]
-    Choice -- Perbarui kamar --> Room[Tambah kamar atau ubah statusnya]
+    Choice -- Buat listing --> Create[Isi info kos]
+    Create --> CreateValid{Isian valid?}
+    CreateValid -- Tidak --> CreateError[Tampilkan error, isian tetap ada]
+    CreateError --> Create
+    CreateValid -- Ya --> Draft[Simpan sebagai draft]
+    Draft --> Manage
 
-    Select --> Ownership{Listing milik pengguna?}
+    Choice -- Kelola listing --> Ownership{Listing milik pengguna?}
     Ownership -- Tidak --> Denied[Jawab 404 tanpa membuka data]
     Denied --> Dashboard
-    Ownership -- Ya --> Form
+    Ownership -- Ya --> Manage{Pilih bagian}
 
-    Form --> Validate{Field wajib valid?}
-    Validate -- Tidak --> FormError[Tampilkan error pada field terkait]
-    FormError --> Form
-    Validate -- Ya --> Save[Simpan sebagai draft]
-    Save --> Photo{Tambah atau ubah foto?}
-    Photo -- Ya --> Upload[Validasi dan unggah foto]
-    Upload --> UploadValid{File valid?}
-    UploadValid -- Tidak --> UploadError[Tampilkan error upload]
-    UploadError --> Photo
-    UploadValid -- Ya --> SavePhoto[Simpan metadata foto]
-    SavePhoto --> Submit
-    Photo -- Tidak --> Submit{Kirim untuk verifikasi?}
-    Submit -- Belum --> Dashboard
+    Manage -- Info kos, tipe kamar, atau foto --> Content[Ubah isi listing]
+    Content --> ContentValid{Isian atau file valid?}
+    ContentValid -- Tidak --> ContentError[Tampilkan error]
+    ContentError --> Content
+    ContentValid -- Ya --> Live{Listing sedang tayang?}
+    Live -- Ya --> Rereview[Simpan, sembunyikan dari publik, tinjau ulang]
+    Live -- Tidak --> Keep[Simpan, status tetap]
+    Rereview --> Manage
+    Keep --> Manage
 
+    Manage -- Kamar --> Room[Tambah kamar atau ubah label dan status]
     Room --> RoomValid{Label dan status valid?}
-    RoomValid -- Tidak --> RoomError[Tampilkan validasi label/status]
+    RoomValid -- Tidak --> RoomError[Tampilkan error]
     RoomError --> Room
-    RoomValid -- Ya --> SaveRoom[Simpan ketersediaan]
-    SaveRoom --> Dashboard
+    RoomValid -- Ya --> SaveRoom[Simpan ketersediaan, status listing tetap]
+    SaveRoom --> Manage
 
-    Submit -- Ya --> Ready{Kamar, fasilitas, dan nomor WhatsApp lengkap?}
+    Manage -- Kirim untuk ditinjau --> Ready{Semua syarat lengkap?}
     Ready -- Tidak --> Missing[Tunjukkan syarat yang belum lengkap]
-    Missing --> Dashboard
+    Missing --> Manage
     Ready -- Ya --> Review[Ubah status menjadi pending_review]
     Review --> Dashboard
+
+    Manage -- Arsipkan --> Confirm{Konfirmasi?}
+    Confirm -- Tidak --> Manage
+    Confirm -- Ya --> Archive[Ubah status menjadi archived]
+    Archive --> Dashboard
+    Manage -- Kembali --> Dashboard
 ```
 
 ### Penjelasan
@@ -529,7 +554,8 @@ flowchart TD
 - Field wajib, harga, jumlah kamar, dan file foto divalidasi sebelum disimpan.
 - Pengajuan verifikasi mengubah status listing menjadi `pending_review`. Listing belum tampil publik sampai disetujui admin.
 - Sebelum dikirim, listing wajib memiliki nama, deskripsi, area, tipe kamar dengan harga, minimal satu kamar, minimal satu fasilitas, dan nomor WhatsApp. Foto dan alamat lengkap opsional.
-- Edit konten, harga, foto, atau tipe kamar pada listing approved mengembalikannya ke `pending_review`; perubahan kamar tidak (DEC-005/006).
+- Edit konten, harga, fasilitas, foto, atau tipe kamar pada listing approved mengembalikannya ke `pending_review`; perubahan kamar tidak (DEC-005/006).
+- Listing yang diarsipkan belum dapat dikembalikan. Semua perubahan status ada di bagian 11.
 
 ## 9. Activity Diagram — Admin Memoderasi Listing
 
@@ -539,40 +565,43 @@ flowchart TD
     Login --> Auth{Role admin valid?}
     Auth -- Tidak --> Denied[Tolak akses panel admin]
     Denied --> End((Selesai))
-    Auth -- Ya --> Queue[Buka antrean verifikasi]
-    Queue --> Filter[Filter listing berdasarkan status]
-    Filter --> Select[Pilih listing pending_review]
-    Select --> Check[Periksa data wajib, foto, fasilitas, dan kamar]
-    Check --> Complete{Data lengkap dan sesuai?}
+    Auth -- Ya --> Queue[Buka Tinjau listing]
+    Queue --> More{Ada yang akan diperiksa?}
+    More -- Tidak --> End
+    More -- Ya --> Filter[Pilih filter status dan buka listing]
+    Filter --> Status{Status listing?}
 
-    Complete -- Ya --> Approve[Setujui listing]
-    Approve --> Publish[Ubah status menjadi approved]
-    Publish --> AuditApprove[Simpan audit: aktor, waktu, status, dan alasan]
-    AuditApprove --> Queue
+    Status -- pending_review --> Check[Periksa data wajib, foto, fasilitas, kamar, dan nomor WhatsApp]
+    Check --> Decision{Keputusan?}
+    Decision -- Setujui --> Approve[Kirim persetujuan]
+    Decision -- Minta revisi --> Reason[Isi alasan]
+    Decision -- Tolak --> Reason
 
-    Complete -- Tidak --> Decision{Perlu diperbaiki atau ditolak?}
-    Decision -- Perbaikan --> Revision[Masukkan alasan revisi]
-    Revision --> SetRevision[Ubah status menjadi needs_revision]
-    SetRevision --> AuditRevision[Simpan audit keputusan]
-    AuditRevision --> Queue
+    Status -- approved --> Problem{Listing bermasalah?}
+    Problem -- Tidak --> Queue
+    Problem -- Ya, turunkan --> Reason
+    Status -- needs_revision atau rejected --> Read[Baca riwayat keputusan]
+    Read --> Queue
 
-    Decision -- Ditolak --> Reject[Masukkan alasan penolakan]
-    Reject --> SetReject[Ubah status menjadi rejected]
-    SetReject --> AuditReject[Simpan audit keputusan]
-    AuditReject --> Queue
-
-    Queue --> Done{Selesai memoderasi?}
-    Done -- Ya --> End
-    Done -- Tidak --> Filter
+    Approve --> Fresh{Listing berubah sejak dibuka?}
+    Reason --> Fresh
+    Fresh -- Ya --> Conflict[Tolak dengan 409 dan muat ulang]
+    Conflict --> Filter
+    Fresh -- Tidak --> Complete{Syarat keputusan terpenuhi?}
+    Complete -- Tidak --> Invalid[Tolak dengan 422 dan tampilkan error]
+    Invalid --> Filter
+    Complete -- Ya --> Save[Ubah status dan simpan riwayat: aktor, waktu, status, alasan]
+    Save --> Queue
 ```
 
 ### Penjelasan
 
 - Hanya akun dengan role admin yang dapat mengakses antrean dan mengambil keputusan.
 - Admin memeriksa informasi listing, foto, fasilitas, harga, dan data kamar berdasarkan checklist yang disepakati.
-- Listing lengkap dapat disetujui dan menjadi publik.
+- Listing lengkap dapat disetujui dan menjadi publik. Kelengkapan diperiksa lagi oleh server; revisi dan penolakan wajib beralasan.
+- Listing yang sudah tayang dapat diturunkan menjadi `needs_revision`, tetapi tidak dapat langsung ditolak.
 - Listing yang masih dapat diperbaiki diberi status `needs_revision`, sedangkan pelanggaran atau data yang tidak layak dapat diberi status `rejected`.
-- Setiap keputusan harus memiliki audit trail berupa aktor, waktu, status lama, status baru, dan alasan.
+- Setiap keputusan menyimpan aktor, waktu, status lama, status baru, dan alasan bila ada.
 
 ## 10. Sequence Diagram — Admin Menghapus Akun
 
@@ -610,7 +639,115 @@ sequenceDiagram
 - Perubahan listing yang sedang berjalan ditolak dengan `403`, sehingga tidak ada listing yang tertinggal aktif.
 - Riwayat akun menampilkan akun tersebut sebagai "Akun dihapus".
 
-## 11. Batasan dan sinkronisasi dengan dokumen lain
+## 11. State Diagram — Status Listing
+
+```mermaid
+stateDiagram-v2
+    state "Belum diarsipkan" as current {
+        [*] --> draft: Pemilik membuat listing
+        draft --> pending_review: Pemilik mengirim
+        pending_review --> approved: Admin menyetujui
+        approved --> pending_review: Pemilik mengubah isi
+        pending_review --> rejected: Admin menolak
+        rejected --> pending_review: Pemilik mengirim ulang
+        approved --> needs_revision: Admin menurunkan
+        pending_review --> needs_revision: Admin meminta revisi
+        needs_revision --> pending_review: Pemilik mengirim ulang
+    }
+    [*] --> current
+    current --> archived: Pemilik mengarsipkan, atau admin menghapus akunnya
+    archived --> [*]
+```
+
+### Penjelasan
+
+- Hanya `approved` yang tampil di publik, dan hanya selama akun pemiliknya aktif. Menonaktifkan pemilik menyembunyikan listing tanpa mengubah statusnya.
+- Pengarsipan dapat dilakukan dari semua status lain. Pelakunya pemilik, atau otomatis saat admin menghapus akunnya. Belum ada cara mengembalikan listing arsip.
+- "Mengubah isi" mencakup info kos, harga, fasilitas, foto, tipe kamar, dan nomor WhatsApp. Perubahan kamar tidak mengubah status.
+
+## 12. State Diagram — Status Akun
+
+```mermaid
+stateDiagram-v2
+    state "Akun dihapus" as deleted
+    state "Akun tersedia" as current {
+        state asal <<choice>>
+        [*] --> asal
+        asal --> pending_owner: Pemilik mendaftar
+        asal --> active: Pencari mendaftar, atau admin membuat akun
+        pending_owner --> active: Admin menyetujui atau mengganti peran
+        pending_owner --> rejected: Admin menolak
+        rejected --> pending_owner: Pemilik mengirim ulang
+        rejected --> active: Admin mengganti peran
+        active --> disabled: Admin menonaktifkan
+        disabled --> active: Admin mengaktifkan lagi
+    }
+    [*] --> current
+    current --> deleted: Admin menghapus
+    deleted --> [*]
+```
+
+### Penjelasan
+
+- Akun `pending_owner` dan `rejected` dapat masuk, tetapi hanya melihat statusnya. Pengajuan ulang harus mengubah nama atau email; perubahan email meminta password saat ini.
+- Akun `disabled` tidak dapat masuk dan semua sesinya berakhir.
+- Akun dapat dihapus dari semua status. Akun yang dihapus disimpan sebagai `disabled` dengan `deleted_at` terisi, dan tidak dapat diaktifkan lagi (bagian 10).
+- Status `locked` tersedia di database dan ditolak saat login, tetapi belum ada fitur yang memakainya.
+- Admin tidak dapat melakukan tindakan Kelola user terhadap akunnya sendiri, sehingga selalu ada minimal satu admin aktif.
+
+## 13. Sequence Diagram — Kelola User dan Password Sementara
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    actor Pengguna
+    participant UI as Web Frontend
+    participant API as Backend API
+    participant DB as Database
+
+    alt Membuat akun
+        Admin->>UI: Mengisi nama, email, dan peran
+        UI->>API: POST /api/admin/accounts
+        API->>DB: Simpan akun aktif dengan password sementara dan user_event
+    else Mereset password
+        Admin->>UI: Memilih Reset password
+        UI->>API: POST /api/admin/accounts/{id}/reset-password
+        API->>DB: Ganti password, akhiri semua sesi, simpan user_event
+    end
+    API-->>UI: Password sementara, dikirim satu kali
+    UI-->>Admin: Tampilkan password untuk dicatat
+    Admin-->>Pengguna: Sampaikan di luar aplikasi
+
+    Pengguna->>UI: Masuk dengan password sementara
+    UI->>API: POST /api/auth/login
+    API-->>UI: 200 OK, must_change_password aktif
+    UI-->>Pengguna: Tampilkan form password baru
+    Pengguna->>UI: Mengisi password sementara dan password baru
+    UI->>API: POST /api/users/me/password
+    API->>DB: Simpan hash baru dan akhiri sesi lain
+    API-->>UI: 204 No Content
+    UI-->>Pengguna: Buka halaman sesuai peran
+
+    opt Mengubah data, peran, atau status
+        Admin->>UI: Menyimpan perubahan
+        UI->>API: PATCH /api/admin/accounts/{id}
+        alt Akun sendiri, email terpakai, atau perubahan status tidak diizinkan
+            API-->>UI: 409 Conflict
+        else Valid
+            API->>DB: Simpan perubahan dan user_event
+            API-->>UI: 200 OK
+        end
+    end
+```
+
+### Penjelasan
+
+- Selama password masih sementara, API menolak endpoint lain yang memerlukan login dengan `403`.
+- Menonaktifkan atau mengaktifkan akun mengakhiri semua sesinya. Mengganti peran pemilik menyembunyikan listingnya dari publik.
+- Tindakan di atas muncul di Riwayat akun tanpa password.
+- **Akun saya:** pengguna mengganti password lewat endpoint yang sama, atau mengubah nama dan email lewat `PATCH /api/users/me`. Perubahan email dan password meminta password saat ini; sesi di perangkat lain berakhir hanya saat password diganti.
+
+## 14. Batasan dan sinkronisasi dengan dokumen lain
 
 - Diagram ini adalah rancangan konseptual dan tidak menggantikan acceptance criteria pada `02-product-backlog.md`.
 - Status listing dan entitas pada class diagram harus tetap sinkron dengan `05-data-model.md`.

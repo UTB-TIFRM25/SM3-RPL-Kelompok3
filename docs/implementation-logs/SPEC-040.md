@@ -110,3 +110,8 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 - **Validasi:** `npm test` 29 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Menu tertutup pada 1366, 900, 800, 390, dan 320px serta terbuka pada 800, 390, dan 320px untuk ketiga role: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Belum diuji:** Safari, Firefox, dan ponsel fisik.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Diagram alur dilengkapi
+
+- **Perubahan:** `docs/09-uml-diagrams.md` ditambah state diagram listing dan akun serta sequence Kelola user, termasuk alur persetujuan akun pemilik. Diagram login, moderasi, kelola listing, dan class diperbaiki agar sesuai kode. Tidak ada perubahan kode.
+- **Validasi:** semua diagram berhasil dirender dengan Mermaid 11; perubahan status dicocokkan dengan `apps/api/app/main.py`.
