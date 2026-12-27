@@ -1,6 +1,6 @@
 # Outline API
 
-Diselaraskan dengan implementasi pada 2026-12-23. Skema OpenAPI yang dihasilkan aplikasi tersedia di `/openapi.json` pada API. Endpoint yang belum diimplementasikan ditandai pada bagian 5 dan 6.
+Diselaraskan dengan implementasi pada 2026-12-27. Skema OpenAPI yang dihasilkan aplikasi tersedia di `/openapi.json` pada API. Endpoint yang belum diimplementasikan hanya ada pada bagian 6.
 
 Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx (atau proxy Vite) melepas prefix `/api` sebelum meneruskan ke API.
 
@@ -10,6 +10,7 @@ Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx 
 - Error memakai format bawaan FastAPI: `detail` berupa teks, atau daftar kesalahan field pada `422` validasi. Pesan masih berbahasa Inggris dan belum memiliki `request_id`.
 - Endpoint privat harus memeriksa autentikasi, role, dan ownership.
 - Pagination memakai `page`/`limit`.
+- `GET /health` (publik) memberi `200` bila database siap dan `503` bila tidak.
 - Filter hanya menerima parameter yang didukung; validasi batas harga dan input.
 
 ## 2. Akun
@@ -30,12 +31,14 @@ Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx 
 | PATCH | `/admin/accounts/{userId}` | Admin; bukan akun sendiri | Mengubah nama, email, role, atau status `active`/`disabled` |
 | POST | `/admin/accounts/{userId}/reset-password` | Admin; bukan akun sendiri | Membuat password sementara dan mengakhiri semua sesi akun |
 | DELETE | `/admin/accounts/{userId}` | Admin; bukan akun sendiri | Menyamarkan akun, mengarsipkan listingnya, dan menghapus nomor WhatsApp-nya |
-| GET | `/admin/account-events` | Admin | Riwayat tindakan terhadap akun; `page`, `limit`; terbaru lebih dulu |
+| GET | `/admin/account-events` | Admin | Riwayat tindakan terhadap akun; `page`, `limit` (default 30, maksimum 50); terbaru lebih dulu |
 | POST | `/owner/account/resubmit` | Owner rejected | Secara atomik memperbarui nama/email dan mengirim ulang; perubahan email memerlukan password saat ini |
+
+Akun yang dihapus tidak dapat login, tidak muncul pada `/admin/accounts`, dan memberi `404`. Emailnya dapat didaftarkan lagi. Pada riwayat namanya "Akun dihapus" dan emailnya `null`.
 
 Akun dengan `must_change_password` hanya dapat memakai `GET /users/me`, `GET /auth/csrf`, `POST /auth/logout`, dan `POST /users/me/password`; endpoint lain yang memerlukan login memberi `403`.
 
-Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Login/register diberi rate limit.
+Sesi menggunakan cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` di luar development; token opaque hanya disimpan dalam bentuk hash dan berakhir setelah 12 jam. Mutasi terautentikasi memerlukan header `X-CSRF-Token` dan Origin same-origin. Per menit: login 5 kali per email, register 10 kali per alamat IP, dan pemeriksaan password saat ini 5 kali per akun; selebihnya `429`.
 
 ## 3. Pencarian dan listing publik
 | Method | Endpoint | Akses | Tujuan |
@@ -66,7 +69,7 @@ Seed demo opsional tersedia untuk membantu pengembangan UI. Jalankan dari `apps/
 |---|---|---|---|
 | GET | `/owner/facilities` | Pemilik disetujui | Seluruh katalog fasilitas untuk form listing |
 | GET | `/owner/properties` | Pemilik disetujui | Listing milik sendiri |
-| GET | `/owner/properties/{propertyId}` | Pemilik listing | Membaca listing privat milik sendiri; probe ownership SPEC-020 |
+| GET | `/owner/properties/{propertyId}` | Pemilik listing | Membaca listing milik sendiri |
 | POST | `/owner/properties` | Pemilik disetujui | Membuat listing |
 | PATCH | `/owner/properties/{propertyId}` | Pemilik listing | Mengubah listing |
 | POST | `/owner/properties/{propertyId}/archive` | Pemilik listing | Mengarsipkan listing; belum ada endpoint untuk mengembalikannya |
@@ -83,6 +86,8 @@ Payload create/update listing menerima `contact_phone` (nomor seluler Indonesia,
 
 Payload create/update listing juga menerima `facility_ids`; ID yang tidak dikenal ditolak dengan `422`. Minimal satu fasilitas diperlukan untuk `submit-review`, dan listing pending/approved tidak dapat dikosongkan fasilitasnya.
 
+Bila akun pemilik dinonaktifkan, diganti perannya, atau dihapus saat permintaan berjalan, perubahan listing ditolak dengan `403`.
+
 Server memeriksa bahwa listing, tipe kamar, kamar, dan foto terkait benar-benar dimiliki pengguna. Semua mutasi memakai CSRF + same-origin. Upload dibatasi 10 MB per foto, 10 foto per listing, dan format JPEG/PNG/WebP yang kontennya valid. Object disimpan di bucket privat Backblaze B2; foto draft/pending tetap privat dan foto approved menerima URL baca sementara. Foto legacy yang masih berupa URL eksternal tidak disajikan oleh API baru; owner mengunggah ulang ke B2.
 
 Edit konten/harga/foto/tipe/fasilitas pada listing approved mengubah status menjadi `pending_review` dan menyembunyikan listing dari endpoint publik sampai disetujui ulang. Perubahan status kamar atau pensiun unit tidak memicu review; perubahan tersebut memperbarui `last_availability_update_at`. Status `retired` mengecualikan kamar dari jumlah total dan tersedia.
@@ -92,7 +97,7 @@ Edit konten/harga/foto/tipe/fasilitas pada listing approved mengubah status menj
 | Method | Endpoint | Akses | Tujuan |
 |---|---|---|---|
 | GET | `/admin/properties` | Admin | Daftar menurut `status`: `pending_review` (default), `approved`, `needs_revision`, atau `rejected`; `page` dan `limit` (default 20, maksimum 50) |
-| GET | `/admin/properties/{propertyId}` | Admin | Detail, foto, pemilik, riwayat, dan `version`; draft memberi `404` |
+| GET | `/admin/properties/{propertyId}` | Admin | Detail, foto, pemilik (`null` bila akunnya dihapus), riwayat, dan `version`; draft memberi `404` |
 | POST | `/admin/properties/{propertyId}/approve` | Admin | Menyetujui listing `pending_review` |
 | POST | `/admin/properties/{propertyId}/reject` | Admin | Menolak listing `pending_review` dengan alasan |
 | POST | `/admin/properties/{propertyId}/request-revision` | Admin | Meminta revisi listing `pending_review` atau menurunkan listing `approved` dengan alasan |

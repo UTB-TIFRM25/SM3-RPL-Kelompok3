@@ -30,7 +30,8 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 13. Apakah ada pembayaran/booking di fase berikutnya?
 14. Apakah produk memiliki biaya listing atau model bisnis lain?
 15. [Diputuskan DEC-011] Pemilik memilih fasilitas dari katalog tetap.
-16. Apakah dashboard pemilik mengikuti tata letak sidebar dashboard admin?
+16. [Diterapkan pada SPEC-040 v1.4] Dashboard pemilik memakai kerangka sidebar yang sama dengan admin.
+17. Berapa lama data listing arsip dari akun yang dihapus disimpan?
 
 ## 3. Pertanyaan teknis
 1. Hosting, domain, dan anggaran awal apa yang tersedia?
@@ -40,7 +41,7 @@ Dokumen ini mencegah asumsi teknis/bisnis dianggap sebagai keputusan final.
 5. Provider peta dan kebijakan API key/biayanya?
 6. Target performa dan jumlah pengguna bersamaan?
 7. Target availability, RPO, dan RTO?
-8. Apakah perlu email/WhatsApp notification?
+8. Apakah perlu notifikasi email/WhatsApp, termasuk lupa password lewat email? Saat ini password direset oleh admin.
 9. Apakah aplikasi harus memenuhi ketentuan privasi atau regulasi tertentu yang berlaku?
 
 ## 4. Decision log
@@ -76,5 +77,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Review SPEC-110.
-2. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
+1. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
+2. Tanpa publikasi, pilih fitur berikutnya dari SPEC-070 atau lupa password lewat email, lalu siapkan spec-nya.

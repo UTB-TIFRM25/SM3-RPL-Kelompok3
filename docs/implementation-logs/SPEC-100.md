@@ -2,7 +2,7 @@
 
 **Spec:** [Kelola user](../specs/SPEC-100-user-management.md)
 **Status:** Verified
-**Implementer:** belum ditetapkan
+**Implementer:** Claude Code
 
 ## Riwayat
 

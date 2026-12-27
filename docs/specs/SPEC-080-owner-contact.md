@@ -4,7 +4,7 @@
 **Fase:** 6b — Kontak sebelum pilot
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** KOS-016, FR-11, DEC-013
+**Sumber:** KOS-016, FR-10, DEC-013
 
 ## Tujuan
 

@@ -1,6 +1,6 @@
 # Model Data
 
-Diselaraskan dengan migration `0006_facility_catalog` pada 2026-12-23. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
+Diselaraskan dengan migration `0010_account_deletion` pada 2026-12-27. Sumber skema adalah `apps/api/app/db/models.py`. Entitas yang belum ada di database dikumpulkan pada bagian 1.2. Semua `id` bertipe integer.
 
 ## 1. Entitas
 
@@ -14,7 +14,7 @@ Mewakili akun pencari, pemilik, atau admin.
 - `password_hash` — hash Argon2id bila autentikasi dikelola aplikasi.
 - `role` — `seeker`, `owner`, atau `admin`.
 - `status` — `active`, `pending_owner`, `rejected`, `disabled`, atau `locked`.
-- `deleted_at` — terisi bila akun dihapus; nama, email, dan password sudah disamarkan dan barisnya dipertahankan untuk riwayat.
+- `deleted_at` — terisi bila akun dihapus. Nama dan email disamarkan, password diganti nilai acak, status menjadi `disabled`, dan barisnya dipertahankan untuk riwayat.
 - `must_change_password` — `true` selama akun masih memakai password sementara dari admin.
 - `rejection_reason` — catatan penolakan owner opsional (maks. 500 karakter); dihapus saat owner mengirim ulang, tanpa riwayat penolakan.
 - `created_at`, `updated_at`.
@@ -70,7 +70,7 @@ Katalog fasilitas, misalnya Wi-Fi, parkir, kamar mandi dalam.
 Relasi many-to-many.
 - `property_id`.
 - `facility_id`.
-- Unique constraint gabungan pada kedua kolom.
+- Primary key gabungan dari kedua kolom.
 
 ### property_photos
 Metadata foto; file sebenarnya disimpan di object storage.
@@ -80,10 +80,12 @@ Metadata foto; file sebenarnya disimpan di object storage.
 - Batas: 10 MB per foto dan 10 foto per listing; JPEG, PNG, WebP dengan validasi konten.
 
 ### audit_events
+Perubahan listing oleh pemilik, dan pengarsipan listing saat admin menghapus akun.
 - `id`, `actor_id`, `property_id`, `action`, `changed_fields`, `created_at`.
 - Tidak menyimpan nilai lama/baru, password, token, atau credential.
 
 ### user_events
+Tindakan admin terhadap akun; ditampilkan di Riwayat akun.
 - `id`, `actor_id` (FK admin), `user_id` (FK akun tujuan), `action` (`created`, `updated`, `role_changed`, `disabled`, `enabled`, `password_reset`, `owner_approved`, `owner_rejected`, `deleted`), `from_role`, `to_role`, `created_at`. Password tidak dicatat.
 
 ### moderation_events
@@ -136,22 +138,22 @@ erDiagram
     PROPERTIES ||--o{ MODERATION_EVENTS : tracks
     USERS ||--o{ MODERATION_EVENTS : performs
     USERS ||--o{ USER_EVENTS : performs
+    USERS ||--o{ USER_EVENTS : receives
     USERS ||--o{ AUDIT_EVENTS : triggers
     PROPERTIES ||--o{ AUDIT_EVENTS : records
 ```
 
-## 3. Constraint dan indeks yang disarankan
-- Email unik jika digunakan sebagai identitas login.
+## 3. Constraint dan indeks
+- Email unik; dipakai sebagai identitas login.
 - Foreign key untuk relasi antar entitas.
 - `price_amount >= 0`; jumlah kamar tidak negatif.
 - `rooms.label` unik dalam satu properti; status kamar dibatasi pada enum yang disepakati.
-- Indeks pada `properties.status`, `owner_id`, area/lokasi, harga, dan kolom pencarian sesuai query aktual.
-- Unique constraint pada `property_facilities(property_id, facility_id)`.
+- Indeks tersedia pada `properties.status`, `owner_id`, `area`, gabungan `status, updated_at, id`, serta foreign key. Harga dan kata kunci belum diindeks khusus.
 - Pencarian teks dapat menggunakan fitur database atau search service setelah kebutuhan diukur.
 - Jangan menyimpan koordinat sebagai string jika perlu pencarian spasial.
 
 ## 4. Pertanyaan desain data
-1. Masa retensi `audit_events` dan `moderation_events` belum ditetapkan; saat ini tidak ada penghapusan otomatis.
+1. Masa retensi `audit_events`, `moderation_events`, dan `user_events` belum ditetapkan; saat ini tidak ada penghapusan otomatis.
 2. [Diputuskan melalui DEC-006] Foto disimpan di bucket privat Backblaze B2; foto listing approved memakai URL baca sementara.
 3. Fasilitas memakai katalog global (`facilities`). Isinya tetap dan diubah melalui migration (DEC-011).
 4. Implementasi saat ini: satu akun memiliki satu role.

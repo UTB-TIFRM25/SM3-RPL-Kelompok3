@@ -17,7 +17,7 @@ Folder ini menyimpan riwayat implementasi append-only per `SPEC-NNN`. Log bukan 
 | SPEC-080 | [Kontak pemilik lewat WhatsApp](SPEC-080.md) | Verified |
 | SPEC-090 | [Akun saya](SPEC-090.md) | Verified |
 | SPEC-100 | [Kelola user](SPEC-100.md) | Verified |
-| SPEC-110 | [Hapus user dan riwayat tindakan admin](SPEC-110.md) | Implemented: menunggu review |
+| SPEC-110 | [Hapus user dan riwayat tindakan admin](SPEC-110.md) | Verified |
 
 ## Kapan dan bagaimana mengisi
 

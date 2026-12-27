@@ -1,10 +1,10 @@
 # SPEC-110 — Hapus User dan Riwayat Tindakan Admin
 
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** Permintaan klien, DEC-015
+**Sumber:** KOS-025, FR-14, DEC-015
 
 ## Tujuan
 
@@ -12,7 +12,7 @@ Admin dapat menghapus akun tanpa meninggalkan listing yang tetap tayang, dan dap
 
 ## Aktor dan alur utama
 
-1. Admin memilih "Hapus user", membaca dampaknya, lalu mengonfirmasi.
+1. Admin memilih "Hapus akun", membaca dampaknya, lalu mengonfirmasi.
 2. Akun tidak dapat dipakai lagi, sesinya berakhir, dan listingnya diarsipkan.
 3. Admin membuka riwayat untuk melihat tindakan, pelaku, akun tujuan, dan waktunya.
 
@@ -62,4 +62,4 @@ Admin dapat menghapus akun tanpa meninggalkan listing yang tetap tayang, dan dap
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 1.0 | 2026-12-27 | Scope awal; dipecah dari permintaan manajemen user. | Klien (DEC-015) |
-| 1.1 | 2026-12-27 | Implementasi; perilaku saat penghapusan bersamaan dengan perubahan listing diperjelas. | Menunggu review klien |
+| 1.1 | 2026-12-27 | Implementasi; perilaku saat penghapusan bersamaan dengan perubahan listing diperjelas. | Klien; hasil diterima 2026-12-27 |

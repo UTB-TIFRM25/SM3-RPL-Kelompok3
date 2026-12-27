@@ -4,7 +4,7 @@
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** Permintaan klien, DEC-015
+**Sumber:** KOS-024, FR-14, DEC-015
 
 ## Tujuan
 
