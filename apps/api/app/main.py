@@ -8,7 +8,7 @@ from pathlib import PurePath
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
-from sqlalchemy import Engine, and_, create_engine, func, or_, select, text
+from sqlalchemy import Engine, and_, create_engine, delete, func, or_, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -17,6 +17,7 @@ from app.auth import (
     SESSION_COOKIE_NAME,
     SESSION_LIFETIME,
     LoginRequest,
+    PasswordChange,
     ProfileUpdate,
     RegisterRequest,
     RejectOwnerRequest,
@@ -488,7 +489,7 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
     @app.patch("/users/me", tags=["auth"])
     def update_me(payload: ProfileUpdate, user: User = Depends(csrf_user)) -> dict[str, object]:
         with Session(database_engine) as session:
-            persisted = session.get(User, user.id)
+            persisted = session.get(User, user.id, with_for_update=True)
             if persisted is None:
                 raise HTTPException(status_code=401, detail="Authentication required")
             if persisted.role == "owner" and persisted.status == "rejected":
@@ -496,10 +497,43 @@ def create_app(engine: Engine | None = None, photo_storage: PhotoStorage | None 
                     status_code=409,
                     detail="Update your profile through the owner resubmission form",
                 )
+            if payload.email and payload.email != persisted.email:
+                enforce_rate_limit("password", str(user.id), limit=5)
+                if not payload.current_password or not verify_password(
+                    payload.current_password, persisted.password_hash
+                ):
+                    raise HTTPException(status_code=403, detail="Current password is incorrect")
+                persisted.email = payload.email
             persisted.name = payload.name
-            session.commit()
+            try:
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                raise HTTPException(status_code=409, detail="Email already registered") from None
             session.refresh(persisted)
             return _user_payload(persisted)
+
+    @app.post("/users/me/password", status_code=204, tags=["auth"])
+    def change_password(
+        payload: PasswordChange, request: Request, user: User = Depends(csrf_user)
+    ) -> None:
+        enforce_rate_limit("password", str(user.id), limit=5)
+        with Session(database_engine) as session:
+            persisted = session.get(User, user.id, with_for_update=True)
+            if persisted is None or not verify_password(
+                payload.current_password, persisted.password_hash
+            ):
+                raise HTTPException(status_code=403, detail="Current password is incorrect")
+            if payload.new_password == payload.current_password:
+                raise HTTPException(status_code=422, detail="Choose a different password")
+            persisted.password_hash = hash_password(payload.new_password)
+            session.execute(
+                delete(AuthSession).where(
+                    AuthSession.user_id == user.id,
+                    AuthSession.id != request.state.auth_session_id,
+                )
+            )
+            session.commit()
 
     @app.get("/admin/users", tags=["auth"])
     def list_pending_owners(

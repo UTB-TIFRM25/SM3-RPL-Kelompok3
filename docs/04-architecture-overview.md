@@ -30,7 +30,7 @@ Stack berikut dipilih untuk kebutuhan web responsif, pencarian listing publik, s
 | Lapisan | Teknologi | Peran dan alasan |
 |---|---|---|
 | Frontend | React + TypeScript + Vite | Antarmuka web responsif berbasis komponen; TypeScript membantu menjaga kontrak data, sedangkan Vite memberi siklus development dan build yang ringan. |
-| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dan dashboard admin (`/admin`). Detail listing dan login berupa dialog. |
+| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dashboard admin (`/admin`), dan akun sendiri (`/akun`). Detail listing dan login berupa dialog. |
 | Styling | CSS biasa dengan custom properties | Satu stylesheet utama (`Discovery.css`) dengan token warna, tanpa framework styling. |
 | Backend | Python + FastAPI | REST API modular dengan validasi request/response dan dokumentasi OpenAPI otomatis. |
 | Validasi dan kontrak API | Pydantic | Memvalidasi payload di batas API dan menjaga skema respons konsisten. |

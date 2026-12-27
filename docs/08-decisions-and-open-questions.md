@@ -48,6 +48,7 @@ Tambahkan keputusan baru di atas baris terbaru.
 
 | ID | Tanggal | Keputusan | Alasan | Pemutus | Dampak |
 |---|---|---|---|---|---|
+| DEC-015 | 2026-12-27 | Admin mengelola akun dari dashboard: buat, edit, ganti role termasuk admin, nonaktifkan, reset dengan password sementara yang wajib diganti, dan hapus. Selalu ada minimal satu admin. Menghapus akun mengarsipkan listingnya dan menghapus nomor WhatsApp; riwayat moderasi tetap ada. Tindakan admin dicatat. Semua role dapat mengubah nama, email, dan password sendiri. | Pengelolaan akun sebelumnya hanya lewat perintah di server. | Klien | Dipecah menjadi SPEC-090, SPEC-100, dan SPEC-110. |
 | DEC-014 | 2026-12-27 | SPEC-060 ditunda; aplikasi belum direncanakan untuk dipublikasikan. | Hosting, backup, dan hardening belum dibutuhkan untuk pemakaian di jaringan lokal. | Klien | SPEC-060 `Deferred`; wajib dibuka kembali sebelum aplikasi dibuka ke publik atau memakai data pengguna nyata. |
 | DEC-013 | 2026-12-27 | Pencari menghubungi pemilik lewat tombol WhatsApp; satu nomor per listing; nomor hanya terlihat oleh pengguna yang sudah masuk. Chat internal tetap ditunda. | Memberi jalur kontak sebelum pilot tanpa membangun chat, dan membatasi penyebaran nomor. | Klien | SPEC-080 dipisahkan dari SPEC-070; migration `0008_property_contact`. |
 | DEC-012 | 2026-12-23 | Kebijakan moderasi SPEC-050: tolak dan minta revisi wajib beralasan (maks. 500 karakter, terlihat oleh pemilik listing); keduanya dapat diperbaiki dan diajukan ulang; semua admin dapat menurunkan listing approved menjadi `needs_revision` dengan alasan. | Memberi pemilik jalur koreksi dan memungkinkan admin menarik listing bermasalah. | Klien | SPEC-050 diperbarui menjadi Ready pada branch-nya sendiri setelah amendment SPEC-030 merge. |
@@ -75,4 +76,5 @@ Tambahkan keputusan baru di atas baris terbaru.
 | R-07 | Listing pemilik tidak dapat terbit sebelum moderasi tersedia | Selesai | Tinggi | Ditutup oleh SPEC-050 |
 
 ## 6. Langkah berikutnya yang direkomendasikan
-1. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.
+1. Review SPEC-090, lalu kerjakan SPEC-100 dan SPEC-110.
+2. Bila aplikasi akan dipublikasikan, buka kembali SPEC-060 dan tentukan hosting, HTTPS, serta backup.

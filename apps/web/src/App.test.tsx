@@ -186,6 +186,33 @@ describe("Kostara foundation page", () => {
     expect(screen.getByText(/Tulis alamat email yang lengkap/)).toBeInTheDocument();
   });
 
+  it("lets a seeker change their email and password from the account page", async () => {
+    const user = userEvent.setup();
+    const sent: [string, unknown][] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "t" }) };
+      if (init?.method) sent.push([url, JSON.parse(String(init.body))]);
+      if (url === "/api/users/me/password") return { ok: false, json: async () => ({ detail: "Current password is incorrect" }) };
+      return { ok: true, json: async () => ({ id: 3, name: "Pencari", email: init?.method ? "baru@example.com" : "lama@example.com", role: "seeker", status: "active" }) };
+    }));
+    renderApp("/akun");
+    expect(await screen.findByRole("heading", { name: "Akun saya" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/wajib untuk mengganti email/)).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "baru@example.com");
+    await user.type(screen.getByLabelText(/wajib untuk mengganti email/), "password-lama-1");
+    await user.click(screen.getByRole("button", { name: "Simpan data" }));
+    expect(await screen.findByText("Data akun tersimpan.")).toBeInTheDocument();
+    expect(sent[0]).toEqual(["/api/users/me", { name: "Pencari", email: "baru@example.com", current_password: "password-lama-1" }]);
+
+    await user.type(screen.getByLabelText("Password saat ini"), "salah");
+    await user.type(screen.getByLabelText("Password baru"), "password-baru-2");
+    await user.click(screen.getByRole("button", { name: "Ganti password" }));
+    expect(await screen.findByText("Password saat ini salah.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password baru")).toHaveValue("password-baru-2");
+  });
+
   it("closes listing details when Escape is pressed", async () => {
     const user = userEvent.setup();
     mockApi();
