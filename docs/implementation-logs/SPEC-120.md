@@ -18,3 +18,14 @@
 - **Ditemukan dan diperbaiki:** keterangan sumber peta menembus bilah kontak pada dialog detail.
 - **Belum diuji:** server klien; Safari, Firefox, dan ponsel fisik.
 - **Batasan:** jarak memakai bidang datar di sekitar titik, cukup untuk radius sampai 10 km. Tombol lokasi saat ini tidak muncul pada HTTP. Kode peta sekitar 1,5 MB sebelum kompresi.
+
+### 2026-12-27 — Area dari pin dan pencarian satu kolom (spec 1.1)
+
+- **Permintaan klien:** peta disatukan dengan kolom Area; area listing hanya berasal dari peta dan terisi otomatis.
+- **Pemilihan layanan:** label peta, Photon, dan Nominatim dibandingkan pada 9 titik; Nominatim juga dicoba pada 11 titik lain. Klien memilih Nominatim lewat server.
+- **API:** `GET /owner/area`; create dan update menentukan `area` dari titik dan mengabaikan nilai dari klien. Titik wajib saat create. Tidak ada migration baru.
+- **Web:** kolom Area memuat isian dan tombol "Buka peta". Pada form pemilik, area hanya dapat dibaca.
+- **Area/file:** `apps/api/app/{areas.py,main.py,schemas.py}`, `apps/web/src/{App.tsx,Discovery.css}`, `docker-compose.yml`, `README.md`.
+- **Validasi API:** Ruff bersih; pytest 114 tes lulus. Layanan asli dicoba langsung pada 5 titik: 4 nama benar, 1 titik di laut ditolak, dengan jeda sekitar 1 detik.
+- **Validasi web:** Vitest 34 tes, build, dan Playwright E2E 6 tes lulus. Enam keadaan pada 1366, 900, 390, dan 320px dengan peta asli: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran. Beberapa tes sempat kehabisan waktu saat tiga rangkaian browser dijalankan bersamaan; semuanya lulus saat diulang terpisah.
+- **Belum diuji:** server klien, termasuk akses internet dari container API; Safari, Firefox, dan ponsel fisik.

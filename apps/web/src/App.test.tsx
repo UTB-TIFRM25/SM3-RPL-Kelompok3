@@ -81,13 +81,16 @@ describe("Kostara foundation page", () => {
     const fetchMock = mockApi([{ ...listing, distance_km: 1.2 } as typeof listing]);
     const lastSearch = () => String(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/properties")).at(-1)?.[0]);
 
-    renderApp("/?q=Rindang");
+    renderApp("/?q=Rindang&area=Dago");
     await screen.findByRole("heading", { name: "Rumah Rindang" });
     expect(screen.queryByRole("region", { name: "Peta untuk memilih titik pencarian" })).not.toBeInTheDocument();
-    await user.click(screen.getByText("Dekat titik pilihan"));
+    expect(screen.getByLabelText("Area")).toHaveValue("Dago");
+    await user.click(screen.getByRole("button", { name: "Buka peta" }));
     await user.click(await screen.findByRole("button", { name: "Pilih titik uji" }));
     await vi.waitFor(() => expect(lastSearch()).toBe("/api/properties?q=Rindang&lat=-6.891&lng=107.611&radius_km=3&sort=distance"));
     expect(await screen.findByText("sekitar 1,2 km")).toBeInTheDocument();
+    expect(screen.getByText("3 km dari pin")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Area")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("combobox", { name: "Jarak dari pin" }));
     await user.click(screen.getByRole("option", { name: "10 km" }));
@@ -505,6 +508,7 @@ describe("Kostara foundation page", () => {
     };
     let rejectCreate = true;
     let catalogRequests = 0;
+    let areaRequests = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === "/api/users/me") {
@@ -512,6 +516,12 @@ describe("Kostara foundation page", () => {
       }
       if (url === "/api/auth/csrf") return { ok: true, json: async () => ({ csrf_token: "csrf-owner" }) };
       if (url === "/api/facilities") return { ok: true, json: async () => ({ data: [facility] }) };
+      if (url === "/api/owner/area?lat=-6.891481&lng=107.610661") {
+        areaRequests += 1;
+        return areaRequests === 1
+          ? { ok: false, status: 503, json: async () => ({}) }
+          : { ok: true, status: 200, json: async () => ({ area: "Lebak Gede, Coblong" }) };
+      }
       if (url === "/api/owner/facilities") {
         catalogRequests += 1;
         return catalogRequests === 1
@@ -524,7 +534,7 @@ describe("Kostara foundation page", () => {
           return { ok: false, json: async () => ({ detail: "Periksa kembali nama tipe kamar." }) };
         }
         const body = JSON.parse(String(init.body)) as typeof property;
-        property = { ...property, name: body.name, description: body.description, area: body.area, latitude: body.latitude, longitude: body.longitude, facilities: [parkingFacility] };
+        property = { ...property, name: body.name, description: body.description, area: "Lebak Gede, Coblong", latitude: body.latitude, longitude: body.longitude, facilities: [parkingFacility] };
         return { ok: true, json: async () => property };
       }
       if (url === "/api/owner/properties/21" && init?.method === "PATCH") {
@@ -555,11 +565,21 @@ describe("Kostara foundation page", () => {
     await user.click(screen.getByRole("button", { name: "Buat listing" }));
     await user.type(screen.getByLabelText("Nama listing"), "Kos Baru");
     await user.type(screen.getByLabelText("Deskripsi"), "Dekat kampus");
-    await user.type(screen.getAllByLabelText("Area").at(-1)!, "Dago");
     await user.clear(screen.getByLabelText("Harga tipe kamar (IDR)"));
     await user.type(screen.getByLabelText("Harga tipe kamar (IDR)"), "1500000");
     await user.type(screen.getByLabelText(/Nomor WhatsApp/), "0812-3456-7890");
+    const creations = () => fetchMock.mock.calls.filter(([url, init]) => url === "/api/owner/properties" && init?.method === "POST");
+    const area = screen.getByLabelText("Area");
+    expect(area).toHaveAttribute("readonly");
+    await user.click(screen.getByRole("button", { name: "Simpan draft" }));
+    expect(screen.getByText(/Pasang pin di peta dulu/)).toBeInTheDocument();
+    expect(area).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Pilih titik uji" }));
+    expect(await screen.findByText(/Nama area belum dapat diambil/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Simpan draft" }));
+    expect(creations()).toHaveLength(0);
+    await user.click(within(area.closest(".owner-location") as HTMLElement).getByRole("button", { name: "Coba lagi" }));
+    await vi.waitFor(() => expect(area).toHaveValue("Lebak Gede, Coblong"));
     expect(screen.getByText(/Pin sudah terpasang/)).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Daftar fasilitas belum dapat dimuat.");
     await user.click(screen.getByRole("button", { name: "Coba lagi" }));

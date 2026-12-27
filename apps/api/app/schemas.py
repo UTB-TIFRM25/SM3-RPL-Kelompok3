@@ -97,16 +97,15 @@ class RoomTypeInput(BaseModel):
 class PropertyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(min_length=1, max_length=10000)
-    area: str = Field(min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
     contact_phone: ContactPhone | None = None
-    latitude: Latitude | None = None
-    longitude: Longitude | None = None
+    latitude: Latitude
+    longitude: Longitude
     price_period: PricePeriod
     room_types: list[RoomTypeInput] = Field(min_length=1, max_length=50)
     facility_ids: list[int] = Field(default_factory=list, max_length=50)
 
-    @field_validator("name", "description", "area")
+    @field_validator("name", "description")
     @classmethod
     def clean_required(cls, value: str) -> str:
         return _clean_required(value)
@@ -120,7 +119,6 @@ class PropertyCreate(BaseModel):
 class PropertyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
     description: str | None = Field(default=None, min_length=1, max_length=10000)
-    area: str | None = Field(default=None, min_length=1, max_length=120)
     address_text: str | None = Field(default=None, max_length=240)
     contact_phone: ContactPhone | None = None
     latitude: Latitude | None = None
@@ -128,7 +126,7 @@ class PropertyUpdate(BaseModel):
     price_period: PricePeriod | None = None
     facility_ids: list[int] | None = Field(default=None, max_length=50)
 
-    @field_validator("name", "description", "area")
+    @field_validator("name", "description")
     @classmethod
     def clean_optional_required(cls, value: str | None) -> str | None:
         return _clean_required(value) if value is not None else None

@@ -19,6 +19,7 @@ flowchart TD
     API --> DB[(PostgreSQL)]
     API --> OBJ[Backblaze B2 - foto privat]
     FE -->|gambar peta| MAP[OpenFreeMap - data OpenStreetMap]
+    API -->|nama area| GEO[Nominatim - data OpenStreetMap]
     API -.-> MSG[Chat internal - belum ada]
     FE -->|tautan wa.me| WA[WhatsApp]
     CI[GitHub Actions - tes dan image Docker] --> FE
@@ -43,7 +44,7 @@ Gunakan **modular monolith** untuk MVP: satu aplikasi FastAPI. Saat ini seluruh 
 
 Frontend Vite menghasilkan aset statis yang dilayani container Nginx; Nginx meneruskan `/api/*` ke API dengan prefix `/api` dilepas. SSR belum direkomendasikan karena belum menjadi kebutuhan eksplisit; evaluasi Next.js/prerender bila SEO listing publik menjadi sasaran produk.
 
-Foto disimpan di bucket privat Backblaze B2 dan dibaca melalui URL sementara (5 menit). Peta digambar di browser dengan MapLibre GL JS; gambarnya diambil langsung dari OpenFreeMap tanpa kunci API, sehingga perangkat pengguna membutuhkan internet. Penyedia hosting produksi dan notifikasi belum dipilih. Di lokal, gunakan layanan development yang tidak berisi data produksi.
+Foto disimpan di bucket privat Backblaze B2 dan dibaca melalui URL sementara (5 menit). Peta digambar di browser dengan MapLibre GL JS; gambarnya diambil langsung dari OpenFreeMap tanpa kunci API, sehingga perangkat pengguna membutuhkan internet. Nama area listing diambil API dari Nominatim (DEC-017), dengan jeda satu detik dan cache di memori. Penyedia hosting produksi dan notifikasi belum dipilih. Di lokal, gunakan layanan development yang tidak berisi data produksi.
 
 ## 4. Lingkungan
 Saat ini yang tersedia adalah `local` dan satu deployment uji di jaringan lokal melalui HTTP. Target minimum sebelum pilot:

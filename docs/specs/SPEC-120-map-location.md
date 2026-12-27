@@ -4,7 +4,7 @@
 **Fase:** 8a — Lokasi
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
-**Sumber:** KOS-014–015, FR-09, DEC-016
+**Sumber:** KOS-014–015, FR-09, DEC-016–017
 
 ## Tujuan
 
@@ -12,9 +12,9 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 
 ## Aktor dan alur utama
 
-1. Pemilik membuka info kos, lalu mengetuk peta atau menggeser pin ke lokasi kos. Bila tersedia, ia dapat memakai lokasi saat ini.
+1. Pemilik membuka info kos, lalu mengetuk peta atau menggeser pin ke lokasi kos. Bila tersedia, ia dapat memakai lokasi saat ini. Nama area terisi otomatis dari pin.
 2. Admin melihat titik tersebut saat meninjau listing.
-3. Pencari memilih titik di peta atau memakai lokasi saat ini, lalu memilih jarak. Hasil menampilkan jarak dan dapat diurutkan dari yang terdekat.
+3. Pada kolom Area, pencari mengetik nama area atau membuka peta. Di peta ia memilih titik atau memakai lokasi saat ini, lalu memilih jarak. Hasil menampilkan jarak dan dapat diurutkan dari yang terdekat.
 4. Pencari membuka detail kos dan melihat lokasinya di peta: perkiraan bila belum masuk, titik persis bila sudah masuk.
 
 ## Scope
@@ -30,8 +30,11 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 ## Aturan dan data
 
 - `properties.latitude` dan `properties.longitude` disimpan sebagai angka desimal; keduanya terisi atau keduanya kosong.
-- Kolom area tetap wajib dan pencarian area tetap tersedia.
-- Titik wajib ada sebelum listing dikirim atau disetujui, dan tidak dapat dikosongkan saat listing ditinjau atau tayang. Draft boleh belum mengisinya.
+- Area listing ditentukan server dari titik dan tidak dapat diketik; nilai `area` dari klien diabaikan. Bentuknya kelurahan, kecamatan, lalu kota atau kabupaten, sejauh datanya tersedia.
+- Titik wajib sejak draft dibuat, dan titik yang sudah ada tidak dapat dikosongkan. Titik tetap diperiksa saat listing dikirim atau disetujui.
+- Bila nama area gagal diambil, pemilik dapat mencoba lagi; draft baru atau pin yang dipindah belum dapat disimpan. Menyimpan isian lain tanpa memindahkan pin tidak memanggil layanan.
+- Area listing lama tidak berubah sampai pinnya dipasang atau dipindahkan.
+- Pencari memakai salah satu: nama area yang diketik atau titik di peta. Memilih titik menghapus nama area.
 - Listing lama yang sudah tayang tanpa titik tetap tayang. Titiknya wajib diisi sebelum disetujui lagi. Listing tanpa titik tidak muncul saat filter jarak dipakai, dan halaman memberitahukannya. Detailnya menyebut bahwa pemilik belum memasang titik.
 - Mengubah titik pada listing yang tayang memicu tinjau ulang, seperti info kos lainnya (DEC-005).
 - **Lokasi perkiraan** adalah titik yang dibulatkan ke kelipatan 0,005 derajat, sehingga bergeser hingga sekitar 400 meter. Pengunjung anonim hanya menerima lokasi perkiraan.
@@ -47,6 +50,8 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - `GET /properties` menerima `lat`, `lng`, dan `radius_km` (1, 3, 5, atau 10), serta `sort=distance`. `radius_km` dan `sort=distance` memerlukan `lat` dan `lng`; selain itu `422`. Item memuat `distance_km` bila titik dikirim.
 - `GET /properties/{id}` menambah `location` (`lat`, `lng`, `is_exact`) atau `null`.
 - Payload dan respons `/owner/properties` serta respons admin memuat `latitude` dan `longitude`.
+- `GET /owner/area?lat=&lng=` (pemilik aktif, 30 kali per menit) mengembalikan `area`; `422` bila titik tidak punya nama area di Indonesia, `503` bila layanan tidak tersedia.
+- Nama area berasal dari Nominatim yang dipanggil server, paling cepat satu kali per detik untuk seluruh aplikasi, dengan cache. Alamat layanan dapat diganti lewat `NOMINATIM_URL`.
 - Peta memakai MapLibre GL JS dengan OpenFreeMap: tanpa kunci API dan tanpa biaya. Atribusi OpenStreetMap dan OpenFreeMap selalu terlihat. Alamat gaya peta disimpan di satu tempat agar mudah diganti.
 - Kode peta dimuat hanya saat peta dibuka. Bila peta gagal dimuat, form dan pencarian area tetap dapat dipakai.
 - Lokasi saat ini memakai Geolocation API browser, yang hanya tersedia pada HTTPS atau `localhost`. Larangan pada HTTP ditetapkan browser dan tidak dapat dibuka lewat variabel aplikasi. Tombol muncul otomatis bila `window.isSecureContext` benar, termasuk saat perangkat uji memakai pengaturan Chrome `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
@@ -61,6 +66,9 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 - [x] Tombol lokasi saat ini menjelaskan bila izin ditolak, dan tidak tampil bila browser tidak mendukungnya.
 - [x] Bila peta gagal dimuat, pengguna melihat pesan dan fitur lain tetap berjalan.
 - [x] Peta dan form dapat dipakai pada 1366, 900, 390, dan 320px serta dengan keyboard; axe tidak melaporkan pelanggaran.
+- [x] Pemilik tidak dapat mengetik area; area terisi dari pin, berubah saat pin dipindah, dan nilai dari klien diabaikan API.
+- [x] Kegagalan nama area dijelaskan, dapat dicoba lagi, dan tidak menghapus isian lain.
+- [x] Pencarian area dan peta berada pada satu kolom, dan hanya satu yang berlaku.
 
 ## Rencana validasi
 
@@ -76,6 +84,8 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 ## Risiko dan batasan
 
 - Server uji masih memakai HTTP, sehingga tombol lokasi saat ini belum muncul di sana. Memilih titik di peta tetap berjalan.
+- Titik kos yang dipilih pemilik dikirim server ke Nominatim. Nominatim publik dapat menghentikan akses sewaktu-waktu; bila itu terjadi, listing baru tidak dapat dibuat sampai `NOMINATIM_URL` diganti.
+- Nama area mengikuti batas administratif, sehingga sebutan sehari-hari dapat berbeda. Contoh: Simpang Dago tercatat sebagai Lebak Gede, Coblong.
 - Gambar peta diambil dari internet. OpenFreeMap didanai donasi dan tidak menjamin ketersediaan; penyedia peta dapat melihat alamat IP pengguna dan wilayah yang dibuka.
 - Lokasi perkiraan mengurangi ketelitian filter 1 km.
 
@@ -85,3 +95,4 @@ Pemilik menandai lokasi kos di peta, dan pencari menemukan kos terdekat dari tit
 |---|---|---|---|
 | 0.1 | 2026-12-27 | Rancangan awal; dipisahkan dari SPEC-070. | Klien (rancangan, DEC-016); acceptance criteria menunggu tinjauan |
 | 1.0 | 2026-12-27 | Aturan dan acceptance criteria disetujui; syarat tombol lokasi saat ini pada HTTP diperjelas. | Klien |
+| 1.1 | 2026-12-27 | Area diambil otomatis dari pin dan tidak dapat diketik; peta pencarian disatukan dengan kolom Area. | Klien (DEC-017); hasil menunggu review |
