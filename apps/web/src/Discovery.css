@@ -308,6 +308,98 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+.account-menu {
+  position: relative;
+}
+
+.account-menu > button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--forest);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.account-menu > button:hover,
+.account-menu > button[aria-expanded="true"] {
+  background: #c9dc6f;
+}
+
+.account-menu > div {
+  width: 264px;
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--white);
+  box-shadow: 0 12px 32px rgb(23 60 49 / 16%);
+}
+
+.account-menu p {
+  margin: 0;
+  padding: 10px 12px 12px;
+  overflow-wrap: anywhere;
+}
+
+.account-menu p > span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.account-menu nav {
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+}
+
+.account-menu nav a,
+.account-menu > div > button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.account-menu > div > button {
+  margin-top: 6px;
+}
+
+.account-menu nav a:hover,
+.account-menu > div > button:hover {
+  background: var(--paper-deep);
+}
+
+.account-menu nav a:focus-visible,
+.account-menu > div > button:focus-visible {
+  outline-offset: -3px;
+}
+
+.account-menu nav svg,
+.account-menu > div > button svg {
+  color: var(--green);
+}
+
 .hero-section {
   min-height: 500px;
   position: relative;
@@ -1273,16 +1365,6 @@ summary:focus-visible {
   padding: clamp(32px, 6vw, 72px) 0;
 }
 
-.portal-account-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  margin-top: 12px;
-  padding: 12px 16px;
-  text-align: center;
-}
-
 .auth-content > .auth-submit {
   width: 100%;
   margin-top: 12px;
@@ -1520,13 +1602,6 @@ summary:focus-visible {
 .auth-notice {
   background: #e3ecdc;
   color: #2f4a3c;
-}
-
-.auth-account {
-  margin: -10px 0 18px;
-  color: var(--muted);
-  font-size: 15px;
-  overflow-wrap: anywhere;
 }
 
 .auth-gate {
@@ -3379,15 +3454,6 @@ summary:focus-visible {
   .header-actions .dash-button {
     padding: 0 10px;
     white-space: nowrap;
-  }
-
-  /* Shorter button on phones; screen readers still get the full name. */
-  .header-role {
-    width: 1px;
-    height: 1px;
-    position: absolute;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .brand {

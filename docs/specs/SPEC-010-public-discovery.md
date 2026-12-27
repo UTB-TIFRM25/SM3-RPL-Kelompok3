@@ -99,3 +99,4 @@ Diminta klien pada 2026-12-23. Tidak mengubah API, filter, atau aturan data.
 | 1.4 | 2026-12-23 | Hero dan panel pencarian kembali ke desain awal; ilustrasi listing tanpa foto juga tampil di dialog detail. | Klien (permintaan); hasil menunggu review |
 | 1.5 | 2026-12-27 | Perapian tampilan ponsel dan penggantian kontrol bawaan browser di seluruh aplikasi, termasuk dashboard; alur dan API tidak berubah. | Klien (permintaan); hasil menunggu review |
 | 1.6 | 2026-12-27 | Pop-up masuk dan daftar di beranda memakai tata letak berilustrasi yang sama dengan halaman masuk. | Klien (permintaan); hasil menunggu review |
+| 1.7 | 2026-12-27 | Tombol nama dan dashboard di header beranda digabung menjadi satu ikon akun dengan menu; pop-up akun dihapus. | Klien (permintaan); hasil menunggu review |

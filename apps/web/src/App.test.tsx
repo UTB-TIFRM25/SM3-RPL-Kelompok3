@@ -349,7 +349,7 @@ describe("Kostara foundation page", () => {
     await user.click(loginButtons.at(-1)!);
 
     expect(await screen.findByRole("heading", { name: "Halo, Pemilik Baru." })).toBeInTheDocument();
-    expect(screen.getByText("Akun pemilik menunggu persetujuan admin.")).toBeInTheDocument();
+    expect(screen.getByText(/^Akun pemilik menunggu persetujuan admin\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buat listing" })).not.toBeInTheDocument();
   });
 
@@ -683,6 +683,7 @@ describe("Kostara foundation page", () => {
     await user.click(within(screen.getByRole("banner")).getByRole("link", { name: /Kostara/ }));
     expect(await screen.findByRole("heading", { name: "Rumah Rindang" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Menu admin" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Menu akun Admin Kostara" }));
     await user.click(screen.getByRole("link", { name: "Dashboard admin" }));
     expect(await screen.findByRole("navigation", { name: "Menu admin" })).toBeInTheDocument();
   });
@@ -939,8 +940,18 @@ describe("Kostara foundation page", () => {
     await user.type(screen.getByLabelText("Email"), "seeker@example.com");
     await user.type(screen.getByLabelText("Password"), "valid-password-123");
     await user.click(screen.getAllByRole("button", { name: "Masuk" }).at(-1)!);
-    await user.click(await screen.findByRole("button", { name: "Pencari Aktif" }));
-    expect(await screen.findByRole("heading", { name: "Halo, Pencari Aktif." })).toBeInTheDocument();
+    const accountButton = await screen.findByRole("button", { name: "Menu akun Pencari Aktif" });
+    expect(screen.queryByRole("button", { name: "Saya pemilik kos" })).not.toBeInTheDocument();
+    await user.click(accountButton);
+    expect(screen.getByRole("link", { name: "Akun saya" })).toHaveAttribute("href", "/akun");
+    expect(screen.queryByRole("link", { name: /Dashboard/ })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("link", { name: "Akun saya" })).not.toBeInTheDocument();
+    expect(accountButton).toHaveFocus();
+    await user.click(accountButton);
+    await user.click(screen.getByRole("heading", { name: "Rumah Rindang" }));
+    expect(screen.queryByRole("link", { name: "Akun saya" })).not.toBeInTheDocument();
+    await user.click(accountButton);
 
     await user.click(screen.getByRole("button", { name: "Keluar" }));
 
