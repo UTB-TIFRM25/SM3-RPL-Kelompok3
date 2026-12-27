@@ -110,3 +110,10 @@ Prototype statis pada `docs/mockup/index.html` adalah artefak mockup, bukan bukt
 - **Validasi:** `npm test` 25 tes lulus; `npm run build` lulus; Playwright E2E 5 tes lulus. Data tiruan, 19 keadaan halaman pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
 - **Belum diuji:** Safari/iPhone dan Firefox; pemeriksaan memakai Chromium.
 - **Status:** Implemented; menunggu review klien.
+
+### 2026-12-27 — Pop-up masuk disamakan (amendment v1.6)
+
+- **Perubahan:** pop-up masuk dan daftar di beranda memakai panel form dan ilustrasi yang sama dengan halaman masuk. Di layar sampai 800px hanya form yang tampil.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css}`.
+- **Validasi:** `npm test` 28 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Pop-up masuk dan daftar pada 1366, 900, 390, dan 320px: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Status:** Implemented; menunggu review klien.
