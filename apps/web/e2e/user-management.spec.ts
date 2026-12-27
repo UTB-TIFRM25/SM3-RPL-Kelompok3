@@ -48,7 +48,9 @@ test("admin creates an account, its owner replaces the temporary password, and a
   await dialog.getByRole("button", { name: "Hapus akun" }).click();
   await expect(page.getByText("Akun E2E Akun Baru dihapus.")).toBeVisible();
   await expect(page.getByText("Tidak ada akun yang cocok.")).toBeVisible();
+  await page.getByRole("button", { name: /^Buka menu/ }).click();
   await page.getByRole("link", { name: "Riwayat akun" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.locator(".logbook-entry").first()).toContainText("E2E Admin menghapus sebuah akun pencari");
   await expect(page.locator(".logbook")).not.toContainText("spec100-new-e2e@example.com");
 });

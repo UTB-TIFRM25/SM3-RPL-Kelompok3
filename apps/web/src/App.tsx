@@ -142,7 +142,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users" | "logout" | "book"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users" | "logout" | "book" | "menu"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -158,6 +158,7 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" 
   if (name === "search") return <svg {...common}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>;
   if (name === "pin") return <svg {...common}><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg>;
   if (name === "spark") return <svg {...common}><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>;
+  if (name === "menu") return <svg {...common}><path d="M4 7h16M4 12h16M4 17h16" /></svg>;
   if (name === "close") return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
   if (name === "key") return <svg {...common}><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M16 7l3 3" /></svg>;
   if (name === "refresh") return <svg {...common}><path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" /></svg>;
@@ -682,6 +683,7 @@ export default function App() {
   const [rejectedOwnerForm, setRejectedOwnerForm] = useState({ name: "", email: "", currentPassword: "" });
   const dialogRef = useRef<HTMLDialogElement>(null);
   const authDialogRef = useRef<HTMLDialogElement>(null);
+  const menuDialogRef = useRef<HTMLDialogElement>(null);
   const rejectDialogRef = useRef<HTMLDialogElement>(null);
   const archiveDialogRef = useRef<HTMLDialogElement>(null);
   const selectedFacilityIds = searchParams.getAll("facility_ids").map(Number).filter(Number.isFinite);
@@ -1532,24 +1534,57 @@ export default function App() {
     className?: string;
     children: React.ReactNode;
   }) {
+    const brand = (
+      <Link className="brand" to={roleHome(user)}>
+        <span className="brand-mark" aria-hidden="true">K</span>
+        <span>Kostara<span className="brand-period">.</span></span>
+        <span className="dash-role">{ROLE_LABELS[user.role]}</span>
+      </Link>
+    );
+    const account = (
+      <div className="dash-account">
+        <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
+        <Link to="/akun"><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span><span className="dash-user-name">{user.name}</span></Link>
+        <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
+      </div>
+    );
+    const waiting = user.role === "admin" ? pendingOwners.length + pendingListings : 0;
     return (
       <div className="dash-shell">
         <a className="skip-link" href="#portal-content">Lewati ke dashboard</a>
         <aside className="dash-sidebar">
-          <Link className="brand" to={roleHome(user)}>
-            <span className="brand-mark" aria-hidden="true">K</span>
-            <span>Kostara<span className="brand-period">.</span></span>
-            <span className="dash-role">{ROLE_LABELS[user.role]}</span>
-          </Link>
+          {brand}
           {renderNav(user)}
         </aside>
-        <header className="dash-headbar">
-          <h1 id="dash-title">{title}</h1>
-          <div className="dash-account">
-            <Link to="/" state={{ browse: true }}>Jelajahi kos</Link>
-            <Link to="/akun"><span className="dash-avatar" aria-hidden="true">{initials(user.name)}</span><span className="dash-user-name">{user.name}</span></Link>
-            <button type="button" onClick={() => void logout()} disabled={authLoading}>{authLoading ? "Keluar..." : "Keluar"}</button>
+        <dialog
+          className="dash-sidebar dash-drawer"
+          ref={menuDialogRef}
+          aria-label="Menu"
+          onClick={(event) => {
+            const target = event.target as HTMLElement;
+            if (target === event.currentTarget || target.closest("a")) menuDialogRef.current?.close();
+          }}
+        >
+          <div>
+            {brand}
+            <button type="button" className="dash-menu-button" aria-label="Tutup menu" onClick={() => menuDialogRef.current?.close()}><Icon name="close" size={22} /></button>
+            {renderNav(user)}
+            {account}
           </div>
+        </dialog>
+        <header className="dash-headbar">
+          <button
+            type="button"
+            className="dash-menu-button"
+            aria-haspopup="dialog"
+            aria-label={waiting > 0 ? `Buka menu, ${waiting} menunggu` : "Buka menu"}
+            onClick={() => menuDialogRef.current?.showModal()}
+          >
+            <Icon name="menu" size={22} />
+            {waiting > 0 && <span className="dash-menu-count">{waiting}</span>}
+          </button>
+          <h1 id="dash-title">{title}</h1>
+          {account}
         </header>
         <main className={`dash-content ${className}`} id="portal-content" aria-labelledby="dash-title">
           {children}

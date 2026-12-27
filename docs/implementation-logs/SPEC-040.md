@@ -102,3 +102,11 @@ SPEC-040 v0.2 scope and acceptance criteria were approved. Dependencies are comp
 ### 2026-12-23 — Penerimaan klien (v1.4)
 
 - Klien menyatakan penyesuaian dan redesign sudah cukup dan meminta fitur berikutnya; amendment desain dashboard ditandai `Verified` dengan bukti tes pada entri di atas.
+
+### 2026-12-27 — Sidebar tertutup di layar kecil (amendment v1.6)
+
+- **Perubahan:** pada layar ≤800px menu dua kolom diganti tombol menu yang membuka sidebar. Memakai `<dialog>` bawaan browser, sehingga fokus dan Escape ditangani browser.
+- **Area/file:** `apps/web/src/{App.tsx,Discovery.css}`, `apps/web/e2e/{role-dashboards,user-management}.spec.ts`.
+- **Validasi:** `npm test` 29 tes, `npm run build`, dan Playwright E2E 6 tes lulus. Menu tertutup pada 1366, 900, 800, 390, dan 320px serta terbuka pada 800, 390, dan 320px untuk ketiga role: tanpa overflow horizontal dan axe tidak melaporkan pelanggaran.
+- **Belum diuji:** Safari, Firefox, dan ponsel fisik.
+- **Status:** Implemented; menunggu review klien.
