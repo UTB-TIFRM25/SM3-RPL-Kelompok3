@@ -1,6 +1,6 @@
 # SPEC-110 — Hapus User dan Riwayat Tindakan Admin
 
-**Status:** Ready
+**Status:** Implemented — menunggu review klien
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -34,15 +34,16 @@ Admin dapat menghapus akun tanpa meninggalkan listing yang tetap tayang, dan dap
 
 ## Kontrak API / integrasi
 
-- `DELETE /admin/accounts/{id}`: `204`; `404` tidak ada, `409` akun sendiri atau admin terakhir.
-- `GET /admin/account-events` (`page`, `limit`).
+- `DELETE /admin/accounts/{id}`: `204`; `404` tidak ada, `409` akun sendiri. Admin terakhir terlindungi seperti pada SPEC-100.
+- `GET /admin/account-events` (`page`, `limit`), terbaru lebih dulu.
+- Perubahan listing yang sedang berjalan saat akunnya dihapus ditolak dengan `403`.
 
 ## Acceptance criteria
 
-- [ ] Akun terhapus tidak dapat masuk, sesinya berakhir, dan emailnya dapat dipakai lagi.
-- [ ] Listingnya diarsipkan, hilang dari publik, dan tidak menyimpan nomor WhatsApp.
-- [ ] Riwayat moderasi listing tetap terbaca.
-- [ ] Riwayat menampilkan setiap tindakan SPEC-100 dan SPEC-110 tanpa password atau data akun terhapus.
+- [x] Akun terhapus tidak dapat masuk, sesinya berakhir, dan emailnya dapat dipakai lagi.
+- [x] Listingnya diarsipkan, hilang dari publik, dan tidak menyimpan nomor WhatsApp.
+- [x] Riwayat moderasi listing tetap terbaca.
+- [x] Riwayat menampilkan setiap tindakan SPEC-100 dan SPEC-110 tanpa password atau data akun terhapus.
 
 ## Rencana validasi
 
@@ -61,3 +62,4 @@ Admin dapat menghapus akun tanpa meninggalkan listing yang tetap tayang, dan dap
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 1.0 | 2026-12-27 | Scope awal; dipecah dari permintaan manajemen user. | Klien (DEC-015) |
+| 1.1 | 2026-12-27 | Implementasi; perilaku saat penghapusan bersamaan dengan perubahan listing diperjelas. | Menunggu review klien |

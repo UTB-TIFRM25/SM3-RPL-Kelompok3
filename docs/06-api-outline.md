@@ -29,6 +29,8 @@ Endpoint belum memakai prefix versi. Browser memanggil `/api/<endpoint>`; Nginx 
 | POST | `/admin/accounts` | Admin | Membuat akun aktif; password sementara dikembalikan satu kali |
 | PATCH | `/admin/accounts/{userId}` | Admin; bukan akun sendiri | Mengubah nama, email, role, atau status `active`/`disabled` |
 | POST | `/admin/accounts/{userId}/reset-password` | Admin; bukan akun sendiri | Membuat password sementara dan mengakhiri semua sesi akun |
+| DELETE | `/admin/accounts/{userId}` | Admin; bukan akun sendiri | Menyamarkan akun, mengarsipkan listingnya, dan menghapus nomor WhatsApp-nya |
+| GET | `/admin/account-events` | Admin | Riwayat tindakan terhadap akun; `page`, `limit`; terbaru lebih dulu |
 | POST | `/owner/account/resubmit` | Owner rejected | Secara atomik memperbarui nama/email dan mengirim ulang; perubahan email memerlukan password saat ini |
 
 Akun dengan `must_change_password` hanya dapat memakai `GET /users/me`, `GET /auth/csrf`, `POST /auth/logout`, dan `POST /users/me/password`; endpoint lain yang memerlukan login memberi `403`.

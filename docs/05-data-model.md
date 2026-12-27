@@ -14,6 +14,7 @@ Mewakili akun pencari, pemilik, atau admin.
 - `password_hash` — hash Argon2id bila autentikasi dikelola aplikasi.
 - `role` — `seeker`, `owner`, atau `admin`.
 - `status` — `active`, `pending_owner`, `rejected`, `disabled`, atau `locked`.
+- `deleted_at` — terisi bila akun dihapus; nama, email, dan password sudah disamarkan dan barisnya dipertahankan untuk riwayat.
 - `must_change_password` — `true` selama akun masih memakai password sementara dari admin.
 - `rejection_reason` — catatan penolakan owner opsional (maks. 500 karakter); dihapus saat owner mengirim ulang, tanpa riwayat penolakan.
 - `created_at`, `updated_at`.
@@ -83,7 +84,7 @@ Metadata foto; file sebenarnya disimpan di object storage.
 - Tidak menyimpan nilai lama/baru, password, token, atau credential.
 
 ### user_events
-- `id`, `actor_id` (FK admin), `user_id` (FK akun tujuan), `action` (`created`, `updated`, `role_changed`, `disabled`, `enabled`, `password_reset`), `from_role`, `to_role`, `created_at`. Password tidak dicatat.
+- `id`, `actor_id` (FK admin), `user_id` (FK akun tujuan), `action` (`created`, `updated`, `role_changed`, `disabled`, `enabled`, `password_reset`, `owner_approved`, `owner_rejected`, `deleted`), `from_role`, `to_role`, `created_at`. Password tidak dicatat.
 
 ### moderation_events
 - `id`, `property_id`, `actor_id`, `action` (approve/reject/request_revision), `from_status`, `to_status`, `reason`, `created_at`.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import AccountPage, { PasswordForm } from "./AccountPage";
+import AdminHistory from "./AdminHistory";
 import AdminUsers from "./AdminUsers";
 import initials from "./initials";
 import Select from "./Select";
@@ -141,7 +142,7 @@ function roleHome(user: AuthUser) {
   return "/";
 }
 
-function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users" | "logout"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" | "key" | "refresh" | "check" | "home" | "back" | "user" | "users" | "logout" | "book"; size?: number }) {
   const common = {
     width: size,
     height: size,
@@ -164,6 +165,7 @@ function Icon({ name, size = 18 }: { name: "search" | "pin" | "close" | "spark" 
   if (name === "user") return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 21c.6-4.200 3.800-6.500 8-6.500s7.400 2.300 8 6.500" /></svg>;
   if (name === "users") return <svg {...common}><circle cx="9" cy="8" r="3.5" /><path d="M2.500 20c.5-3.700 3-5.500 6.500-5.500s6 1.800 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 15c2 .7 3.200 2.400 3.500 5" /></svg>;
   if (name === "logout") return <svg {...common}><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4" /></svg>;
+  if (name === "book") return <svg {...common}><path d="M5 4h14v17H7a2 2 0 0 1-2-2V4ZM9 4v17M12.500 9h3.500M12.500 13h3.500" /></svg>;
   if (name === "back") return <svg {...common}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>;
   return <svg {...common}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 }
@@ -700,7 +702,9 @@ export default function App() {
   const isOwnerRoute = location.pathname === "/owner";
   const isAdminListingRoute = location.pathname === "/admin/listing";
   const isAdminUsersRoute = location.pathname === "/admin/users";
-  const isAdminRoute = location.pathname === "/admin" || isAdminListingRoute || isAdminUsersRoute;
+  const isAdminHistoryRoute = location.pathname === "/admin/riwayat";
+  const isAdminSubRoute = isAdminListingRoute || isAdminUsersRoute || isAdminHistoryRoute;
+  const isAdminRoute = location.pathname === "/admin" || isAdminSubRoute;
   const isAccountRoute = location.pathname === "/akun";
   // Set by the dashboard "Jelajahi kos" links so "/" does not redirect back to the dashboard.
   const isBrowsing = location.state?.browse === true;
@@ -921,7 +925,7 @@ export default function App() {
     if (isOwnerRoute || isAdminRoute) {
       if (!authUser) return;
       const destination = roleHome(authUser);
-      if ((isAdminListingRoute || isAdminUsersRoute) && authUser.role === "admin") return;
+      if (isAdminSubRoute && authUser.role === "admin") return;
       if (destination !== location.pathname) navigate(destination, { replace: true });
       return;
     }
@@ -930,9 +934,8 @@ export default function App() {
     authRestoreState,
     authUser,
     isAccountRoute,
-    isAdminListingRoute,
     isAdminRoute,
-    isAdminUsersRoute,
+    isAdminSubRoute,
     isBrowsing,
     isDiscoveryRoute,
     isOwnerRoute,
@@ -1515,6 +1518,7 @@ export default function App() {
               {pendingListings > 0 && <span className="dash-menu-count" aria-label={`${pendingListings} menunggu`}>{pendingListings}</span>}
             </NavLink>
             <NavLink to="/admin/users"><Icon name="users" /> Kelola user</NavLink>
+            <NavLink to="/admin/riwayat"><Icon name="book" /> Riwayat akun</NavLink>
           </>
         )}
         <NavLink to="/akun"><Icon name="user" /> Akun saya</NavLink>
@@ -1893,8 +1897,8 @@ export default function App() {
     const waiting = pendingOwners.length;
     return renderShell({
       user: admin,
-      title: isAdminUsersRoute ? "Kelola user" : isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
-      children: isAdminUsersRoute ? (
+      title: isAdminHistoryRoute ? "Riwayat akun" : isAdminUsersRoute ? "Kelola user" : isAdminListingRoute ? "Tinjau listing" : "Persetujuan owner",
+      children: isAdminHistoryRoute ? <AdminHistory /> : isAdminUsersRoute ? (
         <AdminUsers adminId={admin.id} request={ownerRequest} onChanged={() => setAdminReloadKey((key) => key + 1)} />
       ) : isAdminListingRoute ? (
         <AdminListings request={ownerRequest} onDecided={() => setAdminReloadKey((key) => key + 1)} />

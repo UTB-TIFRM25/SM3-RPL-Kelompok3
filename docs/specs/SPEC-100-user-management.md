@@ -1,6 +1,6 @@
 # SPEC-100 — Kelola User
 
-**Status:** Implemented — menunggu review klien
+**Status:** Verified
 **Fase:** 6c — Pengelolaan akun
 **Pemilik kebutuhan:** Klien / Product Owner
 **Tanggal diperbarui:** 2026-12-27
@@ -68,4 +68,4 @@ Admin dapat mengelola akun dari dashboard tanpa menjalankan perintah di server.
 | Versi | Tanggal | Perubahan | Disetujui oleh |
 |---|---|---|---|
 | 1.0 | 2026-12-27 | Scope awal; dipecah dari permintaan manajemen user. | Klien (DEC-015) |
-| 1.1 | 2026-12-27 | Implementasi; kontrak API diperjelas dan aturan admin terakhir disederhanakan. | Menunggu review klien |
+| 1.1 | 2026-12-27 | Implementasi; kontrak API diperjelas dan aturan admin terakhir disederhanakan. | Klien; hasil diterima 2026-12-27 |

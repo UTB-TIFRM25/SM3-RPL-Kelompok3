@@ -30,7 +30,7 @@ Stack berikut dipilih untuk kebutuhan web responsif, pencarian listing publik, s
 | Lapisan | Teknologi | Peran dan alasan |
 |---|---|---|
 | Frontend | React + TypeScript + Vite | Antarmuka web responsif berbasis komponen; TypeScript membantu menjaga kontrak data, sedangkan Vite memberi siklus development dan build yang ringan. |
-| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dashboard admin (`/admin`, `/admin/listing`, `/admin/users`), dan akun sendiri (`/akun`). Detail listing dan login berupa dialog. |
+| Routing frontend | React Router | Memisahkan pencarian (`/`), dashboard pemilik (`/owner`), dashboard admin (`/admin`, `/admin/listing`, `/admin/users`, `/admin/riwayat`), dan akun sendiri (`/akun`). Detail listing dan login berupa dialog. |
 | Styling | CSS biasa dengan custom properties | Satu stylesheet utama (`Discovery.css`) dengan token warna, tanpa framework styling. |
 | Backend | Python + FastAPI | REST API modular dengan validasi request/response dan dokumentasi OpenAPI otomatis. |
 | Validasi dan kontrak API | Pydantic | Memvalidasi payload di batas API dan menjaga skema respons konsisten. |
@@ -104,6 +104,6 @@ Tersedia: lint/typecheck, tes unit dan API, build web, migration terhadap Postgr
 - Chat internal atau kontak eksternal.
 - Kanal notifikasi.
 - Target performa, availability, RPO/RTO.
-- Kebijakan retensi, privasi, dan penghapusan akun.
+- Kebijakan retensi dan privasi, termasuk data listing yang diarsipkan setelah akunnya dihapus.
 
 Catat keputusan final di `08-decisions-and-open-questions.md`.
